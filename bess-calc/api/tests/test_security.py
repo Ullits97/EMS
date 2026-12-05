@@ -11,7 +11,11 @@ from fastapi.testclient import TestClient
 from api import tenant_config
 from api.leads import LeadContact, LeadSummary
 from api.main import app, create_app
-from api.notifications import HeaderInjectionError, build_message, send_lead_notification
+from api.notifications import (
+    HeaderInjectionError,
+    build_message,
+    send_lead_notification,
+)
 from api.ratelimit import RateLimiter
 from api.settings import RateLimit, Settings
 from api.tests.test_api import VALID_BODY
