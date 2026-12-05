@@ -1,0 +1,10 @@
+# Pinned runtime dependencies for the engine + API (Python 3.11+), used by CI
+# and the Docker image. The engine's own requirement ranges live in
+# engine/pyproject.toml. numpy stays on 2.4.x: 2.5 dropped Python 3.11.
+pandas==3.0.5
+numpy==2.4.6
+pydantic==2.13.5
+pyyaml==6.0.3
+pyarrow==26.0.1
+fastapi==0.165.2
+uvicorn==0.54.0

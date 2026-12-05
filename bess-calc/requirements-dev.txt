@@ -1,13 +1,5 @@
-# Pinned dev/CI dependencies (Python 3.11+). The engine's runtime requirement
-# ranges live in engine/pyproject.toml; these exact pins are what CI and the
-# Docker image are tested against.
-pandas==3.0.5
-numpy==2.4.6
-pydantic==2.13.5
-pyyaml==6.0.3
-pyarrow==26.0.1
-fastapi==0.165.2
-uvicorn==0.54.0
+# Runtime pins plus the test/lint toolchain used locally and in CI.
+-r requirements.txt
 httpx==0.29.0
 pytest==9.1.1
 pytest-cov==7.1.0
