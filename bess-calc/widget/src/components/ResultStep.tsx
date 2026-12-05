@@ -305,7 +305,10 @@ export function ResultStep({
         <dl>
           <dt>Elområde</dt>
           <dd>
-            {echo.site.price_area} · netselskab {DSO_LABELS[echo.site.dso] ?? echo.site.dso}
+            {echo.site.price_area} · netselskab{" "}
+            {echo.site.dso_display_name
+              ? `${echo.site.dso_display_name} (tariffer tilnærmet med ${DSO_LABELS[echo.site.dso] ?? echo.site.dso})`
+              : (DSO_LABELS[echo.site.dso] ?? echo.site.dso)}
           </dd>
           <dt>Forbrug</dt>
           <dd>

@@ -23,7 +23,7 @@ export interface SimulationRequest {
   battery: BatterySpec;
   pv: PVSpec | null;
   consumption: { annual_kwh: number; profile: string };
-  site: { price_area: "DK1" | "DK2"; dso: string };
+  site: { price_area: "DK1" | "DK2"; dso: string; dso_display_name?: string | null };
   scenario: { tax_scenario: string };
 }
 
