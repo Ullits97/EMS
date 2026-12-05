@@ -85,6 +85,14 @@ async function happyPath(browser, width) {
   );
 
   await page.fill("#bc-postcode", "8000");
+  await page.click(".bc-disclosure");
+  await page.fill("#bc-kwh", "0");
+  await page.click(".bc-form button[type=submit]");
+  check(
+    (await activeId(page)) === "bc-kwh",
+    `${tag}: submit straight from an invalid field still validates and focuses it`,
+  );
+  await page.fill("#bc-kwh", "");
   await page.selectOption("#bc-battery", { index: 0 });
   await page.click(".bc-form button[type=submit]");
   await page.waitForSelector(".bc-result-heading", { timeout: 120_000 });

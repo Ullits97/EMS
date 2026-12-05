@@ -93,7 +93,14 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
     attempted || touched[field] || (field === "postcode" && postcodeText.length === 4)
       ? errors[field]
       : undefined;
-  const touch = (field: FieldId) => () => setTouched((t) => ({ ...t, [field]: true }));
+  // Skip blur-validation when focus is heading to the submit button: the
+  // error appearing would shift the button between mousedown and mouseup and
+  // swallow the click. Submit validates everything anyway.
+  const touch = (field: FieldId) => (e: React.FocusEvent) => {
+    const next = e.relatedTarget as HTMLElement | null;
+    if (next && next.getAttribute("type") === "submit") return;
+    setTouched((t) => ({ ...t, [field]: true }));
+  };
   const errorProps = (field: FieldId, hintId?: string) => {
     const message = shown(field);
     const describedBy = [message ? `bc-err-${field}` : null, hintId].filter(Boolean).join(" ");
