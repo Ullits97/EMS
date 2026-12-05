@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiClient } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
+import { dkkPerYearInterval, paybackYearsText } from "./format";
 import { mapPostcode } from "./postcode";
 import type {
   BatterySpec,
@@ -22,7 +23,7 @@ type PvAlternative = { product: PVProduct; result: SimulationResult };
 
 type Phase =
   | { step: "input" }
-  | { step: "loading" }
+  | { step: "loading"; done: number; total: number }
   | {
       step: "result";
       result: SimulationResult;
@@ -117,42 +118,99 @@ function metric(result: SimulationResult): number {
   return result.package_economics?.npv_dkk ?? result.strategies.price_optimized.npv_dkk;
 }
 
+const SLOW_AFTER_MS = 8000;
+
+function resultAnnouncement(result: SimulationResult, battery: BatterySpec): string {
+  const s = result.strategies.price_optimized;
+  const savings = dkkPerYearInterval(s.annual_savings_dkk_low, s.annual_savings_dkk_high);
+  const payback = paybackYearsText(
+    s.payback_years_low,
+    s.payback_years_high,
+    `over ${battery.lifetime_years} år`,
+  );
+  return `Resultat klar for ${battery.name}: besparelse ${savings}, tilbagebetalingstid ${payback}.`;
+}
+
 export function App({ tenantId, apiBase }: Props) {
   const client = useMemo(() => new ApiClient(apiBase, tenantId), [apiBase, tenantId]);
   const [catalog, setCatalog] = useState<TenantCatalog | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ step: "input" });
+  const [slow, setSlow] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const focusPending = useRef(false);
 
-  useEffect(() => {
+  const loadCatalog = useCallback(() => {
+    setCatalogError(null);
     client
       .catalog()
       .then(setCatalog)
       .catch((err: Error) => setCatalogError(err.message));
   }, [client]);
 
+  useEffect(loadCatalog, [loadCatalog]);
+
+  useEffect(() => {
+    if (phase.step !== "loading") {
+      setSlow(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [phase.step]);
+
+  // Move focus to the new step so keyboard and screen-reader users land on
+  // the content that replaced the control they just activated.
+  useEffect(() => {
+    if (!focusPending.current) return;
+    const selector = {
+      input: "#bc-postcode",
+      loading: ".bc-loading",
+      result: ".bc-result-heading",
+      error: ".bc-error-panel",
+    }[phase.step];
+    const target = rootRef.current?.querySelector<HTMLElement>(selector);
+    if (!target) return;
+    focusPending.current = false;
+    target.focus({ preventScroll: true });
+    const top = rootRef.current!.getBoundingClientRect().top;
+    if (top < 0) rootRef.current!.scrollIntoView({ block: "start" });
+  }, [phase]);
+
+  function go(next: Phase): void {
+    focusPending.current = true;
+    setPhase(next);
+  }
+
   const brandColor = catalog?.branding.primary_color ?? "#1d7a5f";
 
   async function onSubmit(values: InputValues): Promise<void> {
     if (!catalog) return;
-    setPhase({ step: "loading" });
     try {
       const batteries = batteryCandidates(values, catalog);
       const pvs = pvCandidates(values, catalog);
       const combos = batteries.flatMap((battery) => pvs.map((pv) => ({ battery, pv })));
 
-      if (combos.length === 1) {
-        const { battery, pv } = combos[0];
-        const result = await client.simulate(buildRequest(values, battery, pv.spec));
-        setPhase({ step: "result", result, battery, alternatives: null, pvAlternatives: null });
+      setAnnouncement("Beregner…");
+      go({ step: "loading", done: 0, total: combos.length });
+      const tick = () => setPhase((p) => (p.step === "loading" ? { ...p, done: p.done + 1 } : p));
+
+      const runs = await Promise.all(
+        combos.map(async (combo) => {
+          const result = await client.simulate(buildRequest(values, combo.battery, combo.pv.spec));
+          tick();
+          return { ...combo, result };
+        }),
+      );
+
+      if (runs.length === 1) {
+        const { battery, result } = runs[0];
+        setAnnouncement(resultAnnouncement(result, battery));
+        go({ step: "result", result, battery, alternatives: null, pvAlternatives: null });
         return;
       }
 
-      const runs = await Promise.all(
-        combos.map(async (combo) => ({
-          ...combo,
-          result: await client.simulate(buildRequest(values, combo.battery, combo.pv.spec)),
-        })),
-      );
       const best = runs.reduce((a, b) => (metric(b.result) > metric(a.result) ? b : a));
 
       // Two separate 1D comparisons rather than a full N×M grid: each
@@ -170,7 +228,8 @@ export function App({ tenantId, apiBase }: Props) {
               .map((r) => ({ product: r.pv.product!, result: r.result }))
           : null;
 
-      setPhase({
+      setAnnouncement(resultAnnouncement(best.result, best.battery));
+      go({
         step: "result",
         result: best.result,
         battery: best.battery,
@@ -178,49 +237,102 @@ export function App({ tenantId, apiBase }: Props) {
         pvAlternatives,
       });
     } catch (err) {
-      setPhase({ step: "error", message: (err as Error).message });
+      setAnnouncement("");
+      go({ step: "error", message: (err as Error).message });
     }
   }
 
   return (
-    <div className="bc-root" style={{ ["--bc-primary" as string]: brandColor }}>
+    <div
+      className="bc-root"
+      ref={rootRef}
+      lang="da"
+      style={{ ["--bc-primary" as string]: brandColor }}
+    >
       <header className="bc-header">
         {catalog?.branding.logo_url ? (
-          <img className="bc-logo" src={catalog.branding.logo_url} alt={catalog.branding.name} />
+          <img
+            className="bc-logo"
+            src={catalog.branding.logo_url}
+            alt={catalog.branding.name}
+            onError={(e) => {
+              e.currentTarget.style.display = "none";
+            }}
+          />
         ) : null}
         <div>
           <h2 className="bc-title">Batteriberegner</h2>
           <p className="bc-subtitle">
-            {catalog ? catalog.branding.name : "Indlæser…"} · Beregn din besparelse med et
-            hjemmebatteri
+            {catalog ? `${catalog.branding.name} · ` : ""}Beregn din besparelse med et hjemmebatteri
           </p>
         </div>
       </header>
 
-      {catalogError ? (
-        <p className="bc-error">Kunne ikke kontakte beregningstjenesten: {catalogError}</p>
+      <div className="bc-sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </div>
+
+      {!catalog && !catalogError ? (
+        <div className="bc-loading">
+          <div className="bc-spinner" aria-hidden="true" />
+          <p>Indlæser beregneren…</p>
+        </div>
       ) : null}
 
-      {phase.step === "input" && catalog ? (
-        <InputStep
-          products={catalog.products}
-          pvProducts={catalog.pv_products}
-          onSubmit={onSubmit}
-        />
+      {catalogError ? (
+        <div className="bc-error-panel" role="alert">
+          <p className="bc-error">{catalogError}</p>
+          <button type="button" className="bc-button bc-button--secondary" onClick={loadCatalog}>
+            Prøv igen
+          </button>
+        </div>
+      ) : null}
+
+      {catalog ? (
+        <div hidden={phase.step !== "input"}>
+          <InputStep
+            products={catalog.products}
+            pvProducts={catalog.pv_products}
+            onSubmit={onSubmit}
+          />
+        </div>
       ) : null}
 
       {phase.step === "loading" ? (
-        <div className="bc-loading" role="status">
+        <div className="bc-loading" tabIndex={-1} aria-busy="true">
           <div className="bc-spinner" aria-hidden="true" />
           <p>Simulerer et helt år kvarter for kvarter…</p>
+          {phase.total > 1 ? (
+            <>
+              <progress
+                className="bc-progress"
+                max={phase.total}
+                value={phase.done}
+                aria-label="Beregninger gennemført"
+              />
+              <p className="bc-hint">
+                {phase.done} af {phase.total} kombinationer beregnet
+              </p>
+            </>
+          ) : null}
+          {slow ? (
+            <p className="bc-hint">
+              Det tager lidt længere end normalt — vi regner stadig. Du behøver ikke at genindlæse
+              siden.
+            </p>
+          ) : null}
         </div>
       ) : null}
 
       {phase.step === "error" ? (
-        <div>
+        <div className="bc-error-panel" role="alert" tabIndex={-1}>
           <p className="bc-error">{phase.message}</p>
-          <button className="bc-button" onClick={() => setPhase({ step: "input" })}>
-            Prøv igen
+          <button
+            type="button"
+            className="bc-button bc-button--secondary"
+            onClick={() => go({ step: "input" })}
+          >
+            Tilbage til indtastning
           </button>
         </div>
       ) : null}
@@ -236,7 +348,10 @@ export function App({ tenantId, apiBase }: Props) {
           onSubmitLead={async (contact) => {
             await client.submitLead(contact, phase.result.input_echo, phase.result);
           }}
-          onBack={() => setPhase({ step: "input" })}
+          onBack={() => {
+            setAnnouncement("");
+            go({ step: "input" });
+          }}
         />
       ) : null}
     </div>
