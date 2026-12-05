@@ -1,5 +1,5 @@
 import type { PVProduct, SimulationResult } from "../types";
-import { dkk } from "../format";
+import { dkk, kwp } from "../format";
 
 interface Alternative {
   product: PVProduct;
@@ -27,14 +27,14 @@ export function PVComparisonTable({ alternatives, selectedKwp }: Props) {
 
   return (
     <div className="bc-table-wrap">
-      <table className="bc-table">
+      <table className="bc-table bc-table--stack">
         <thead>
           <tr>
-            <th>Solcelleanlæg</th>
-            <th>Kapacitet</th>
-            <th>Pris installeret</th>
-            <th>Nutidsværdi (samlet pakke)</th>
-            <th>Nutidsværdi (solceller alene)</th>
+            <th scope="col">Solcelleanlæg</th>
+            <th scope="col">Kapacitet</th>
+            <th scope="col">Pris installeret</th>
+            <th scope="col">Nutidsværdi (samlet pakke)</th>
+            <th scope="col">Nutidsværdi (solceller alene)</th>
           </tr>
         </thead>
         <tbody>
@@ -43,22 +43,28 @@ export function PVComparisonTable({ alternatives, selectedKwp }: Props) {
             const isSelected = product.kwp === selectedKwp;
             return (
               <tr key={product.name} className={isSelected ? "bc-row-recommended" : undefined}>
-                <td>
+                <th scope="row">
                   {product.name}
-                  {isSelected ? <span className="bc-badge">Valgt</span> : null}
-                </td>
-                <td>{product.kwp} kWp</td>
-                <td>{dkk(product.price_dkk_installed)}</td>
-                <td>
-                  {dkk(npv)}
-                  <span className="bc-npv-bar-track">
-                    <span
-                      className="bc-npv-bar-fill"
-                      style={{ width: `${npvRange > 0 ? ((npv - minNpv) / npvRange) * 100 : 100}%` }}
-                    />
+                  {isSelected ? <span className="bc-badge">Anbefalet</span> : null}
+                </th>
+                <td data-label="Kapacitet">{kwp(product.kwp)}</td>
+                <td data-label="Pris installeret">{dkk(product.price_dkk_installed)}</td>
+                <td data-label="Nutidsværdi (samlet pakke)">
+                  <span className="bc-npv-cell">
+                    {dkk(npv)}
+                    <span className="bc-npv-bar-track" aria-hidden="true">
+                      <span
+                        className="bc-npv-bar-fill"
+                        style={{
+                          width: `${npvRange > 0 ? ((npv - minNpv) / npvRange) * 100 : 100}%`,
+                        }}
+                      />
+                    </span>
                   </span>
                 </td>
-                <td>{result.pv_economics ? dkk(result.pv_economics.npv_dkk) : "–"}</td>
+                <td data-label="Nutidsværdi (solceller alene)">
+                  {result.pv_economics ? dkk(result.pv_economics.npv_dkk) : "–"}
+                </td>
               </tr>
             );
           })}

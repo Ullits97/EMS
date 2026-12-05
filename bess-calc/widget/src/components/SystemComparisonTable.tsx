@@ -19,18 +19,18 @@ export function SystemComparisonTable({ costWithoutPv, strategyB }: Props) {
 
   return (
     <div className="bc-table-wrap">
-      <table className="bc-table">
+      <table className="bc-table bc-table--compact">
         <thead>
           <tr>
-            <th></th>
-            <th>Elregning (år 1)</th>
-            <th>Besparelse vs. ingen anlæg</th>
+            <td></td>
+            <th scope="col">Elregning (år 1)</th>
+            <th scope="col">Besparelse vs. ingen anlæg</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.label}>
-              <td>{r.label}</td>
+              <th scope="row">{r.label}</th>
               <td>{dkk(r.cost)}</td>
               <td>{dkk(costWithoutPv - r.cost)}</td>
             </tr>

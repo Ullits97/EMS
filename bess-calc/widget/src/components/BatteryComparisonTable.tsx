@@ -1,5 +1,5 @@
 import type { BatterySpec, SimulationResult } from "../types";
-import { dkk } from "../format";
+import { dkk, kwh } from "../format";
 
 interface Alternative {
   product: BatterySpec;
@@ -23,13 +23,13 @@ export function BatteryComparisonTable({ alternatives, selectedName }: Props) {
 
   return (
     <div className="bc-table-wrap">
-      <table className="bc-table">
+      <table className="bc-table bc-table--stack">
         <thead>
           <tr>
-            <th>Batteri</th>
-            <th>Kapacitet</th>
-            <th>Pris installeret</th>
-            <th>Nutidsværdi (NPV)</th>
+            <th scope="col">Batteri</th>
+            <th scope="col">Kapacitet</th>
+            <th scope="col">Pris installeret</th>
+            <th scope="col">Nutidsværdi (NPV)</th>
           </tr>
         </thead>
         <tbody>
@@ -38,19 +38,23 @@ export function BatteryComparisonTable({ alternatives, selectedName }: Props) {
             const isSelected = product.name === selectedName;
             return (
               <tr key={product.name} className={isSelected ? "bc-row-recommended" : undefined}>
-                <td>
+                <th scope="row">
                   {product.name}
-                  {isSelected ? <span className="bc-badge">Valgt</span> : null}
-                </td>
-                <td>{product.capacity_kwh} kWh</td>
-                <td>{dkk(product.price_dkk_installed)}</td>
-                <td>
-                  {dkk(npv)}
-                  <span className="bc-npv-bar-track">
-                    <span
-                      className="bc-npv-bar-fill"
-                      style={{ width: `${npvRange > 0 ? ((npv - minNpv) / npvRange) * 100 : 100}%` }}
-                    />
+                  {isSelected ? <span className="bc-badge">Anbefalet</span> : null}
+                </th>
+                <td data-label="Kapacitet">{kwh(product.capacity_kwh)}</td>
+                <td data-label="Pris installeret">{dkk(product.price_dkk_installed)}</td>
+                <td data-label="Nutidsværdi (NPV)">
+                  <span className="bc-npv-cell">
+                    {dkk(npv)}
+                    <span className="bc-npv-bar-track" aria-hidden="true">
+                      <span
+                        className="bc-npv-bar-fill"
+                        style={{
+                          width: `${npvRange > 0 ? ((npv - minNpv) / npvRange) * 100 : 100}%`,
+                        }}
+                      />
+                    </span>
                   </span>
                 </td>
               </tr>
