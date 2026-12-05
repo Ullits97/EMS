@@ -57,6 +57,24 @@ npm install
 npm run build     # -> dist/widget.js (single IIFE bundle, committed)
 ```
 
+### Widget smoke test (Playwright)
+
+`widget/e2e/smoke.mjs` drives the `/demo` page of an already running API in
+Chromium at 1280px and 360px: validation messages, keyboard tooltips, focus
+moving to the result, the aria-live announcement, disclaimer/assumptions
+visibility, no horizontal overflow, "back" keeping the input, and the
+API-error / API-down states. It starts nothing itself and needs `playwright`
+resolvable by Node (e.g. a global install plus `NODE_PATH`).
+
+```bash
+uvicorn api.main:app --port 8000 &          # from bess-calc/, PYTHONPATH=engine/src
+BESS_API_URL=http://localhost:8000 node widget/e2e/smoke.mjs
+# optional: SCREENSHOT_DIR=/tmp/shots CHROMIUM_PATH=/path/to/chromium
+```
+
+Note: the happy path submits the lead form only empty (to check validation),
+so it never writes to the leads DB.
+
 ## Layout
 
 ```
