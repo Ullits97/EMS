@@ -77,6 +77,15 @@ class ScenarioConfig(BaseModel):
         description="Scales strategy-B gains vs perfect-information upper bound",
     )
     discount_rate: float = Field(default=0.04, ge=0, lt=1)
+    spot_escalation_rate: float = Field(
+        default=0.0, ge=-0.10, le=0.20,
+        description="Annual change of spot prices over the lifetime, fraction (0.02 = +2%/yr); "
+        "year 1 uses the reference year unchanged",
+    )
+    tariff_escalation_rate: float = Field(
+        default=0.0, ge=-0.10, le=0.20,
+        description="Annual change of DSO + Energinet tariffs (not elafgift), fraction",
+    )
 
 
 class SimulationRequest(BaseModel):

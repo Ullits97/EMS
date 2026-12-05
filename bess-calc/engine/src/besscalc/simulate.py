@@ -24,8 +24,14 @@ from .components.consumption import consumption_series
 from .components.pv import pv_generation
 from .data import STEP_HOURS, load_defaults, load_spot
 from .dispatch import DispatchStrategy, PriceOptimizedStrategy, SelfConsumptionStrategy
-from .models import SimulationRequest
-from .prices import PriceSet, build_prices, elafgift_for_year, vat_factor
+from .models import SimulationRequest, TaxScenario
+from .prices import (
+    PriceSet,
+    build_prices,
+    dso_tariff_series,
+    elafgift_for_year,
+    vat_factor,
+)
 
 
 class EnergyBalanceError(RuntimeError):
@@ -257,56 +263,138 @@ def make_strategies(
     ]
 
 
-def simulate_lifetime(request: SimulationRequest) -> LifetimeRaw:
-    """Simulate year 1 in full detail and re-run every lifetime year with
-    linearly degraded capacity and the year-indexed tax timeline."""
-    defaults = load_defaults()
-    tolerance = float(defaults["energy_balance_tolerance_kwh"])
-    start_year = int(defaults["start_year"])
+@dataclass(frozen=True)
+class PriceAdjustment:
+    """What-if applied on top of the request's scenario (sensitivity cases).
 
-    spot = load_spot(request.site.price_area)
-    index = spot.index
-    n = len(index)
-    reference_year = int(index[0].year)
+    Factors multiply the spot price and the DSO + Energinet tariffs in every
+    lifetime year; `tax_scenario` swaps the elafgift timeline.
+    """
 
-    pv = pv_generation(request.pv, n)
-    load = consumption_series(request.consumption, n)
-    day_starts = _day_start_indices(index)
+    spot_factor: float = 1.0
+    tariff_factor: float = 1.0
+    tax_scenario: TaxScenario | None = None
 
-    vat = vat_factor()
-    year1_prices = build_prices(spot, request.site, request.scenario.tax_scenario, start_year)
-    elafgift_y1 = elafgift_for_year(request.scenario.tax_scenario, start_year)
 
-    strategies = make_strategies(defaults, request.battery.roundtrip_efficiency)
-    plans = {
-        s.name: build_year_plan(year1_prices.buy, pv, load, day_starts, s) for s in strategies
-    }
+NO_ADJUSTMENT = PriceAdjustment()
 
-    deg_rate = request.battery.calendar_degradation_pct_yr / 100.0
-    years: dict[str, list[YearRun]] = {s.name: [] for s in strategies}
-    no_pv_years: list[float] = []
-    zeros = np.zeros(n)
 
-    for year_offset in range(request.battery.lifetime_years):
-        sim_year = start_year + year_offset
-        delta = (elafgift_for_year(request.scenario.tax_scenario, sim_year) - elafgift_y1) * vat
+class LifetimeContext:
+    """Per-request inputs shared by all simulated years, plus the per-year
+    price and plan construction. Lets callers simulate only selected years."""
+
+    def __init__(self, request: SimulationRequest, adjust: PriceAdjustment = NO_ADJUSTMENT):
+        defaults = load_defaults()
+        self.request = request
+        self.adjust = adjust
+        self.tolerance = float(defaults["energy_balance_tolerance_kwh"])
+        self.start_year = int(defaults["start_year"])
+        self.tax_scenario: TaxScenario = adjust.tax_scenario or request.scenario.tax_scenario
+
+        self.spot = load_spot(request.site.price_area)
+        index = self.spot.index
+        self.n = len(index)
+        self.reference_year = int(index[0].year)
+        self.pv = pv_generation(request.pv, self.n)
+        self.load = consumption_series(request.consumption, self.n)
+        self.day_starts = _day_start_indices(index)
+        self.dso_tariff = dso_tariff_series(index, request.site.dso)
+        self.vat = vat_factor()
+        self.strategies = make_strategies(defaults, request.battery.roundtrip_efficiency)
+
+        self._mult_y1 = self.multipliers(0)
+        self.year1_prices = self._build_prices(0)
+        self.elafgift_y1 = self.elafgift(0)
+        self._plans: dict[float, dict[str, YearPlan]] = {}
+
+    def multipliers(self, year_offset: int) -> tuple[float, float]:
+        """(spot, tariff) multipliers vs the reference year for a lifetime year."""
+        sc = self.request.scenario
+        return (
+            self.adjust.spot_factor * (1.0 + sc.spot_escalation_rate) ** year_offset,
+            self.adjust.tariff_factor * (1.0 + sc.tariff_escalation_rate) ** year_offset,
+        )
+
+    def elafgift(self, year_offset: int) -> float:
+        return elafgift_for_year(self.tax_scenario, self.start_year + year_offset)
+
+    def capacity_factor(self, year_offset: int) -> float:
+        deg_rate = self.request.battery.calendar_degradation_pct_yr / 100.0
+        return max(1.0 - deg_rate * year_offset, 0.05)
+
+    def _build_prices(self, year_offset: int) -> PriceSet:
+        spot_m, tariff_m = self.multipliers(year_offset)
+        return build_prices(
+            self.spot,
+            self.request.site,
+            self.tax_scenario,
+            self.start_year + year_offset,
+            spot_factor=spot_m,
+            tariff_factor=tariff_m,
+            dso_tariff=self.dso_tariff,
+        )
+
+    def prices(self, year_offset: int) -> PriceSet:
+        if self.multipliers(year_offset) != self._mult_y1:
+            return self._build_prices(year_offset)
+        delta = (self.elafgift(year_offset) - self.elafgift_y1) * self.vat
         if delta == 0.0:
-            prices = year1_prices
-        else:
-            prices = PriceSet(
-                buy=year1_prices.buy + delta,
-                sell=year1_prices.sell,
-                spot_component=year1_prices.spot_component,
-                tariff_tax_component=year1_prices.tariff_tax_component + delta,
-            )
-        no_pv_years.append(baseline_cost(zeros, load, prices))
-        capacity_factor = max(1.0 - deg_rate * year_offset, 0.05)
-        for strategy in strategies:
-            battery = Battery(request.battery, capacity_factor, STEP_HOURS)
-            years[strategy.name].append(
-                run_year(pv, load, prices, plans[strategy.name], battery, tolerance)
-            )
+            return self.year1_prices
+        return PriceSet(
+            buy=self.year1_prices.buy + delta,
+            sell=self.year1_prices.sell,
+            spot_component=self.year1_prices.spot_component,
+            tariff_tax_component=self.year1_prices.tariff_tax_component + delta,
+        )
 
+    def plans(self, year_offset: int, prices: PriceSet) -> dict[str, YearPlan]:
+        """Dispatch plans for a year. Within-day buy-price rankings depend only
+        on the spot/tariff multiplier ratio (elafgift and markup are flat), so
+        plans are cached by that ratio; without escalation one plan serves
+        the whole lifetime."""
+        spot_m, tariff_m = self.multipliers(year_offset)
+        key = round(spot_m / tariff_m, 12)
+        if key not in self._plans:
+            self._plans[key] = {
+                s.name: build_year_plan(prices.buy, self.pv, self.load, self.day_starts, s)
+                for s in self.strategies
+            }
+        return self._plans[key]
+
+    def run_year(self, year_offset: int) -> tuple[dict[str, YearRun], float]:
+        """Simulate both strategies for one lifetime year (0 = year 1).
+
+        Returns per-strategy results and the no-PV, no-battery grid cost.
+        """
+        prices = self.prices(year_offset)
+        plans = self.plans(year_offset, prices)
+        capacity_factor = self.capacity_factor(year_offset)
+        runs = {}
+        for strategy in self.strategies:
+            battery = Battery(self.request.battery, capacity_factor, STEP_HOURS)
+            runs[strategy.name] = run_year(
+                self.pv, self.load, prices, plans[strategy.name], battery, self.tolerance
+            )
+        return runs, baseline_cost(np.zeros(self.n), self.load, prices)
+
+
+def simulate_lifetime(
+    request: SimulationRequest, adjust: PriceAdjustment = NO_ADJUSTMENT
+) -> LifetimeRaw:
+    """Simulate year 1 in full detail and re-run every lifetime year with
+    linearly degraded capacity, the year-indexed tax timeline and optional
+    spot/tariff escalation."""
+    ctx = LifetimeContext(request, adjust)
+    years: dict[str, list[YearRun]] = {s.name: [] for s in ctx.strategies}
+    no_pv_years: list[float] = []
+    for year_offset in range(request.battery.lifetime_years):
+        runs, no_pv_cost = ctx.run_year(year_offset)
+        no_pv_years.append(no_pv_cost)
+        for name, run in runs.items():
+            years[name].append(run)
     return LifetimeRaw(
-        years=years, reference_year=reference_year, start_year=start_year, no_pv_years=no_pv_years
+        years=years,
+        reference_year=ctx.reference_year,
+        start_year=ctx.start_year,
+        no_pv_years=no_pv_years,
     )
