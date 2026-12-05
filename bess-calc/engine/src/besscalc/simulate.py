@@ -1,5 +1,6 @@
 """Main simulation loop: full reference year at 15-min resolution, plus the
-lifetime driver that re-runs the year with calendar degradation (SPEC §7).
+lifetime driver that re-runs the year with combined calendar + cycle
+degradation, each strategy along its own aging path (SPEC §7).
 
 Energy balance invariant (ported HEMS pattern), checked at runtime on every
 step with battery activity and aggregated per year:
@@ -14,7 +15,7 @@ battery physics against the loop's cash-flow quantities. Violations raise.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
@@ -23,6 +24,7 @@ from .components.battery import GRID, PV, Battery
 from .components.consumption import consumption_series
 from .components.pv import pv_generation
 from .data import STEP_HOURS, load_defaults, load_spot
+from .degradation import AgingPath, equivalent_full_cycles
 from .dispatch import DispatchStrategy, PriceOptimizedStrategy, SelfConsumptionStrategy
 from .models import SimulationRequest
 from .prices import PriceSet, build_prices, elafgift_for_year, vat_factor
@@ -60,6 +62,7 @@ class LifetimeRaw:
     reference_year: int
     start_year: int
     no_pv_years: list[float]  # grid cost with neither PV nor battery, per year (index 0 = year 1)
+    aging: dict[str, AgingPath] = field(default_factory=dict)  # strategy name -> SoH path
 
 
 def _day_start_indices(index: pd.DatetimeIndex) -> np.ndarray:
@@ -259,7 +262,11 @@ def make_strategies(
 
 def simulate_lifetime(request: SimulationRequest) -> LifetimeRaw:
     """Simulate year 1 in full detail and re-run every lifetime year with
-    linearly degraded capacity and the year-indexed tax timeline."""
+    degraded capacity and the year-indexed tax timeline.
+
+    Each strategy ages along its own path: the year's discharge throughput
+    (storage side) sets its equivalent full cycles, which together with the
+    calendar rate determine next year's capacity."""
     defaults = load_defaults()
     tolerance = float(defaults["energy_balance_tolerance_kwh"])
     start_year = int(defaults["start_year"])
@@ -282,8 +289,10 @@ def simulate_lifetime(request: SimulationRequest) -> LifetimeRaw:
         s.name: build_year_plan(year1_prices.buy, pv, load, day_starts, s) for s in strategies
     }
 
-    deg_rate = request.battery.calendar_degradation_pct_yr / 100.0
+    calendar_rate = request.battery.calendar_degradation_pct_yr / 100.0
+    cycle_life = request.battery.cycle_life
     years: dict[str, list[YearRun]] = {s.name: [] for s in strategies}
+    aging = {s.name: AgingPath.start() for s in strategies}
     no_pv_years: list[float] = []
     zeros = np.zeros(n)
 
@@ -300,13 +309,19 @@ def simulate_lifetime(request: SimulationRequest) -> LifetimeRaw:
                 tariff_tax_component=year1_prices.tariff_tax_component + delta,
             )
         no_pv_years.append(baseline_cost(zeros, load, prices))
-        capacity_factor = max(1.0 - deg_rate * year_offset, 0.05)
         for strategy in strategies:
-            battery = Battery(request.battery, capacity_factor, STEP_HOURS)
-            years[strategy.name].append(
-                run_year(pv, load, prices, plans[strategy.name], battery, tolerance)
-            )
+            path = aging[strategy.name]
+            battery = Battery(request.battery, path.soh[-1], STEP_HOURS)
+            run = run_year(pv, load, prices, plans[strategy.name], battery, tolerance)
+            years[strategy.name].append(run)
+            usable = battery.soc_max - battery.soc_min
+            efc = equivalent_full_cycles(run.discharge_kwh / battery.efficiency, usable)
+            path.advance(efc, calendar_rate, cycle_life)
 
     return LifetimeRaw(
-        years=years, reference_year=reference_year, start_year=start_year, no_pv_years=no_pv_years
+        years=years,
+        reference_year=reference_year,
+        start_year=start_year,
+        no_pv_years=no_pv_years,
+        aging=aging,
     )

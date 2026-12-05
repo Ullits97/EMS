@@ -38,10 +38,13 @@ class BatterySpec(BaseModel):
     )
     depth_of_discharge: float = Field(gt=0, le=1, description="Usable fraction, e.g. 0.90")
     calendar_degradation_pct_yr: float = Field(
-        default=1.5, ge=0, lt=100, description="Linear capacity loss per year [%]"
+        default=1.5, ge=0, lt=100,
+        description="Calendar capacity loss per year [% of nominal], linear",
     )
     cycle_life: int = Field(
-        default=6000, gt=0, description="Full equivalent cycles to 80% SoH (informative in MVP)"
+        default=6000, gt=0,
+        description="Full equivalent cycles to 80% SoH; drives cycle aging "
+        "(20%/cycle_life capacity loss per equivalent full cycle)",
     )
     lifetime_years: int = Field(default=15, ge=1, le=30, description="Economic horizon [years]")
     price_dkk_installed: float = Field(gt=0, description="Installed price incl. VAT [DKK]")
@@ -98,6 +101,40 @@ class SavingsBreakdown(BaseModel):
     cost_with_battery_dkk: float
 
 
+class DegradationSummary(BaseModel):
+    """Battery aging along one strategy's own dispatch (calendar + cycle).
+
+    For the price-optimized strategy this is the simulated (unscaled)
+    dispatch; the realism factor scales savings, not aging.
+    """
+
+    soh_by_year_pct: list[float] = Field(
+        description="State of health at the start of each lifetime year [% of nominal]"
+    )
+    soh_end_of_life_pct: float = Field(description="State of health after the last year [%]")
+    equivalent_full_cycles_year1: float = Field(description="Equivalent full cycles in year 1")
+    equivalent_full_cycles_avg: float = Field(
+        description="Lifetime-average equivalent full cycles per year"
+    )
+    equivalent_full_cycles_total: float = Field(description="Equivalent full cycles, lifetime")
+    cycle_life_used_pct: float = Field(
+        description="Lifetime cycles as share of the rated cycle_life [%]"
+    )
+    capacity_loss_calendar_pct: float = Field(
+        description="Cumulative calendar capacity loss [% of nominal]"
+    )
+    capacity_loss_cycle_pct: float = Field(
+        description="Cumulative cycle-induced capacity loss [% of nominal]"
+    )
+    end_of_life_threshold_pct: float = Field(description="End-of-life SoH threshold [%]")
+    end_of_life_year: int | None = Field(
+        description="Year in which SoH reaches the threshold; None if not within the horizon"
+    )
+    reaches_end_of_life: bool = Field(
+        description="True if SoH reaches the threshold within the economic lifetime"
+    )
+
+
 class StrategyEconomics(BaseModel):
     strategy: StrategyName
     label_da: str = Field(description="Danish display label for the strategy")
@@ -105,16 +142,25 @@ class StrategyEconomics(BaseModel):
     year1_upper: SavingsBreakdown = Field(description="Year-1 upper bound (unscaled)")
     lifetime: SavingsBreakdown = Field(description="Lifetime aggregate, headline")
     lifetime_upper: SavingsBreakdown = Field(description="Lifetime aggregate, upper bound")
-    annual_savings_dkk_low: float = Field(description="Lifetime-average annual savings, headline")
-    annual_savings_dkk_high: float = Field(description="Lifetime-average annual savings, upper bound")
+    annual_savings_dkk_low: float = Field(
+        description="Lifetime-average annual savings, lower end of headline/unscaled interval"
+    )
+    annual_savings_dkk_high: float = Field(
+        description="Lifetime-average annual savings, upper end of headline/unscaled interval"
+    )
     payback_years_low: float | None = Field(
-        description="Shortest payback (from upper-bound savings); None if never within horizon"
+        description="Shortest payback (from higher savings); None if never within horizon"
     )
     payback_years_high: float | None = Field(
-        description="Longest payback (from headline savings); None if never within horizon"
+        description="Longest payback (from lower savings); None if never within horizon"
     )
-    npv_dkk: float = Field(description="NPV over lifetime at discount rate, headline savings")
-    npv_dkk_high: float = Field(description="NPV upper bound (unscaled savings)")
+    npv_dkk: float = Field(
+        description="NPV over lifetime at discount rate, lower end of interval"
+    )
+    npv_dkk_high: float = Field(description="NPV, upper end of interval")
+    degradation: DegradationSummary = Field(
+        description="Capacity aging along this strategy's dispatch"
+    )
 
 
 class PVEconomics(BaseModel):

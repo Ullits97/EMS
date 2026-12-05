@@ -106,6 +106,12 @@ def test_simulate_contract():
             + y1["savings_tariff_avoidance_dkk"]
         )
         assert total == pytest.approx(y1["savings_total_dkk"], abs=1.0)
+        assert s["npv_dkk"] <= s["npv_dkk_high"] + 1e-9
+        deg = s["degradation"]
+        assert len(deg["soh_by_year_pct"]) == body["input_echo"]["battery"]["lifetime_years"]
+        assert 0 < deg["soh_end_of_life_pct"] <= 100
+        assert deg["equivalent_full_cycles_year1"] >= 0
+        assert isinstance(deg["reaches_end_of_life"], bool)
 
 
 def test_simulate_unknown_tenant_404():

@@ -5,13 +5,18 @@ accumulated exactly in the simulation loop and sums to the total savings by
 construction; a dedicated test pins this to within 1 DKK/yr.
 
 Strategy-B gains *relative to A* are scaled by the realism factor to produce
-the headline (low) figure; the unscaled run is the upper bound (high).
+the headline figure; the unscaled run is the other end of the interval. With
+cycle aging the unscaled (more cycling) run can lose more capacity than it
+gains, so interval endpoints are ordered (low = smaller of the two) rather
+than assuming the unscaled run is always the upper bound.
 """
 
 from __future__ import annotations
 
 from .data import load_reference_meta, load_tariffs, load_taxes
+from .degradation import EOL_SOH, SOH_FLOOR, AgingPath, end_of_life_year
 from .models import (
+    DegradationSummary,
     PackageEconomics,
     PVEconomics,
     SavingsBreakdown,
@@ -87,12 +92,31 @@ def npv(price_dkk: float, annual_savings: list[float], rate: float) -> float:
     return -price_dkk + sum(s / (1.0 + rate) ** (y + 1) for y, s in enumerate(annual_savings))
 
 
+def degradation_summary(path: AgingPath, cycle_life: int) -> DegradationSummary:
+    eol_year = end_of_life_year(path.soh, EOL_SOH)
+    total_efc = sum(path.efc)
+    return DegradationSummary(
+        soh_by_year_pct=[round(v * 100.0, 3) for v in path.soh[:-1]],
+        soh_end_of_life_pct=path.soh[-1] * 100.0,
+        equivalent_full_cycles_year1=path.efc[0],
+        equivalent_full_cycles_avg=total_efc / len(path.efc),
+        equivalent_full_cycles_total=total_efc,
+        cycle_life_used_pct=total_efc / cycle_life * 100.0,
+        capacity_loss_calendar_pct=path.calendar_loss * 100.0,
+        capacity_loss_cycle_pct=path.cycle_loss * 100.0,
+        end_of_life_threshold_pct=EOL_SOH * 100.0,
+        end_of_life_year=eol_year,
+        reaches_end_of_life=eol_year is not None,
+    )
+
+
 def _strategy_economics(
     name: str,
     label_da: str,
     headline_years: list[YearRun],
     upper_years: list[YearRun],
     request: SimulationRequest,
+    aging: AgingPath,
 ) -> StrategyEconomics:
     price = request.battery.price_dkk_installed
     horizon = request.battery.lifetime_years
@@ -100,8 +124,15 @@ def _strategy_economics(
 
     lifetime_headline = _aggregate(headline_years)
     lifetime_upper = _aggregate(upper_years)
-    avg_low = lifetime_headline.savings_total_dkk / horizon
-    avg_high = lifetime_upper.savings_total_dkk / horizon
+    avg_low, avg_high = sorted(
+        (lifetime_headline.savings_total_dkk / horizon, lifetime_upper.savings_total_dkk / horizon)
+    )
+    npv_low, npv_high = sorted(
+        (
+            npv(price, [r.savings_total_dkk for r in headline_years], rate),
+            npv(price, [r.savings_total_dkk for r in upper_years], rate),
+        )
+    )
 
     return StrategyEconomics(
         strategy=name,
@@ -114,8 +145,9 @@ def _strategy_economics(
         annual_savings_dkk_high=avg_high,
         payback_years_low=payback_years(price, avg_high, horizon),
         payback_years_high=payback_years(price, avg_low, horizon),
-        npv_dkk=npv(price, [r.savings_total_dkk for r in headline_years], rate),
-        npv_dkk_high=npv(price, [r.savings_total_dkk for r in upper_years], rate),
+        npv_dkk=npv_low,
+        npv_dkk_high=npv_high,
+        degradation=degradation_summary(aging, request.battery.cycle_life),
     )
 
 
@@ -160,8 +192,10 @@ def _package_economics(
 
     savings_headline = [no - b.cost_dkk for no, b in zip(raw.no_pv_years, b_headline)]
     savings_upper = [no - b.cost_dkk for no, b in zip(raw.no_pv_years, b_years)]
-    avg_low = sum(savings_headline) / horizon
-    avg_high = sum(savings_upper) / horizon
+    avg_low, avg_high = sorted((sum(savings_headline) / horizon, sum(savings_upper) / horizon))
+    npv_low, npv_high = sorted(
+        (npv(total_price, savings_headline, rate), npv(total_price, savings_upper, rate))
+    )
 
     return PackageEconomics(
         price_dkk_installed=total_price,
@@ -169,9 +203,47 @@ def _package_economics(
         annual_savings_dkk_high=avg_high,
         payback_years_low=payback_years(total_price, avg_high, horizon),
         payback_years_high=payback_years(total_price, avg_low, horizon),
-        npv_dkk=npv(total_price, savings_headline, rate),
-        npv_dkk_high=npv(total_price, savings_upper, rate),
+        npv_dkk=npv_low,
+        npv_dkk_high=npv_high,
     )
+
+
+def _fmt_da(value: float, decimals: int = 0) -> str:
+    return f"{value:,.{decimals}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _degradation_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]:
+    bat = request.battery
+    horizon = bat.lifetime_years
+    per_100 = (1.0 - EOL_SOH) / bat.cycle_life * 100.0 * 100.0
+    model = (
+        f"Batteridegradering: kalenderaldring {_fmt_da(bat.calendar_degradation_pct_yr, 1)} "
+        f"%/år plus cyklusaldring, hvor {_fmt_da(bat.cycle_life)} fulde ækvivalente cyklusser "
+        f"koster 20 % af kapaciteten ({_fmt_da(per_100, 2)} %-point pr. 100 cyklusser). "
+        "Hvert år simuleres med kapaciteten efter forrige års aldring, og hver styring ældes "
+        "efter sit eget antal cyklusser (afladet energi / brugbar kapacitet). Lineær model "
+        f"uden knæk; kapaciteten holdes på mindst {SOH_FLOOR * 100:.0f} %, og batteriet "
+        "antages ikke udskiftet i perioden."
+    )
+    lines = [model]
+    labels = {"self_consumption": "Standardstyring", "price_optimized": "Prisoptimeret styring"}
+    for name, label in labels.items():
+        path = raw.aging.get(name)
+        if path is None or not path.efc:
+            continue
+        avg = sum(path.efc) / len(path.efc)
+        eol = end_of_life_year(path.soh, EOL_SOH)
+        eol_txt = (
+            f"når {EOL_SOH * 100:.0f} % i år {eol}"
+            if eol is not None
+            else f"når ikke {EOL_SOH * 100:.0f} % inden for {horizon} år"
+        )
+        lines.append(
+            f"{label}: ca. {_fmt_da(path.efc[0])} cyklusser i år 1 og {_fmt_da(avg)} i snit "
+            f"pr. år; restkapacitet efter {horizon} år {_fmt_da(path.soh[-1] * 100, 1)} % "
+            f"({eol_txt})."
+        )
+    return lines
 
 
 def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]:
@@ -205,8 +277,7 @@ def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]
             if request.pv
             else "Ingen solceller medregnet."
         ),
-        f"Batteridegradering: lineær {request.battery.calendar_degradation_pct_yr:.1f}%/år "
-        f"over {request.battery.lifetime_years} år; hvert år simuleres med reduceret kapacitet.",
+        *_degradation_assumptions(request, raw),
         f"Prisoptimeret styring antager kendte day-ahead-priser; gevinsten er skaleret med "
         f"realismefaktor {request.scenario.realism_factor:.2f} (interval viser begge).",
         "Batteriet eksporterer ikke til nettet (kun solcelleoverskud sælges) — det holder "
@@ -242,6 +313,7 @@ def run_simulation(request: SimulationRequest) -> SimulationResult:
             a_years,
             a_years,  # rule mirrors reality closely: interval collapses
             request,
+            raw.aging["self_consumption"],
         ),
         "price_optimized": _strategy_economics(
             "price_optimized",
@@ -249,6 +321,7 @@ def run_simulation(request: SimulationRequest) -> SimulationResult:
             b_headline,
             b_years,
             request,
+            raw.aging["price_optimized"],
         ),
     }
     return SimulationResult(
