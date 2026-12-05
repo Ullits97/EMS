@@ -12,11 +12,18 @@ branding:
   cta_url: "mailto:kontakt@demoenergi.dk?subject=Tilbud%20på%20batteri%20og%20solceller"
 
 # Internal — never exposed via GET /catalog (only a derived leads_enabled
-# boolean is). notify_email is where new-lead emails are sent; api_key
-# gates GET /api/v1/tenants/{id}/leads (header X-Leads-Key).
+# boolean is). notify_email is where new-lead emails are sent. The key that
+# gates GET /api/v1/tenants/{id}/leads (header X-Leads-Key) is read from the
+# env var named by api_key_env (min. 16 chars; listing is disabled while it
+# is unset). Alternatively store api_key_sha256: <hex digest>. Never commit
+# a plain-text key.
 leads:
   notify_email: "leads@demoenergi.dk"
-  api_key: "demo-leads-key-change-me"
+  api_key_env: "BESSCALC_LEADS_KEY_DEMO"
+
+# Origins allowed to call the API from a browser (CORS). Ignored when the
+# BESSCALC_CORS_ORIGINS env var is set; empty + demo mode = allow all.
+allowed_origins: []
 
 products:
   - name: "Kompakt 5 kWh"

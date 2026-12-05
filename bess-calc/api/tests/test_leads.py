@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from api.main import app  # noqa: E402
+from api.main import app
 
 client = TestClient(app)
 
@@ -33,13 +33,14 @@ VALID_BODY = {
     },
 }
 
-DEMO_LEADS_KEY = "demo-leads-key-change-me"  # matches api/tenants/demo.yaml
+DEMO_LEADS_KEY = "test-demo-leads-key-0123456789"
 
 
 @pytest.fixture(autouse=True)
 def isolated_env(tmp_path, monkeypatch):
     monkeypatch.setenv("BESSCALC_LEADS_DB", str(tmp_path / "leads.db"))
     monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.setenv("BESSCALC_LEADS_KEY_DEMO", DEMO_LEADS_KEY)
 
 
 def _simulate() -> dict:
@@ -117,7 +118,7 @@ def test_catalog_reports_leads_enabled_for_demo_tenant():
 
 
 def test_catalog_reports_leads_disabled_without_leads_block(tmp_path, monkeypatch):
-    import api.main as main
+    from api import tenant_config
 
     tenant_dir = tmp_path / "tenants"
     tenant_dir.mkdir()
@@ -135,11 +136,8 @@ products:
 """,
         encoding="utf-8",
     )
-    monkeypatch.setattr(main, "TENANTS_DIR", tenant_dir)
-    main._load_tenant_raw.cache_clear()
+    monkeypatch.setattr(tenant_config, "TENANTS_DIR", tenant_dir)
 
     resp = client.get("/api/v1/tenants/no_leads/catalog")
     assert resp.status_code == 200
     assert resp.json()["leads_enabled"] is False
-
-    main._load_tenant_raw.cache_clear()
