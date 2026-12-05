@@ -159,6 +159,72 @@ class PackageEconomics(BaseModel):
     npv_dkk_high: float
 
 
+class CaseEconomics(BaseModel):
+    """Compact economics of one strategy under one sensitivity case."""
+
+    savings_year1_dkk_low: float = Field(description="Year-1 savings, headline")
+    savings_year1_dkk_high: float = Field(description="Year-1 savings, upper bound")
+    annual_savings_dkk_low: float = Field(description="Lifetime-average annual savings, headline")
+    annual_savings_dkk_high: float = Field(description="Lifetime-average annual savings, upper")
+    payback_years_low: float | None
+    payback_years_high: float | None
+    npv_dkk: float
+    npv_dkk_high: float
+
+
+SensitivityDriver = Literal["base", "spot", "tariffs", "tax", "discount_rate"]
+
+
+class SensitivityCase(BaseModel):
+    key: str
+    driver: SensitivityDriver
+    label_da: str
+    strategies: dict[StrategyName, CaseEconomics]
+    exact: bool = Field(
+        description="True if computed by full lifetime simulation or exact recomputation; "
+        "False if approximated from sampled years (see SensitivityAnalysis.assumptions)"
+    )
+
+
+class TornadoBar(BaseModel):
+    """NPV swing of one input (price_optimized, headline NPV)."""
+
+    driver: SensitivityDriver
+    label_da: str
+    low_case: str | None = Field(description="Case key giving the lower NPV")
+    high_case: str | None = Field(description="Case key giving the higher NPV")
+    npv_low_dkk: float
+    npv_high_dkk: float
+    swing_dkk: float = Field(description="npv_high_dkk - npv_low_dkk; bars sorted by this")
+
+
+class PriceUncertaintyInterval(BaseModel):
+    """Envelope over the base and all price/tariff/tax cases (price_optimized):
+    lowest headline to highest upper-bound figure. Not a statistical
+    confidence interval."""
+
+    annual_savings_dkk_low: float
+    annual_savings_dkk_high: float
+    payback_years_low: float | None = Field(description="Shortest payback across cases")
+    payback_years_high: float | None = Field(
+        description="Longest payback across cases; None if some case never pays back"
+    )
+    npv_dkk_low: float
+    npv_dkk_high: float
+
+
+class SensitivityAnalysis(BaseModel):
+    base_npv_dkk: float = Field(description="Headline price_optimized NPV of the main result")
+    cases: list[SensitivityCase]
+    tornado: list[TornadoBar] = Field(description="Sorted by swing, largest first")
+    price_uncertainty: PriceUncertaintyInterval
+    max_approximation_error_pct: float = Field(
+        description="Documented max NPV error of approximated cases vs full runs, "
+        "as % of battery price (measured on golden cases)"
+    )
+    assumptions: list[str] = Field(description="Danish description of the cases")
+
+
 class SimulationResult(BaseModel):
     strategies: dict[StrategyName, StrategyEconomics]
     reference_year: int
@@ -174,4 +240,7 @@ class SimulationResult(BaseModel):
     )
     package_economics: PackageEconomics | None = Field(
         default=None, description="Set only when PV is present with a price"
+    )
+    sensitivity: SensitivityAnalysis | None = Field(
+        default=None, description="Price sensitivity block; only set when requested"
     )

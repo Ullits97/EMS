@@ -49,6 +49,23 @@ python ingestion/build_consumption.py        # synthetic standard profiles (offl
 After replacing reference data, re-baseline the golden regression tests:
 `python engine/tests/update_goldens.py` and review the diff.
 
+## Price sensitivity
+
+The engine replays one reference year for the whole lifetime. Two opt-in
+tools show how much results depend on future prices:
+
+- `scenario.spot_escalation_rate` / `scenario.tariff_escalation_rate`
+  (fractions per year, default 0 = unchanged results) escalate spot prices
+  and DSO + Energinet tariffs from year 2.
+- `POST /api/v1/simulate` with `"include_sensitivity": true` (or
+  `POST /api/v1/sensitivity` for the block alone) adds savings, payback and
+  NPV under named cases — spot ×0.7/×1.3, tariffs ×0.8/×1.2, the other tax
+  scenario, discount rate ±2 pp — plus a tornado ranking and a
+  price-uncertainty envelope. Price cases simulate only the first year of
+  each elafgift regime and follow the base run's year-to-year trajectory
+  otherwise (`besscalc/sensitivity.py`); measured NPV error vs. full
+  lifetime runs on the golden cases is < 1% of the battery price.
+
 ## Widget development
 
 ```bash
