@@ -86,4 +86,9 @@ def result_fingerprint(result: SimulationResult) -> dict[str, float]:
         out[f"{name}.npv_dkk"] = round(s.npv_dkk, 2)
         out[f"{name}.annual_savings_dkk_low"] = round(s.annual_savings_dkk_low, 2)
         out[f"{name}.annual_savings_dkk_high"] = round(s.annual_savings_dkk_high, 2)
+        deg = s.degradation
+        out[f"{name}.soh_final_year_pct"] = round(deg.soh_by_year_pct[-1], 3)
+        out[f"{name}.soh_end_of_life_pct"] = round(deg.soh_end_of_life_pct, 3)
+        out[f"{name}.efc_year1"] = round(deg.equivalent_full_cycles_year1, 2)
+        out[f"{name}.efc_avg"] = round(deg.equivalent_full_cycles_avg, 2)
     return out
