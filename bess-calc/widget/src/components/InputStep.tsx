@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { num } from "../format";
 import { mapPostcode } from "../postcode";
 import type { BatterySpec, PVProduct } from "../types";
 import { InfoTooltip } from "./InfoTooltip";
@@ -21,6 +22,18 @@ interface Props {
   pvProducts: PVProduct[];
   onSubmit: (values: InputValues) => void;
 }
+
+type FieldId = "postcode" | "kwh" | "kwp" | "pvPrice" | "batteryPrice";
+
+const FIELD_ORDER: FieldId[] = ["postcode", "kwh", "kwp", "pvPrice", "batteryPrice"];
+
+const FIELD_INPUT_IDS: Record<FieldId, string> = {
+  postcode: "bc-postcode",
+  kwh: "bc-kwh",
+  kwp: "bc-kwp",
+  pvPrice: "bc-pv-price",
+  batteryPrice: "bc-battery-price",
+};
 
 const HOUSEHOLD_PRESETS = [
   { label: "Lejlighed (2.000 kWh/år)", kwh: 2000, profile: "base" },
@@ -45,21 +58,59 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
   const [batteryName, setBatteryName] = useState("auto");
   const [batteryPrice, setBatteryPrice] = useState("");
 
+  const [attempted, setAttempted] = useState(false);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const formRef = useRef<HTMLFormElement>(null);
+
   const postcode = parseInt(postcodeText, 10);
-  const site = Number.isFinite(postcode) ? mapPostcode(postcode) : null;
-  const postcodeInvalid = postcodeText.length === 4 && !site;
+  const site = postcodeText.length === 4 ? mapPostcode(postcode) : null;
 
   const preset = HOUSEHOLD_PRESETS[presetIndex];
   const annualKwh = customKwh ? parseFloat(customKwh) : preset.kwh;
   const kwp = parseFloat(pvKwp);
 
-  const valid =
-    site !== null &&
-    annualKwh > 0 &&
-    annualKwh < 100000 &&
-    (!hasPv || !catalogPv || pvName === "auto" || !pvPrice || parseFloat(pvPrice) > 0) &&
-    (!hasPv || catalogPv || (kwp > 0 && kwp <= 50)) &&
-    (batteryName === "auto" || !batteryPrice || parseFloat(batteryPrice) > 0);
+  const errors: Partial<Record<FieldId, string>> = {};
+  if (postcodeText.length === 0) errors.postcode = "Indtast dit postnummer (4 cifre).";
+  else if (postcodeText.length < 4) errors.postcode = "Postnummeret skal have 4 cifre.";
+  else if (!site) {
+    errors.postcode =
+      "Ukendt postnummer. Beregneren dækker danske postnumre (ikke Færøerne og Grønland).";
+  }
+  if (customKwh && !(annualKwh > 0 && annualKwh < 100000)) {
+    errors.kwh = "Angiv et årsforbrug mellem 1 og 99.999 kWh.";
+  }
+  if (hasPv && !catalogPv && !(kwp > 0 && kwp <= 50)) {
+    errors.kwp = "Angiv anlæggets størrelse mellem 0,1 og 50 kWp.";
+  }
+  if (hasPv && pvPrice && !(parseFloat(pvPrice) > 0)) {
+    errors.pvPrice = "Prisen skal være større end 0 kr.";
+  }
+  if (batteryName !== "auto" && batteryPrice && !(parseFloat(batteryPrice) > 0)) {
+    errors.batteryPrice = "Prisen skal være større end 0 kr.";
+  }
+
+  const shown = (field: FieldId): string | undefined =>
+    attempted || touched[field] || (field === "postcode" && postcodeText.length === 4)
+      ? errors[field]
+      : undefined;
+  const touch = (field: FieldId) => () => setTouched((t) => ({ ...t, [field]: true }));
+  const errorProps = (field: FieldId, hintId?: string) => {
+    const message = shown(field);
+    const describedBy = [message ? `bc-err-${field}` : null, hintId].filter(Boolean).join(" ");
+    return {
+      "aria-invalid": message ? true : undefined,
+      "aria-describedby": describedBy || undefined,
+      onBlur: touch(field),
+    };
+  };
+  const errorText = (field: FieldId) => {
+    const message = shown(field);
+    return message ? (
+      <p className="bc-error bc-field-error" id={`bc-err-${field}`}>
+        {message}
+      </p>
+    ) : null;
+  };
 
   function selectBattery(name: string): void {
     setBatteryName(name);
@@ -75,7 +126,12 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
 
   function submit(e: React.FormEvent): void {
     e.preventDefault();
-    if (!valid) return;
+    setAttempted(true);
+    const firstInvalid = FIELD_ORDER.find((f) => errors[f]);
+    if (firstInvalid) {
+      formRef.current?.querySelector<HTMLElement>(`#${FIELD_INPUT_IDS[firstInvalid]}`)?.focus();
+      return;
+    }
     const pvPriceValue = pvPrice ? parseFloat(pvPrice) : undefined;
     const batteryPriceValue =
       batteryName !== "auto" && batteryPrice ? parseFloat(batteryPrice) : undefined;
@@ -94,29 +150,37 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
   }
 
   return (
-    <form className="bc-form" onSubmit={submit}>
+    <form className="bc-form" onSubmit={submit} noValidate ref={formRef}>
       <fieldset className="bc-fieldset">
         <legend className="bc-legend">Om din bolig</legend>
 
         <div className="bc-field">
-          <label className="bc-label" htmlFor="bc-postcode">
-            Postnummer
+          <div className="bc-label-row">
+            <label className="bc-label" htmlFor="bc-postcode">
+              Postnummer
+            </label>
             <InfoTooltip id="bc-tip-postcode" label="Forklaring: postnummer">
-              Postnummeret bestemmer dit netselskab og elprisområde (DK1/DK2), som
-              påvirker tariffer og elpris i beregningen.
+              Postnummeret bestemmer dit netselskab og elprisområde (DK1/DK2), som påvirker tariffer
+              og elpris i beregningen.
             </InfoTooltip>
-          </label>
+          </div>
           <input
             id="bc-postcode"
             className="bc-input"
             inputMode="numeric"
             maxLength={4}
+            autoComplete="postal-code"
             placeholder="fx 8000"
             value={postcodeText}
-            onChange={(e) => setPostcodeText(e.target.value.replace(/\D/g, ""))}
+            onChange={(e) => setPostcodeText(e.target.value.replace(/\D/g, "").slice(0, 4))}
+            {...errorProps("postcode", site ? "bc-postcode-hint" : undefined)}
           />
-          {site ? <p className="bc-hint">Netområde: {site.label}</p> : null}
-          {postcodeInvalid ? <p className="bc-error">Ukendt postnummer.</p> : null}
+          {site ? (
+            <p className="bc-hint" id="bc-postcode-hint">
+              Netområde: {site.label}
+            </p>
+          ) : null}
+          {errorText("postcode")}
         </div>
 
         <div className="bc-field">
@@ -149,18 +213,17 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
               <input
                 id="bc-kwh"
                 className="bc-input"
+                autoFocus
                 inputMode="numeric"
                 placeholder={String(preset.kwh)}
                 value={customKwh}
                 onChange={(e) => setCustomKwh(e.target.value.replace(/\D/g, ""))}
+                {...errorProps("kwh")}
               />
+              {errorText("kwh")}
             </>
           ) : (
-            <button
-              type="button"
-              className="bc-disclosure"
-              onClick={() => setShowCustomKwh(true)}
-            >
+            <button type="button" className="bc-disclosure" onClick={() => setShowCustomKwh(true)}>
               Kender du dit præcise årsforbrug? Angiv det her →
             </button>
           )}
@@ -172,11 +235,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
 
         <div className="bc-field">
           <label className="bc-check">
-            <input
-              type="checkbox"
-              checked={hasPv}
-              onChange={(e) => setHasPv(e.target.checked)}
-            />{" "}
+            <input type="checkbox" checked={hasPv} onChange={(e) => setHasPv(e.target.checked)} />{" "}
             Jeg har (eller får) solceller
           </label>
         </div>
@@ -185,14 +244,15 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
           <>
             <div className="bc-row">
               <div className="bc-field">
-                <label className="bc-label" htmlFor="bc-pv">
-                  Solcelleanlæg
+                <div className="bc-label-row">
+                  <label className="bc-label" htmlFor="bc-pv">
+                    Solcelleanlæg
+                  </label>
                   <InfoTooltip id="bc-tip-pv" label="Forklaring: anbefal størrelse">
-                    Beregneren afprøver alle solcellestørrelser i kataloget og vælger den,
-                    der giver den højeste nutidsværdi for hele pakken (solceller og
-                    batteri tilsammen).
+                    Beregneren afprøver alle solcellestørrelser i kataloget og vælger den, der giver
+                    den højeste nutidsværdi for hele pakken (solceller og batteri tilsammen).
                   </InfoTooltip>
-                </label>
+                </div>
                 <select
                   id="bc-pv"
                   className="bc-input"
@@ -202,8 +262,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
                   <option value="auto">Anbefal størrelse (bedste økonomi)</option>
                   {pvProducts.map((p) => (
                     <option key={p.name} value={p.name}>
-                      {p.name} — {p.kwp} kWp ·{" "}
-                      {p.price_dkk_installed.toLocaleString("da-DK")} kr. installeret
+                      {p.name} — {num(p.kwp, 1)} kWp · {num(p.price_dkk_installed)} kr. installeret
                     </option>
                   ))}
                 </select>
@@ -227,20 +286,24 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
 
             {pvName !== "auto" ? (
               <div className="bc-field">
-                <label className="bc-label" htmlFor="bc-pv-price">
-                  Installeret pris (kr.)
+                <div className="bc-label-row">
+                  <label className="bc-label" htmlFor="bc-pv-price">
+                    Installeret pris (kr.)
+                  </label>
                   <InfoTooltip id="bc-tip-pv-price" label="Forklaring: solcellepris">
-                    Forudfyldt med katalogprisen — ret den, hvis du vil tilpasse tilbuddet
-                    til kunden.
+                    Forudfyldt med katalogprisen — ret den, hvis du vil tilpasse tilbuddet til
+                    kunden.
                   </InfoTooltip>
-                </label>
+                </div>
                 <input
                   id="bc-pv-price"
                   className="bc-input"
                   inputMode="numeric"
                   value={pvPrice}
                   onChange={(e) => setPvPrice(e.target.value.replace(/\D/g, ""))}
+                  {...errorProps("pvPrice")}
                 />
+                {errorText("pvPrice")}
               </div>
             ) : null}
           </>
@@ -261,7 +324,9 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
                   onChange={(e) =>
                     setPvKwp(e.target.value.replace(/[^0-9.,]/g, "").replace(",", "."))
                   }
+                  {...errorProps("kwp")}
                 />
+                {errorText("kwp")}
               </div>
               <div className="bc-field">
                 <label className="bc-label" htmlFor="bc-orient">
@@ -281,13 +346,14 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
             </div>
 
             <div className="bc-field">
-              <label className="bc-label" htmlFor="bc-pv-price">
-                Installeret pris for solcelleanlæg (kr.) — valgfrit
+              <div className="bc-label-row">
+                <label className="bc-label" htmlFor="bc-pv-price">
+                  Installeret pris for solcelleanlæg (kr.) — valgfrit
+                </label>
                 <InfoTooltip id="bc-tip-pv-price-freeform" label="Forklaring: solcellepris">
-                  Angiv prisen for at se om solceller alene betaler sig, uafhængigt af
-                  batteriet.
+                  Angiv prisen for at se om solceller alene betaler sig, uafhængigt af batteriet.
                 </InfoTooltip>
-              </label>
+              </div>
               <input
                 id="bc-pv-price"
                 className="bc-input"
@@ -295,7 +361,9 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
                 placeholder="fx 54000"
                 value={pvPrice}
                 onChange={(e) => setPvPrice(e.target.value.replace(/\D/g, ""))}
+                {...errorProps("pvPrice")}
               />
+              {errorText("pvPrice")}
             </div>
           </>
         ) : null}
@@ -305,14 +373,16 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
         <legend className="bc-legend">Batteri</legend>
 
         <div className="bc-field">
-          <label className="bc-label" htmlFor="bc-battery">
-            Batteri
+          <div className="bc-label-row">
+            <label className="bc-label" htmlFor="bc-battery">
+              Batteri
+            </label>
             <InfoTooltip id="bc-tip-battery" label="Forklaring: anbefal størrelse">
-              Beregneren afprøver alle batteristørrelser i kataloget og vælger den, der
-              giver den højeste nutidsværdi (NPV) over batteriets levetid. Står solceller
-              også på "anbefal størrelse", afprøves alle kombinationer samlet.
+              Beregneren afprøver alle batteristørrelser i kataloget og vælger den, der giver den
+              højeste nutidsværdi (NPV) over batteriets levetid. Står solceller også på "anbefal
+              størrelse", afprøves alle kombinationer samlet.
             </InfoTooltip>
-          </label>
+          </div>
           <select
             id="bc-battery"
             className="bc-input"
@@ -322,8 +392,8 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
             <option value="auto">Anbefal størrelse (bedste økonomi)</option>
             {products.map((p) => (
               <option key={p.name} value={p.name}>
-                {p.name} — {p.capacity_kwh} kWh ·{" "}
-                {p.price_dkk_installed.toLocaleString("da-DK")} kr. installeret
+                {p.name} — {num(p.capacity_kwh, 1)} kWh · {num(p.price_dkk_installed)} kr.
+                installeret
               </option>
             ))}
           </select>
@@ -331,25 +401,28 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
 
         {batteryName !== "auto" ? (
           <div className="bc-field">
-            <label className="bc-label" htmlFor="bc-battery-price">
-              Installeret pris (kr.)
+            <div className="bc-label-row">
+              <label className="bc-label" htmlFor="bc-battery-price">
+                Installeret pris (kr.)
+              </label>
               <InfoTooltip id="bc-tip-battery-price" label="Forklaring: batteripris">
-                Forudfyldt med katalogprisen — ret den, hvis du vil tilpasse tilbuddet til
-                kunden.
+                Forudfyldt med katalogprisen — ret den, hvis du vil tilpasse tilbuddet til kunden.
               </InfoTooltip>
-            </label>
+            </div>
             <input
               id="bc-battery-price"
               className="bc-input"
               inputMode="numeric"
               value={batteryPrice}
               onChange={(e) => setBatteryPrice(e.target.value.replace(/\D/g, ""))}
+              {...errorProps("batteryPrice")}
             />
+            {errorText("batteryPrice")}
           </div>
         ) : null}
       </fieldset>
 
-      <button className="bc-button" type="submit" disabled={!valid}>
+      <button className="bc-button" type="submit">
         Beregn besparelse
       </button>
     </form>
