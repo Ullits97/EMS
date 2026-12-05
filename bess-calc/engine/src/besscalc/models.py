@@ -63,7 +63,17 @@ class ConsumptionSpec(BaseModel):
 
 class SiteSpec(BaseModel):
     price_area: PriceArea
-    dso: Dso
+    dso: Dso = Field(description="Tariff catalog used for the calculation")
+    dso_display_name: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=60,
+        pattern=r"^[\w .,&()/'-]+$",
+        description=(
+            "Name of the customer's actual grid company when it differs from the tariff "
+            "catalog `dso` (approximation); only affects the assumptions text"
+        ),
+    )
     supplier_markup_dkk_kwh: float = Field(
         default=0.04, ge=0, description="Supplier spot add-on [DKK/kWh, ex VAT]"
     )
