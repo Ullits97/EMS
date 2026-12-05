@@ -1,0 +1,278 @@
+"""Parity between the Python engine and its browser port (standalone/engine.js).
+
+The JS engine runs under Node on reference data exported by standalone/build.py,
+and every field of every result must match the Python engine. Skipped when
+`node` is not installed. BESSCALC_PARITY_RANDOM raises the number of seeded
+random configs (default 6).
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import math
+import os
+import random
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from golden_cases import GOLDEN_CASES
+from pydantic import ValidationError
+from test_energy_balance import random_request
+
+from besscalc.economics import run_simulation
+from besscalc.models import (
+    BatterySpec,
+    ConsumptionSpec,
+    PVSpec,
+    ScenarioConfig,
+    SimulationRequest,
+    SiteSpec,
+)
+
+STANDALONE = Path(__file__).resolve().parents[2] / "standalone"
+RUNNER = STANDALONE / "tests" / "run_engine.js"
+NODE = shutil.which("node")
+REL_TOL = 1e-9
+N_RANDOM = int(os.environ.get("BESSCALC_PARITY_RANDOM", "6"))
+SEED = 9100
+
+pytestmark = pytest.mark.skipif(NODE is None, reason="node not installed")
+
+
+def _load_build_module():
+    spec = importlib.util.spec_from_file_location("standalone_build", STANDALONE / "build.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="module")
+def reference_dir(tmp_path_factory) -> Path:
+    out = tmp_path_factory.mktemp("standalone_ref")
+    _load_build_module().export_reference(out)
+    return out
+
+
+def _run_js(reference_dir: Path, payloads: list, tmp_path: Path) -> list[dict]:
+    requests_path = tmp_path / "requests.json"
+    out_path = tmp_path / "js_results.json"
+    requests_path.write_text(json.dumps(payloads), encoding="utf-8")
+    subprocess.run(
+        [NODE, str(RUNNER), str(reference_dir), str(requests_path), str(out_path)],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    return json.loads(out_path.read_text(encoding="utf-8"))
+
+
+def _with_pv_price(request: SimulationRequest, price: float) -> SimulationRequest:
+    return request.model_copy(update={"pv": request.pv.model_copy(update={"price_dkk_installed": price})})
+
+
+def _parity_cases() -> dict[str, SimulationRequest]:
+    cases = {f"golden_{name}": factory() for name, factory in GOLDEN_CASES.items()}
+    golden_b = GOLDEN_CASES["b_pv_battery_dk1_n1"]()
+    cases["golden_b_priced_pv_post_2027"] = _with_pv_price(golden_b, 54000.0).model_copy(
+        update={"scenario": ScenarioConfig(tax_scenario="normalized_post_2027")}
+    )
+    # Exact binary ties in every formatted assumption figure and the payback rounding
+    # (Python rounds half to even, JS toFixed rounds half up).
+    cases["format_ties_short_life"] = SimulationRequest(
+        battery=BatterySpec(
+            name="Ties",
+            capacity_kwh=7.5,
+            power_kw=3.75,
+            roundtrip_efficiency=0.9,
+            depth_of_discharge=0.875,
+            calendar_degradation_pct_yr=2.25,
+            lifetime_years=3,
+            price_dkk_installed=30000.0,
+        ),
+        pv=PVSpec(kwp=2.25, orientation="E_W", tilt_deg=20, price_dkk_installed=1.0),
+        consumption=ConsumptionSpec(annual_kwh=4500.5, profile="base_hp"),
+        site=SiteSpec(price_area="DK2", dso="cerius", supplier_markup_dkk_kwh=0.0125),
+        scenario=ScenarioConfig(realism_factor=0.125, discount_rate=0.0),
+    )
+    cases["pv_never_pays_back"] = SimulationRequest(
+        battery=BatterySpec(
+            name="Dyr",
+            capacity_kwh=20.0,
+            power_kw=10.0,
+            roundtrip_efficiency=0.85,
+            depth_of_discharge=0.8,
+            lifetime_years=2,
+            price_dkk_installed=500000.0,
+        ),
+        pv=PVSpec(kwp=1.0, orientation="SE_SW", price_dkk_installed=900000.0),
+        consumption=ConsumptionSpec(annual_kwh=12000.0, profile="base_ev_hp"),
+        site=SiteSpec(price_area="DK1", dso="radius"),
+        scenario=ScenarioConfig(realism_factor=1.0, discount_rate=0.12),
+    )
+    for i in range(N_RANDOM):
+        rng = random.Random(SEED + i)
+        request = random_request(rng)
+        if request.pv is not None and rng.random() < 0.6:
+            request = _with_pv_price(request, rng.uniform(20000, 120000))
+        request = request.model_copy(
+            update={
+                "scenario": request.scenario.model_copy(
+                    update={
+                        "realism_factor": rng.uniform(0.5, 1.0),
+                        "discount_rate": rng.uniform(0.0, 0.08),
+                    }
+                )
+            }
+        )
+        cases[f"random_{i}"] = request
+    return cases
+
+
+class _Diff:
+    def __init__(self) -> None:
+        self.worst_rel = 0.0
+        self.worst_where = ""
+        self.numbers = 0
+        self.failures: list[str] = []
+
+    def compare(self, py, js, where: str) -> None:
+        if isinstance(py, bool) or isinstance(js, bool) or py is None or js is None:
+            if py != js or type(py) is not type(js):
+                self.failures.append(f"{where}: py={py!r} js={js!r}")
+        elif isinstance(py, (int, float)) and isinstance(js, (int, float)):
+            self.numbers += 1
+            if not (math.isfinite(py) and math.isfinite(js)):
+                self.failures.append(f"{where}: non-finite py={py!r} js={js!r}")
+                return
+            rel = abs(py - js) / max(abs(py), 1.0)
+            if rel > self.worst_rel:
+                self.worst_rel, self.worst_where = rel, where
+            if rel > REL_TOL:
+                self.failures.append(f"{where}: py={py!r} js={js!r} rel={rel:.2e}")
+        elif isinstance(py, dict) and isinstance(js, dict):
+            if list(py) != list(js):
+                self.failures.append(f"{where}: keys py={list(py)} js={list(js)}")
+            for key in py.keys() & js.keys():
+                self.compare(py[key], js[key], f"{where}.{key}")
+        elif isinstance(py, list) and isinstance(js, list):
+            if len(py) != len(js):
+                self.failures.append(f"{where}: len py={len(py)} js={len(js)}")
+            for i, (a, b) in enumerate(zip(py, js)):
+                self.compare(a, b, f"{where}[{i}]")
+        elif py != js:
+            self.failures.append(f"{where}: py={py!r} js={js!r}")
+
+
+def test_js_engine_matches_python_on_every_field(reference_dir, tmp_path):
+    cases = _parity_cases()
+    payloads = [r.model_dump(mode="json") for r in cases.values()]
+    js_results = _run_js(reference_dir, payloads, tmp_path)
+
+    diff = _Diff()
+    for (name, request), js in zip(cases.items(), js_results, strict=True):
+        assert "result" in js, f"{name}: JS rejected a valid request: {js.get('errors')}"
+        py = run_simulation(request).model_dump(mode="json")
+        diff.compare(py, js["result"], name)
+
+    print(
+        f"\nparity: {len(cases)} cases, {diff.numbers} numeric fields, "
+        f"worst relative diff {diff.worst_rel:.2e} at {diff.worst_where}"
+    )
+    assert not diff.failures, "\n".join(diff.failures[:30])
+
+
+VALID = GOLDEN_CASES["b_pv_battery_dk1_n1"]().model_dump(mode="json")
+
+
+def _mutate(path: list[str], value) -> dict:
+    payload = json.loads(json.dumps(VALID))
+    node = payload
+    for key in path[:-1]:
+        node = node[key]
+    if value is _DELETE:
+        del node[path[-1]]
+    else:
+        node[path[-1]] = value
+    return payload
+
+
+_DELETE = object()
+
+INVALID = {
+    "capacity_zero": (["battery", "capacity_kwh"], 0),
+    "efficiency_above_one": (["battery", "roundtrip_efficiency"], 1.2),
+    "lifetime_too_long": (["battery", "lifetime_years"], 31),
+    "lifetime_fractional": (["battery", "lifetime_years"], 10.5),
+    "price_missing": (["battery", "price_dkk_installed"], _DELETE),
+    "name_missing": (["battery", "name"], _DELETE),
+    "pv_bad_orientation": (["pv", "orientation"], "N"),
+    "pv_tilt_out_of_range": (["pv", "tilt_deg"], 91),
+    "pv_price_negative": (["pv", "price_dkk_installed"], -5),
+    "consumption_unknown_profile": (["consumption", "profile"], "office"),
+    "site_unknown_dso": (["site", "dso"], "trefor"),
+    "site_bad_area": (["site", "price_area"], "SE3"),
+    "markup_negative": (["site", "supplier_markup_dkk_kwh"], -0.01),
+    "realism_zero": (["scenario", "realism_factor"], 0),
+    "discount_one": (["scenario", "discount_rate"], 1.0),
+    "tax_unknown": (["scenario", "tax_scenario"], "high"),
+}
+
+DEFAULTS_OMITTED = {
+    "battery": {
+        "name": "Minimal",
+        "capacity_kwh": 10,
+        "power_kw": 5,
+        "roundtrip_efficiency": 0.9,
+        "depth_of_discharge": 0.9,
+        "price_dkk_installed": 50000,
+    },
+    "pv": {"kwp": 5, "orientation": "S"},
+    "consumption": {"annual_kwh": 4000},
+    "site": {"price_area": "DK1", "dso": "n1"},
+}
+
+
+def test_js_validation_matches_pydantic(reference_dir, tmp_path):
+    script = (
+        "const fs=require('fs'),path=require('path');"
+        f"const {{createEngine}}=require({json.dumps(str(STANDALONE / 'engine.js'))});"
+        "const [dir,inp,out]=process.argv.slice(1);"
+        "const m=JSON.parse(fs.readFileSync(path.join(dir,'reference.json'),'utf8'));"
+        "const e=createEngine(m,new ArrayBuffer(m.n*8*m.columns.length));"
+        "const reqs=JSON.parse(fs.readFileSync(inp,'utf8'));"
+        "fs.writeFileSync(out,JSON.stringify(reqs.map(r=>e.normalize(r))));"
+    )
+    payloads = {name: _mutate(path, value) for name, (path, value) in INVALID.items()}
+    payloads["defaults_omitted"] = DEFAULTS_OMITTED
+    inp, out = tmp_path / "in.json", tmp_path / "out.json"
+    inp.write_text(json.dumps(list(payloads.values())), encoding="utf-8")
+    subprocess.run(
+        [NODE, "-e", script, str(reference_dir), str(inp), str(out)], check=True, timeout=60
+    )
+    js = dict(zip(payloads, json.loads(out.read_text(encoding="utf-8")), strict=True))
+
+    for name, payload in payloads.items():
+        if name in INVALID:
+            with pytest.raises(ValidationError):
+                SimulationRequest.model_validate(payload)
+            assert js[name]["errors"], f"JS accepted invalid request {name}"
+    assert js["defaults_omitted"]["errors"] == []
+    assert js["defaults_omitted"]["req"] == SimulationRequest.model_validate(
+        DEFAULTS_OMITTED
+    ).model_dump(mode="json")
+
+
+def test_py_fixed_matches_python_format():
+    values = [0.125, 0.25, 2.25, 2.5, 3.5, 4500.5, 1.25, 0.375, -2.5, 7.85, 1.005, 12.0, 0.0]
+    script = (
+        f"const {{pyFixed}}=require({json.dumps(str(STANDALONE / 'engine.js'))});"
+        f"const v={json.dumps(values)};"
+        "console.log(JSON.stringify(v.flatMap(x=>[0,1,2].map(d=>pyFixed(x,d)))));"
+    )
+    proc = subprocess.run([NODE, "-e", script], check=True, capture_output=True, text=True)
+    expected = [format(x, f".{d}f") for x in values for d in (0, 1, 2)]
+    assert json.loads(proc.stdout) == expected
