@@ -123,6 +123,10 @@
   line-height: 24px;
 }
 
+.bc-fieldset .bc-row .bc-field + .bc-field {
+  margin-top: 0;
+}
+
 .bc-optional {
   font-weight: 400;
   color: var(--bc-text-2);
@@ -497,6 +501,12 @@
 .bc-table thead th {
   color: var(--bc-text-2);
   font-weight: 600;
+  white-space: normal;
+  vertical-align: bottom;
+}
+
+.bc-headline--four {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
 
 .bc-table tbody th {
