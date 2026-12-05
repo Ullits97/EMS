@@ -1,7 +1,8 @@
 """Parity between the Python engine and its browser port (standalone/engine.js).
 
 The JS engine runs under Node on reference data exported by standalone/build.py,
-and every field of every result must match the Python engine. Skipped when
+and every field of every result must match the Python engine (1e-9 relative,
+or 1e-6 absolute for near-zero figures). Skipped when
 `node` is not installed. BESSCALC_PARITY_RANDOM raises the number of seeded
 random configs (default 6).
 """
@@ -36,6 +37,9 @@ STANDALONE = Path(__file__).resolve().parents[2] / "standalone"
 RUNNER = STANDALONE / "tests" / "run_engine.js"
 NODE = shutil.which("node")
 REL_TOL = 1e-9
+# Near-zero results (e.g. self-consumption savings without PV) are differences of
+# lifetime sums around 1e5 DKK, so their float noise is absolute, not relative.
+ABS_TOL = 1e-6
 N_RANDOM = int(os.environ.get("BESSCALC_PARITY_RANDOM", "6"))
 SEED = 9100
 
@@ -149,9 +153,9 @@ class _Diff:
                 self.failures.append(f"{where}: non-finite py={py!r} js={js!r}")
                 return
             rel = abs(py - js) / max(abs(py), 1.0)
-            if rel > self.worst_rel:
+            if abs(py) >= 1.0 and rel > self.worst_rel:
                 self.worst_rel, self.worst_where = rel, where
-            if rel > REL_TOL:
+            if rel > REL_TOL and abs(py - js) > ABS_TOL:
                 self.failures.append(f"{where}: py={py!r} js={js!r} rel={rel:.2e}")
         elif isinstance(py, dict) and isinstance(js, dict):
             if list(py) != list(js):
@@ -180,7 +184,7 @@ def test_js_engine_matches_python_on_every_field(reference_dir, tmp_path):
 
     print(
         f"\nparity: {len(cases)} cases, {diff.numbers} numeric fields, "
-        f"worst relative diff {diff.worst_rel:.2e} at {diff.worst_where}"
+        f"worst relative diff (|value| >= 1) {diff.worst_rel:.2e} at {diff.worst_where}"
     )
     assert not diff.failures, "\n".join(diff.failures[:30])
 

@@ -85,8 +85,8 @@ python -m http.server 8000 -d standalone/dist   # open http://localhost:8000/
 - The JS engine must stay in lockstep with `besscalc`:
   `engine/tests/test_standalone_parity.py` runs it under Node on the golden
   cases, edge cases and seeded random configs and compares every result
-  field with the Python engine (relative tolerance 1e-9; skipped without
-  `node`). Port any engine change to `engine.js` in the same commit.
+  field with the Python engine (1e-9 relative, 1e-6 absolute near zero;
+  skipped without `node`; `BESSCALC_PARITY_RANDOM=25` for a wider sweep). Port any engine change to `engine.js` in the same commit.
 
 ## Layout
 
