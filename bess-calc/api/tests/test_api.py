@@ -208,6 +208,8 @@ def test_simulate_dso_display_name_matching_catalog_is_not_an_approximation():
     body["request"]["site"]["dso_display_name"] = "n1"
     line = _dso_assumption(body)
     assert line.startswith("Netselskab: N1, tarifversion")
+
+
 def _short_body(years=3):
     import copy
 
@@ -258,3 +260,52 @@ def test_sensitivity_endpoint_errors():
     body = _short_body()
     body["request"]["scenario"]["spot_escalation_rate"] = 5
     assert client.post("/api/v1/sensitivity", json=body).status_code == 422
+
+
+def test_catalog_languages():
+    body = client.get("/api/v1/tenants/demo/catalog").json()
+    assert body["default_language"] == "da"
+    assert body["languages"] == ["da", "en"]
+
+
+def test_simulate_language_en_only_changes_texts():
+    import copy
+
+    default = client.post("/api/v1/simulate", json=VALID_BODY).json()
+    body = copy.deepcopy(VALID_BODY)
+    body["language"] = "en"
+    resp = client.post("/api/v1/simulate", json=body)
+    assert resp.status_code == 200
+    english = resp.json()
+
+    assert default["disclaimer"].startswith("Beregningen er vejledende")
+    assert default["assumptions"][0].startswith("Referenceår")
+    assert english["disclaimer"].startswith("The calculation is indicative")
+    assert english["assumptions"][0].startswith("Reference year")
+    assert len(english["assumptions"]) == len(default["assumptions"])
+    assert len(english["sizing_hints"]) == len(default["sizing_hints"])
+    for key in ("assumptions", "disclaimer", "sizing_hints"):
+        default.pop(key)
+        english.pop(key)
+    assert english == default  # numbers, labels and input_echo unaffected
+
+
+def test_sensitivity_language_en():
+    da = client.post("/api/v1/sensitivity", json=_short_body()).json()
+    resp = client.post("/api/v1/sensitivity", json={**_short_body(), "language": "en"})
+    assert resp.status_code == 200
+    assert resp.headers["X-Cache"] == "MISS"  # language is part of the cache key
+    en = resp.json()
+    assert en["assumptions"][0].startswith("Sensitivity analysis")
+    assert da["assumptions"][0].startswith("Følsomhedsanalyse")
+    # label_da stays Danish; `label` follows the requested language.
+    assert [c["label_da"] for c in en["cases"]] == [c["label_da"] for c in da["cases"]]
+    assert en["cases"][0]["label"] == "Main calculation"
+    assert da["cases"][0]["label"] == "Hovedberegning"
+    assert en["tornado"][0]["label"] != en["tornado"][0]["label_da"]
+    assert [c["strategies"] for c in en["cases"]] == [c["strategies"] for c in da["cases"]]
+
+
+def test_simulate_unknown_language_422():
+    body = {**VALID_BODY, "language": "fr"}
+    assert client.post("/api/v1/simulate", json=body).status_code == 422

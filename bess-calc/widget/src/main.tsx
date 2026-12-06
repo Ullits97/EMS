@@ -1,10 +1,12 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { isLang } from "./i18n";
 import "./styles.css";
 
 // Embed contract (SPEC §9):
-//   <div id="bess-calc" data-tenant="demo" data-api="https://..."></div>
+//   <div id="bess-calc" data-tenant="demo" data-api="https://..." data-lang="en"></div>
+// data-lang is optional ("da" | "en"); without it the tenant default applies.
 //   <script src=".../widget.js"></script>
 function mount(): void {
   const host = document.getElementById("bess-calc");
@@ -14,9 +16,10 @@ function mount(): void {
   }
   const tenant = host.dataset.tenant ?? "demo";
   const api = (host.dataset.api ?? "").replace(/\/$/, "");
+  const lang = isLang(host.dataset.lang) ? host.dataset.lang : undefined;
   createRoot(host).render(
     <React.StrictMode>
-      <App tenantId={tenant} apiBase={api} />
+      <App tenantId={tenant} apiBase={api} lang={lang} />
     </React.StrictMode>,
   );
 }

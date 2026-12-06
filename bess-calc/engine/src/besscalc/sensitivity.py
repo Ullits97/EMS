@@ -36,6 +36,7 @@ from .models import (
     TornadoBar,
 )
 from .simulate import LifetimeContext, LifetimeRaw, PriceAdjustment, simulate_lifetime
+from .texts import DEFAULT_LANGUAGE, text
 
 SPOT_LOW, SPOT_HIGH = 0.7, 1.3
 TARIFF_LOW, TARIFF_HIGH = 0.8, 1.2
@@ -45,17 +46,16 @@ DISCOUNT_DELTA = 0.02
 # cases, as % of battery price (pinned by test_sensitivity.py).
 MAX_APPROXIMATION_ERROR_PCT = 1.0
 
-TAX_LABELS_DA: dict[str, str] = {
-    "low_2026_27": "midlertidigt nedsat elafgift 2026-27",
-    "normalized_post_2027": "fuld elafgift i alle år",
-}
+DRIVERS: tuple[str, ...] = ("spot", "tariffs", "tax", "discount_rate")
 
-DRIVER_LABELS_DA: dict[str, str] = {
-    "spot": "Spotpriser ±30%",
-    "tariffs": "Nettariffer ±20%",
-    "tax": "Afgiftsscenarie",
-    "discount_rate": "Diskonteringsrente ±2 pp.",
-}
+
+def tax_label(scenario: TaxScenario, language: str = DEFAULT_LANGUAGE) -> str:
+    return text(language, f"tax_label_{scenario}")
+
+
+def driver_label(driver: str, language: str = DEFAULT_LANGUAGE) -> str:
+    return text(language, f"sens_driver_{driver}")
+
 
 PRICE_DRIVERS = ("spot", "tariffs", "tax")
 _STRATEGIES: tuple[StrategyName, ...] = ("self_consumption", "price_optimized")
@@ -66,9 +66,21 @@ _TINY_DKK = 1.0
 class CaseDef:
     key: str
     driver: SensitivityDriver
-    label_da: str
     adjust: PriceAdjustment | None = None
     discount_rate: float | None = None
+
+    def label(self, language: str = DEFAULT_LANGUAGE) -> str:
+        """Display label; `label_da` in the API is always `label("da")`."""
+        if self.key == "tax_other":
+            assert self.adjust is not None and self.adjust.tax_scenario is not None
+            return text(language, "sens_case_tax_other", tax=tax_label(self.adjust.tax_scenario, language))
+        if self.discount_rate is not None:
+            return text(language, "sens_case_discount", rate_pct=self.discount_rate * 100)
+        return text(language, f"sens_case_{self.key}")
+
+    @property
+    def label_da(self) -> str:
+        return self.label("da")
 
 
 def other_tax_scenario(scenario: TaxScenario) -> TaxScenario:
@@ -79,30 +91,13 @@ def case_definitions(request: SimulationRequest) -> list[CaseDef]:
     other_tax = other_tax_scenario(request.scenario.tax_scenario)
     rate = request.scenario.discount_rate
     return [
-        CaseDef("spot_low", "spot", "Spotpriser -30%", PriceAdjustment(spot_factor=SPOT_LOW)),
-        CaseDef("spot_high", "spot", "Spotpriser +30%", PriceAdjustment(spot_factor=SPOT_HIGH)),
-        CaseDef(
-            "tariffs_low", "tariffs", "Nettariffer -20%",
-            PriceAdjustment(tariff_factor=TARIFF_LOW),
-        ),
-        CaseDef(
-            "tariffs_high", "tariffs", "Nettariffer +20%",
-            PriceAdjustment(tariff_factor=TARIFF_HIGH),
-        ),
-        CaseDef(
-            "tax_other", "tax", f"Afgiftsscenarie: {TAX_LABELS_DA[other_tax]}",
-            PriceAdjustment(tax_scenario=other_tax),
-        ),
-        CaseDef(
-            "discount_low", "discount_rate",
-            f"Diskonteringsrente {max(rate - DISCOUNT_DELTA, 0.0) * 100:.1f}%",
-            discount_rate=max(rate - DISCOUNT_DELTA, 0.0),
-        ),
-        CaseDef(
-            "discount_high", "discount_rate",
-            f"Diskonteringsrente {(rate + DISCOUNT_DELTA) * 100:.1f}%",
-            discount_rate=rate + DISCOUNT_DELTA,
-        ),
+        CaseDef("spot_low", "spot", PriceAdjustment(spot_factor=SPOT_LOW)),
+        CaseDef("spot_high", "spot", PriceAdjustment(spot_factor=SPOT_HIGH)),
+        CaseDef("tariffs_low", "tariffs", PriceAdjustment(tariff_factor=TARIFF_LOW)),
+        CaseDef("tariffs_high", "tariffs", PriceAdjustment(tariff_factor=TARIFF_HIGH)),
+        CaseDef("tax_other", "tax", PriceAdjustment(tax_scenario=other_tax)),
+        CaseDef("discount_low", "discount_rate", discount_rate=max(rate - DISCOUNT_DELTA, 0.0)),
+        CaseDef("discount_high", "discount_rate", discount_rate=rate + DISCOUNT_DELTA),
     ]
 
 
@@ -188,9 +183,11 @@ def _case_economics(
     return {"self_consumption": econ(a, a), "price_optimized": econ(b_headline, b)}
 
 
-def _tornado(cases: list[SensitivityCase], base_npv: float) -> list[TornadoBar]:
+def _tornado(
+    cases: list[SensitivityCase], base_npv: float, language: str = DEFAULT_LANGUAGE
+) -> list[TornadoBar]:
     bars = []
-    for driver, label in DRIVER_LABELS_DA.items():
+    for driver in DRIVERS:
         group = [c for c in cases if c.driver == driver]
         if not group:
             continue
@@ -201,7 +198,8 @@ def _tornado(cases: list[SensitivityCase], base_npv: float) -> list[TornadoBar]:
         bars.append(
             TornadoBar(
                 driver=driver,
-                label_da=label,
+                label_da=driver_label(driver, "da"),
+                label=driver_label(driver, language),
                 low_case=low[1],
                 high_case=high[1],
                 npv_low_dkk=low[0],
@@ -230,37 +228,23 @@ def _envelope(cases: list[SensitivityCase]) -> PriceUncertaintyInterval:
     )
 
 
-def sensitivity_assumptions(request: SimulationRequest) -> list[str]:
+def sensitivity_assumptions(
+    request: SimulationRequest, language: str = DEFAULT_LANGUAGE
+) -> list[str]:
     tax = request.scenario.tax_scenario
     return [
-        (
-            "Følsomhedsanalyse: hvert scenarie ændrer én forudsætning ad gangen; alt andet er "
-            "som i hovedberegningen (samme referenceår, forbrug, solceller og batteri)."
+        text(language, "sens_intro"),
+        text(language, "sens_spot"),
+        text(language, "sens_tariffs"),
+        text(
+            language,
+            "sens_tax",
+            other=tax_label(other_tax_scenario(tax), language),
+            base=tax_label(tax, language),
         ),
-        (
-            "Spotpriser -30%/+30%: alle spotpriser i referenceåret (køb og salg) ganges med "
-            "0,7 hhv. 1,3, så også prisforskellen over døgnet ændres."
-        ),
-        (
-            "Nettariffer -20%/+20%: netselskabets og Energinets tariffer ganges med 0,8 hhv. "
-            "1,2; elafgift og moms beregnes som i hovedberegningen."
-        ),
-        (
-            f"Afgiftsscenarie: beregnet med '{TAX_LABELS_DA[other_tax_scenario(tax)]}' i "
-            f"stedet for '{TAX_LABELS_DA[tax]}'."
-        ),
-        "Diskonteringsrente ±2 procentpoint: ændrer kun nutidsværdien, ikke besparelsen.",
-        (
-            "Pris- og afgiftsscenarierne er en tilnærmelse: første år og første år efter hvert "
-            "skift i elafgiften simuleres fuldt, øvrige år følger hovedberegningens udvikling "
-            "(degradering, fremskrivning). Afvigelsen fra en fuld simulering er under "
-            f"{MAX_APPROXIMATION_ERROR_PCT:.0f}% af batteriprisen i nutidsværdi på testcases."
-        ),
-        (
-            "Intervallet med prisusikkerhed går fra laveste realistiske værdi til højeste øvre "
-            "grænse på tværs af pris-, tarif- og afgiftsscenarierne. Det er ikke et statistisk "
-            "konfidensinterval, og fremtidige priser kan ligge uden for det."
-        ),
+        text(language, "sens_discount"),
+        text(language, "sens_approximation", max_error_pct=MAX_APPROXIMATION_ERROR_PCT),
+        text(language, "sens_envelope"),
     ]
 
 
@@ -268,6 +252,7 @@ def analyse_sensitivity(
     request: SimulationRequest,
     raw: LifetimeRaw | None = None,
     approximate: bool = True,
+    language: str = DEFAULT_LANGUAGE,
 ) -> SensitivityAnalysis:
     """Sensitivity block for a request. `raw` is the base lifetime run (reused
     if the caller already has it); `approximate=False` runs every price case
@@ -283,7 +268,8 @@ def analyse_sensitivity(
         SensitivityCase(
             key="base",
             driver="base",
-            label_da="Hovedberegning",
+            label_da=text("da", "sens_case_base"),
+            label=text(language, "sens_case_base"),
             strategies=_case_economics(request, base_savings, base_rate),
             exact=True,
         )
@@ -304,6 +290,7 @@ def analyse_sensitivity(
                 key=case.key,
                 driver=case.driver,
                 label_da=case.label_da,
+                label=case.label(language),
                 strategies=_case_economics(request, savings, rate),
                 exact=exact,
             )
@@ -313,16 +300,18 @@ def analyse_sensitivity(
     return SensitivityAnalysis(
         base_npv_dkk=base_npv,
         cases=cases,
-        tornado=_tornado(cases, base_npv),
+        tornado=_tornado(cases, base_npv, language),
         price_uncertainty=_envelope(cases),
         max_approximation_error_pct=MAX_APPROXIMATION_ERROR_PCT,
-        assumptions=sensitivity_assumptions(request),
+        assumptions=sensitivity_assumptions(request, language),
     )
 
 
-def run_simulation_with_sensitivity(request: SimulationRequest) -> SimulationResult:
+def run_simulation_with_sensitivity(
+    request: SimulationRequest, language: str = DEFAULT_LANGUAGE
+) -> SimulationResult:
     """Main result plus the sensitivity block, sharing one base lifetime run."""
     raw = simulate_lifetime(request)
-    result = build_result(request, raw)
-    result.sensitivity = analyse_sensitivity(request, raw)
+    result = build_result(request, raw, language)
+    result.sensitivity = analyse_sensitivity(request, raw, language=language)
     return result

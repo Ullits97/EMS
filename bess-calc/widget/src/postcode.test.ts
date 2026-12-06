@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import rawData from "./data/postcodes.json";
+import { DICTS } from "./i18n";
 import { DSOS, approximationTariff, lookupPostcode, mapPostcode, resolveSite } from "./postcode";
 
 const data = rawData as unknown as {
@@ -79,26 +80,29 @@ describe("resolveSite", () => {
       dso: "radius",
       dsoName: "Radius Elnet",
       approximated: false,
-      note: null,
     });
     expect(site.label).toBe("København Ø · DK2 · Radius Elnet");
   });
 
-  it("approximates an unsupported DK1 DSO with N1 and says so in Danish", () => {
+  it("approximates an unsupported DK1 DSO with N1 and says so", () => {
     const site = resolveSite(7100)!;
     expect(site.dso).toBe("n1");
     expect(site.dsoName).toBe("Trefor El-net");
+    expect(site.tariffName).toBe("N1");
     expect(site.approximated).toBe(true);
-    expect(site.note).toBe(
+    expect(DICTS.da.siteApproxNote(site.dsoName, site.tariffName)).toBe(
       "Dit netselskab (Trefor El-net) er ikke med i beregneren endnu – vi bruger " +
         "tarifferne for N1 som tilnærmelse.",
+    );
+    expect(DICTS.en.siteApproxNote(site.dsoName, site.tariffName)).toContain(
+      "tariffs of N1",
     );
   });
 
   it("approximates an unsupported DK2 DSO (Bornholm) with Cerius", () => {
     const site = resolveSite(3730)!;
     expect(site).toMatchObject({ price_area: "DK2", dso: "cerius", dsoName: "El-net Øst" });
-    expect(site.note).toContain("tarifferne for Cerius");
+    expect(site).toMatchObject({ approximated: true, tariffName: "Cerius" });
   });
 
   it("honours a DSO override but keeps the postcode's price area", () => {
@@ -106,7 +110,6 @@ describe("resolveSite", () => {
       price_area: "DK1",
       dso: "n1",
       approximated: false,
-      note: null,
     });
     expect(resolveSite(2100, "dinel")).toMatchObject({
       price_area: "DK2",

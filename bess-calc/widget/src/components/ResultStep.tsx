@@ -13,11 +13,12 @@ import {
   kwh,
   kwp,
   num,
-  orientationDa,
+  orientationText,
   paybackYearsText,
-  profileDa,
-  taxScenarioDa,
+  profileText,
+  taxScenarioText,
 } from "../format";
+import { strategyLabel, useT, type Dict } from "../i18n";
 import { assumptionSeverity, hasSyntheticWarning, unverifiedNotes } from "../assumptions";
 import { WorkedExample } from "./WorkedExample";
 import { BatteryComparisonTable } from "./BatteryComparisonTable";
@@ -73,12 +74,8 @@ function year1Interval(s: StrategyEconomics): string {
   );
 }
 
-function paybackInterval(s: StrategyEconomics, lifetime: number): string {
-  return paybackYearsText(
-    s.payback_years_low,
-    s.payback_years_high,
-    `over ${lifetime} år (batteriets levetid)`,
-  );
+function paybackInterval(s: StrategyEconomics, lifetime: number, t: Dict): string {
+  return paybackYearsText(s.payback_years_low, s.payback_years_high, t.paybackNever(lifetime));
 }
 
 export function ResultStep({
@@ -92,6 +89,7 @@ export function ResultStep({
   onSubmitLead,
   onBack,
 }: Props) {
+  const t = useT();
   const strategyB = result.strategies.price_optimized;
   const strategyA = result.strategies.self_consumption;
   const lifetime = battery.lifetime_years;
@@ -104,7 +102,7 @@ export function ResultStep({
     <section className="bc-result" aria-labelledby="bc-result-heading">
       <div className="bc-result-actions">
         <button type="button" className="bc-back" onClick={onBack}>
-          <span aria-hidden="true">←</span> Ret indtastning
+          <span aria-hidden="true">←</span> {t.editInput}
         </button>
         <ResultShareActions
           result={result}
@@ -115,7 +113,7 @@ export function ResultStep({
       </div>
 
       <h3 className="bc-result-heading" id="bc-result-heading" tabIndex={-1}>
-        Dit resultat med {battery.name}
+        {t.resultHeading(battery.name)}
       </h3>
 
       {syntheticWarning ? (
@@ -126,7 +124,7 @@ export function ResultStep({
           <span>
             {syntheticWarning}{" "}
             <a className="bc-callout-link" href="#bc-forudsaetninger">
-              Se alle forudsætninger nedenfor.
+              {t.seeAllAssumptions}
             </a>
           </span>
         </div>
@@ -136,9 +134,9 @@ export function ResultStep({
             ⚠
           </span>
           <span>
-            Nogle satser i beregningen er endnu ikke verificeret.{" "}
+            {t.someUnverified}{" "}
             <a className="bc-callout-link" href="#bc-forudsaetninger">
-              Se alle forudsætninger nedenfor.
+              {t.seeAllAssumptions}
             </a>
           </span>
         </div>
@@ -146,12 +144,12 @@ export function ResultStep({
 
       <div className="bc-headline">
         <div className="bc-stat">
-          <span className="bc-stat-label">Besparelse med prisoptimeret styring</span>
+          <span className="bc-stat-label">{t.savingsWithB}</span>
           <span className="bc-stat-value">{savingsInterval(strategyB)}</span>
         </div>
         <div className="bc-stat">
-          <span className="bc-stat-label">Tilbagebetalingstid</span>
-          <span className="bc-stat-value">{paybackInterval(strategyB, lifetime)}</span>
+          <span className="bc-stat-label">{t.payback}</span>
+          <span className="bc-stat-value">{paybackInterval(strategyB, lifetime, t)}</span>
           <PriceUncertaintyNote
             interval={result.sensitivity?.price_uncertainty}
             kind="payback"
@@ -160,7 +158,7 @@ export function ResultStep({
         </div>
         <div className="bc-stat">
           <span className="bc-stat-label">
-            Nutidsværdi efter {lifetime} år ({battery.name})
+            {t.npvAfter(lifetime, battery.name)}
           </span>
           <span
             className={
@@ -188,15 +186,15 @@ export function ResultStep({
         </div>
       ))}
 
-      <h3 className="bc-section-title">Sådan hænger tallene sammen (år 1)</h3>
+      <h3 className="bc-section-title">{t.secWorked}</h3>
       <WorkedExample strategy={strategyB} />
 
       {echo.pv ? (
         <>
-          <h3 className="bc-section-title">Giver solceller alene mening?</h3>
+          <h3 className="bc-section-title">{t.secPvAlone}</h3>
           <PVEconomicsCard pvEconomics={result.pv_economics} lifetimeYears={lifetime} />
 
-          <h3 className="bc-section-title">Ingen anlæg vs. kun solceller vs. solceller + batteri</h3>
+          <h3 className="bc-section-title">{t.secSystems}</h3>
           <SystemComparisonTable
             costWithoutPv={result.cost_without_pv_dkk_year1}
             strategyB={strategyB}
@@ -204,29 +202,29 @@ export function ResultStep({
         </>
       ) : null}
 
-      <h3 className="bc-section-title">Hvor kommer besparelsen fra? (kr., år 1)</h3>
+      <h3 className="bc-section-title">{t.secSources}</h3>
       <SavingsChart strategies={[strategyA, strategyB]} />
       <p className="bc-chart-caption">
-        Bjælken for '{strategyB.label_da}' svarer til tallene ovenfor.
+        {t.chartCaption(strategyLabel(t, strategyB))}
       </p>
 
       {alternatives && alternatives.length > 1 ? (
         <>
-          <h3 className="bc-section-title">Sammenligning af batteristørrelser (nutidsværdi)</h3>
+          <h3 className="bc-section-title">{t.secBatteries}</h3>
           <BatteryComparisonTable alternatives={alternatives} selectedName={battery.name} />
         </>
       ) : null}
 
       {pvAlternatives && pvAlternatives.length > 1 && echo.pv ? (
         <>
-          <h3 className="bc-section-title">Sammenligning af solcellestørrelser (nutidsværdi)</h3>
+          <h3 className="bc-section-title">{t.secPvSizes}</h3>
           <PVComparisonTable alternatives={pvAlternatives} selectedKwp={echo.pv.kwp} />
         </>
       ) : null}
 
       {result.package_economics ? (
         <>
-          <h3 className="bc-section-title">Samlet pakke-økonomi (solceller + batteri)</h3>
+          <h3 className="bc-section-title">{t.secPackage}</h3>
           <PackageEconomicsCard
             packageEconomics={result.package_economics}
             lifetimeYears={lifetime}
@@ -234,39 +232,35 @@ export function ResultStep({
         </>
       ) : null}
 
-      <h3 className="bc-section-title">Standard vs. prisoptimeret styring</h3>
+      <h3 className="bc-section-title">{t.secStrategies}</h3>
       <div className="bc-table-wrap">
         <table className="bc-table bc-table--stack">
-          <caption className="bc-sr-only">Standard vs. prisoptimeret styring</caption>
+          <caption className="bc-sr-only">{t.secStrategies}</caption>
           <thead>
             <tr>
               <td></td>
-              <th scope="col">{strategyA.label_da}</th>
+              <th scope="col">{strategyLabel(t, strategyA)}</th>
               <th scope="col">
-                {strategyB.label_da}
-                <span className="bc-badge">Anbefalet</span>
+                {strategyLabel(t, strategyB)}
+                <span className="bc-badge">{t.recommended}</span>
               </th>
             </tr>
           </thead>
           <tbody>
             {[
-              ["Besparelse år 1", year1Interval(strategyA), year1Interval(strategyB)],
+              [t.savingsYear1, year1Interval(strategyA), year1Interval(strategyB)],
+              [t.avgSavings(lifetime), savingsInterval(strategyA), savingsInterval(strategyB)],
               [
-                `Gns. årlig besparelse (${lifetime} år)`,
-                savingsInterval(strategyA),
-                savingsInterval(strategyB),
+                t.payback,
+                paybackInterval(strategyA, lifetime, t),
+                paybackInterval(strategyB, lifetime, t),
               ],
-              [
-                "Tilbagebetalingstid",
-                paybackInterval(strategyA, lifetime),
-                paybackInterval(strategyB, lifetime),
-              ],
-              ["Nutidsværdi (NPV)", dkk(strategyA.npv_dkk), dkk(strategyB.npv_dkk)],
+              [t.npv, dkk(strategyA.npv_dkk), dkk(strategyB.npv_dkk)],
             ].map(([label, a, b]) => (
               <tr key={label}>
                 <th scope="row">{label}</th>
-                <td data-label={strategyA.label_da}>{a}</td>
-                <td data-label={`${strategyB.label_da} (anbefalet)`}>{b}</td>
+                <td data-label={strategyLabel(t, strategyA)}>{a}</td>
+                <td data-label={t.recommendedSuffix(strategyLabel(t, strategyB))}>{b}</td>
               </tr>
             ))}
           </tbody>
@@ -279,45 +273,48 @@ export function ResultStep({
       <BatteryLifeSection strategies={[strategyB, strategyA]} battery={battery} />
 
       <details className="bc-details">
-        <summary>Dine indtastninger</summary>
+        <summary>{t.yourInputs}</summary>
         <dl>
-          <dt>Elområde</dt>
+          <dt>{t.priceArea}</dt>
           <dd>
-            {echo.site.price_area} · netselskab{" "}
-            {echo.site.dso_display_name
-              ? `${echo.site.dso_display_name} (tariffer tilnærmet med ${DSO_LABELS[echo.site.dso] ?? echo.site.dso})`
-              : (DSO_LABELS[echo.site.dso] ?? echo.site.dso)}
+            {t.priceAreaText(
+              echo.site.price_area,
+              echo.site.dso_display_name
+                ? t.dsoApproximatedWith(
+                    echo.site.dso_display_name,
+                    DSO_LABELS[echo.site.dso] ?? echo.site.dso,
+                  )
+                : (DSO_LABELS[echo.site.dso] ?? echo.site.dso),
+            )}
           </dd>
-          <dt>Forbrug</dt>
+          <dt>{t.consumption}</dt>
           <dd>
-            {num(echo.consumption.annual_kwh)} kWh/år ({profileDa(echo.consumption.profile)})
+            {t.consumptionText(num(echo.consumption.annual_kwh), profileText(echo.consumption.profile))}
             {echo.consumption.profile.includes("ev")
-              ? echo.consumption.ev_charging === "night"
-                ? " · elbil: smart natladning"
-                : " · elbil: opladning ved hjemkomst"
+              ? ` · ${t.evChargingEcho[echo.consumption.ev_charging === "night" ? "night" : "evening"]}`
               : ""}
           </dd>
-          <dt>Solceller</dt>
+          <dt>{t.pv}</dt>
           <dd>
             {echo.pv
-              ? `${kwp(echo.pv.kwp)}, orientering ${orientationDa(echo.pv.orientation)}` +
+              ? t.pvText(kwp(echo.pv.kwp), orientationText(echo.pv.orientation)) +
                 (echo.pv.price_dkk_installed
-                  ? ` · ${dkk(echo.pv.price_dkk_installed)} installeret`
+                  ? ` · ${t.installed(dkk(echo.pv.price_dkk_installed))}`
                   : "")
-              : "Ingen solceller"}
+              : t.noPv}
           </dd>
-          <dt>Batteri</dt>
+          <dt>{t.battery}</dt>
           <dd>
-            {battery.name} — {kwh(battery.capacity_kwh)} · {dkk(battery.price_dkk_installed)}{" "}
-            installeret
+            {battery.name} — {kwh(battery.capacity_kwh)} ·{" "}
+            {t.installed(dkk(battery.price_dkk_installed))}
           </dd>
-          <dt>Afgiftsscenarie</dt>
-          <dd>{taxScenarioDa(echo.scenario.tax_scenario)}</dd>
+          <dt>{t.taxScenario}</dt>
+          <dd>{taxScenarioText(echo.scenario.tax_scenario)}</dd>
         </dl>
       </details>
 
       <details className="bc-details" id="bc-forudsaetninger" open>
-        <summary>Forudsætninger</summary>
+        <summary>{t.assumptions}</summary>
         <ul>
           {result.assumptions.map((a) => {
             const severity = assumptionSeverity(a);
@@ -336,12 +333,12 @@ export function ResultStep({
         </ul>
         <SensitivityAssumptions sensitivity={result.sensitivity} />
         <p className="bc-hint">
-          Referenceår {result.reference_year} · motor v{result.engine_version}
+          {t.referenceFooter(result.reference_year, result.engine_version)}
         </p>
       </details>
 
       <p className="bc-disclaimer" role="note">
-        <strong>Vigtigt: </strong>
+        <strong>{t.important} </strong>
         {result.disclaimer}
       </p>
 

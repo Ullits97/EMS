@@ -194,6 +194,22 @@ tenant files with `python tools/validate_tenants.py` (CI-friendly exit code).
 Operator guide: `docs/operations.md`; installer guide (Danish):
 `docs/installatoer.md`.
 
+## Languages (da default, en)
+
+End-user text is Danish by default; English is available. The widget picks
+`data-lang="da|en"` on the embed div, else the tenant's `default_language`,
+else `da`; listing `languages: [da, en]` in the tenant YAML shows a DA/EN
+toggle. Widget strings live in `widget/src/i18n.ts` (the `en` dict is typed
+from `da`, so `npm run typecheck` fails on a missing key). Engine texts
+(assumptions incl. degradation, consumption split, DSO approximation and
+price projection lines; sizing hints; disclaimer; sensitivity assumptions and
+labels) live in `engine/src/besscalc/texts.py`; pass `"language": "en"` on
+`POST /api/v1/simulate`, `/simulate/batch` or `/sensitivity` (default `da`,
+byte-identical to before; pinned by `engine/tests/legacy_danish_texts.json`).
+The language is part of the result-cache key. Sensitivity cases/tornado bars
+keep `label_da` (always Danish) and add `label` in the requested language.
+Lead notification emails stay Danish (installer-facing).
+
 ## Lead capture (proof of concept)
 
 A deliberate exception to the "no database" MVP stance (SPEC §13/§40), scoped

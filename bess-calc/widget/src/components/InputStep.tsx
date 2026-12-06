@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { num } from "../format";
+import { dkk, num } from "../format";
+import { useT } from "../i18n";
 import { DSOS, lookupPostcode, resolveSite } from "../postcode";
 import type { BatterySpec, EvCharging, PVProduct } from "../types";
 import { InfoTooltip } from "./InfoTooltip";
@@ -39,13 +40,14 @@ const FIELD_INPUT_IDS: Record<FieldId, string> = {
   batteryPrice: "bc-battery-price",
 };
 
+// `label` is a key into the i18n `households` dictionary.
 const HOUSEHOLD_PRESETS = [
-  { label: "Lejlighed (2.000 kWh/år)", kwh: 2000, profile: "base" },
-  { label: "Hus uden elbil/varmepumpe (4.500 kWh/år)", kwh: 4500, profile: "base" },
-  { label: "Hus med elbil (8.000 kWh/år)", kwh: 8000, profile: "base_ev" },
-  { label: "Hus med varmepumpe (9.000 kWh/år)", kwh: 9000, profile: "base_hp" },
-  { label: "Hus med elbil og varmepumpe (12.500 kWh/år)", kwh: 12500, profile: "base_ev_hp" },
-];
+  { label: "apartment", kwh: 2000, profile: "base" },
+  { label: "house", kwh: 4500, profile: "base" },
+  { label: "house_ev", kwh: 8000, profile: "base_ev" },
+  { label: "house_hp", kwh: 9000, profile: "base_hp" },
+  { label: "house_ev_hp", kwh: 12500, profile: "base_ev_hp" },
+] as const;
 
 // Maps submitted values back onto the form's own state shape.
 function presetFor(v: InputValues): { index: number; customKwh: string } {
@@ -58,6 +60,7 @@ function presetFor(v: InputValues): { index: number; customKwh: string } {
 }
 
 export function InputStep({ products, pvProducts, onSubmit, initialValues: init }: Props) {
+  const t = useT();
   const catalogPv = pvProducts.length > 0;
   const initPreset = init ? presetFor(init) : { index: 1, customKwh: "" };
   const initBattery = init ? products.find((p) => p.name === init.batteryName) : undefined;
@@ -94,23 +97,14 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
   const kwp = parseFloat(pvKwp);
 
   const errors: Partial<Record<FieldId, string>> = {};
-  if (postcodeText.length === 0) errors.postcode = "Indtast dit postnummer (4 cifre).";
-  else if (postcodeText.length < 4) errors.postcode = "Postnummeret skal have 4 cifre.";
-  else if (!site) {
-    errors.postcode =
-      "Ukendt postnummer. Beregneren dækker danske postnumre (ikke Færøerne og Grønland).";
-  }
-  if (customKwh && !(annualKwh > 0 && annualKwh < 100000)) {
-    errors.kwh = "Angiv et årsforbrug mellem 1 og 99.999 kWh.";
-  }
-  if (hasPv && !catalogPv && !(kwp > 0 && kwp <= 50)) {
-    errors.kwp = "Angiv anlæggets størrelse mellem 0,1 og 50 kWp.";
-  }
-  if (hasPv && pvPrice && !(parseFloat(pvPrice) > 0)) {
-    errors.pvPrice = "Prisen skal være større end 0 kr.";
-  }
+  if (postcodeText.length === 0) errors.postcode = t.errPostcodeMissing;
+  else if (postcodeText.length < 4) errors.postcode = t.errPostcodeShort;
+  else if (!site) errors.postcode = t.errPostcodeUnknown;
+  if (customKwh && !(annualKwh > 0 && annualKwh < 100000)) errors.kwh = t.errKwh;
+  if (hasPv && !catalogPv && !(kwp > 0 && kwp <= 50)) errors.kwp = t.errKwp;
+  if (hasPv && pvPrice && !(parseFloat(pvPrice) > 0)) errors.pvPrice = t.errPrice;
   if (batteryName !== "auto" && batteryPrice && !(parseFloat(batteryPrice) > 0)) {
-    errors.batteryPrice = "Prisen skal være større end 0 kr.";
+    errors.batteryPrice = t.errPrice;
   }
 
   const shown = (field: FieldId): string | undefined =>
@@ -123,7 +117,7 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
   const touch = (field: FieldId) => (e: React.FocusEvent) => {
     const next = e.relatedTarget as HTMLElement | null;
     if (next && next.getAttribute("type") === "submit") return;
-    setTouched((t) => ({ ...t, [field]: true }));
+    setTouched((prev) => ({ ...prev, [field]: true }));
   };
   const errorProps = (field: FieldId, hintId?: string) => {
     const message = shown(field);
@@ -185,16 +179,15 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
   return (
     <form className="bc-form" onSubmit={submit} noValidate ref={formRef}>
       <fieldset className="bc-fieldset">
-        <legend className="bc-legend">Om din bolig</legend>
+        <legend className="bc-legend">{t.legendHome}</legend>
 
         <div className="bc-field">
           <div className="bc-label-row">
             <label className="bc-label" htmlFor="bc-postcode">
-              Postnummer
+              {t.postcode}
             </label>
-            <InfoTooltip id="bc-tip-postcode" label="Forklaring: postnummer">
-              Postnummeret bestemmer dit netselskab og elprisområde (DK1/DK2), som påvirker tariffer
-              og elpris i beregningen.
+            <InfoTooltip id="bc-tip-postcode" label={t.postcodeTipLabel}>
+              {t.postcodeTip}
             </InfoTooltip>
           </div>
           <input
@@ -203,7 +196,7 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
             inputMode="numeric"
             maxLength={4}
             autoComplete="postal-code"
-            placeholder="fx 8000"
+            placeholder={t.postcodePlaceholder}
             value={postcodeText}
             onChange={(e) => {
               setPostcodeText(e.target.value.replace(/\D/g, "").slice(0, 4));
@@ -213,12 +206,12 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
           />
           {site ? (
             <p className="bc-hint" id="bc-postcode-hint">
-              Netområde: {site.label}
+              {t.gridArea(site.label)}
             </p>
           ) : null}
-          {site?.note ? (
+          {site?.approximated ? (
             <p className="bc-hint bc-hint-warning" role="status">
-              {site.note}
+              {t.siteApproxNote(site.dsoName, site.tariffName)}
             </p>
           ) : null}
           {errorText("postcode")}
@@ -227,10 +220,9 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
         {site && defaultDso ? (
           <div className="bc-field">
             <label className="bc-label" htmlFor="bc-dso">
-              Netselskab
-              <InfoTooltip id="bc-tip-dso" label="Forklaring: netselskab">
-                Netselskabet er gættet ud fra postnummeret og kan være forkert nær
-                grænserne mellem netområder. Du finder dit netselskab på elregningen.
+              {t.dso}
+              <InfoTooltip id="bc-tip-dso" label={t.dsoTipLabel}>
+                {t.dsoTip}
               </InfoTooltip>
             </label>
             <select
@@ -239,11 +231,11 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
               value={dsoOverride}
               onChange={(e) => setDsoOverride(e.target.value)}
             >
-              <option value="">Ud fra postnummer ({defaultDso.name})</option>
+              <option value="">{t.dsoFromPostcode(defaultDso.name)}</option>
               {DSOS.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
-                  {d.tariff ? "" : " (tilnærmet)"}
+                  {d.tariff ? "" : ` ${t.dsoApproximatedSuffix}`}
                 </option>
               ))}
             </select>
@@ -252,7 +244,7 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
 
         <div className="bc-field">
           <label className="bc-label" htmlFor="bc-household">
-            Husstandstype
+            {t.household}
           </label>
           <select
             id="bc-household"
@@ -265,7 +257,7 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
           >
             {HOUSEHOLD_PRESETS.map((p, i) => (
               <option key={p.label} value={i}>
-                {p.label}
+                {t.households[p.label]}
               </option>
             ))}
           </select>
@@ -274,11 +266,9 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
         {presetHasEv ? (
           <div className="bc-field">
             <label className="bc-label" htmlFor="bc-ev-charging">
-              Opladning af elbil
-              <InfoTooltip id="bc-tip-ev-charging" label="Forklaring: opladning af elbil">
-                Hvornår lader elbilen typisk? Lader den, når du kommer hjem, falder
-                forbruget i de dyre aftentimer, hvor batteriet skal dække mest. Med smart
-                natladning flyttes opladningen til de billige nattetimer.
+              {t.evCharging}
+              <InfoTooltip id="bc-tip-ev-charging" label={t.evChargingTipLabel}>
+                {t.evChargingTip}
               </InfoTooltip>
             </label>
             <select
@@ -287,8 +277,8 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
               value={evCharging}
               onChange={(e) => setEvCharging(e.target.value as EvCharging)}
             >
-              <option value="evening">Om aftenen ved hjemkomst (ca. kl. 17–22)</option>
-              <option value="night">Smart natladning (billige nattetimer)</option>
+              <option value="evening">{t.evChargingOptions.evening}</option>
+              <option value="night">{t.evChargingOptions.night}</option>
             </select>
           </div>
         ) : null}
@@ -297,7 +287,7 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
           {showCustomKwh ? (
             <>
               <label className="bc-label" htmlFor="bc-kwh">
-                Årsforbrug (kWh) — valgfrit, overstyrer husstandstypen
+                {t.customKwh}
               </label>
               <input
                 id="bc-kwh"
@@ -313,19 +303,19 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
             </>
           ) : (
             <button type="button" className="bc-disclosure" onClick={() => setShowCustomKwh(true)}>
-              Kender du dit præcise årsforbrug? Angiv det her →
+              {t.customKwhToggle}
             </button>
           )}
         </div>
       </fieldset>
 
       <fieldset className="bc-fieldset">
-        <legend className="bc-legend">Solceller</legend>
+        <legend className="bc-legend">{t.legendPv}</legend>
 
         <div className="bc-field">
           <label className="bc-check">
             <input type="checkbox" checked={hasPv} onChange={(e) => setHasPv(e.target.checked)} />{" "}
-            Jeg har (eller får) solceller
+            {t.hasPv}
           </label>
         </div>
 
@@ -335,11 +325,10 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
               <div className="bc-field">
                 <div className="bc-label-row">
                   <label className="bc-label" htmlFor="bc-pv">
-                    Solcelleanlæg
+                    {t.pvSystem}
                   </label>
-                  <InfoTooltip id="bc-tip-pv" label="Forklaring: anbefal størrelse">
-                    Beregneren afprøver alle solcellestørrelser i kataloget og vælger den, der giver
-                    den højeste nutidsværdi for hele pakken (solceller og batteri tilsammen).
+                  <InfoTooltip id="bc-tip-pv" label={t.recommendTipLabel}>
+                    {t.pvRecommendTip}
                   </InfoTooltip>
                 </div>
                 <select
@@ -348,17 +337,17 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
                   value={pvName}
                   onChange={(e) => selectPv(e.target.value)}
                 >
-                  <option value="auto">Anbefal størrelse (bedste økonomi)</option>
+                  <option value="auto">{t.recommend}</option>
                   {pvProducts.map((p) => (
                     <option key={p.name} value={p.name}>
-                      {p.name} — {num(p.kwp, 1)} kWp · {num(p.price_dkk_installed)} kr. installeret
+                      {p.name} — {num(p.kwp, 1)} kWp · {t.installed(dkk(p.price_dkk_installed))}
                     </option>
                   ))}
                 </select>
               </div>
               <div className="bc-field">
                 <label className="bc-label" htmlFor="bc-orient">
-                  Orientering
+                  {t.orientation}
                 </label>
                 <select
                   id="bc-orient"
@@ -366,9 +355,9 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
                   value={pvOrientation}
                   onChange={(e) => setPvOrientation(e.target.value as "S" | "SE_SW" | "E_W")}
                 >
-                  <option value="S">Syd</option>
-                  <option value="SE_SW">Sydøst/Sydvest</option>
-                  <option value="E_W">Øst/Vest</option>
+                  <option value="S">{t.orientations.S}</option>
+                  <option value="SE_SW">{t.orientations.SE_SW}</option>
+                  <option value="E_W">{t.orientations.E_W}</option>
                 </select>
               </div>
             </div>
@@ -377,11 +366,10 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
               <div className="bc-field">
                 <div className="bc-label-row">
                   <label className="bc-label" htmlFor="bc-pv-price">
-                    Installeret pris (kr.)
+                    {t.installedPrice}
                   </label>
-                  <InfoTooltip id="bc-tip-pv-price" label="Forklaring: solcellepris">
-                    Forudfyldt med katalogprisen — ret den, hvis du vil tilpasse tilbuddet til
-                    kunden.
+                  <InfoTooltip id="bc-tip-pv-price" label={t.pvPriceTipLabel}>
+                    {t.catalogPriceTip}
                   </InfoTooltip>
                 </div>
                 <input
@@ -403,7 +391,7 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
             <div className="bc-row">
               <div className="bc-field">
                 <label className="bc-label" htmlFor="bc-kwp">
-                  Solcelleanlæg (kWp)
+                  {t.pvKwp}
                 </label>
                 <input
                   id="bc-kwp"
@@ -419,7 +407,7 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
               </div>
               <div className="bc-field">
                 <label className="bc-label" htmlFor="bc-orient">
-                  Orientering
+                  {t.orientation}
                 </label>
                 <select
                   id="bc-orient"
@@ -427,9 +415,9 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
                   value={pvOrientation}
                   onChange={(e) => setPvOrientation(e.target.value as "S" | "SE_SW" | "E_W")}
                 >
-                  <option value="S">Syd</option>
-                  <option value="SE_SW">Sydøst/Sydvest</option>
-                  <option value="E_W">Øst/Vest</option>
+                  <option value="S">{t.orientations.S}</option>
+                  <option value="SE_SW">{t.orientations.SE_SW}</option>
+                  <option value="E_W">{t.orientations.E_W}</option>
                 </select>
               </div>
             </div>
@@ -437,17 +425,17 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
             <div className="bc-field">
               <div className="bc-label-row">
                 <label className="bc-label" htmlFor="bc-pv-price">
-                  Installeret pris for solcelleanlæg (kr.) — valgfrit
+                  {t.pvPriceOptional}
                 </label>
-                <InfoTooltip id="bc-tip-pv-price-freeform" label="Forklaring: solcellepris">
-                  Angiv prisen for at se om solceller alene betaler sig, uafhængigt af batteriet.
+                <InfoTooltip id="bc-tip-pv-price-freeform" label={t.pvPriceTipLabel}>
+                  {t.pvPriceFreeformTip}
                 </InfoTooltip>
               </div>
               <input
                 id="bc-pv-price"
                 className="bc-input"
                 inputMode="numeric"
-                placeholder="fx 54000"
+                placeholder={t.pvPricePlaceholder}
                 value={pvPrice}
                 onChange={(e) => setPvPrice(e.target.value.replace(/\D/g, ""))}
                 {...errorProps("pvPrice")}
@@ -459,17 +447,15 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
       </fieldset>
 
       <fieldset className="bc-fieldset">
-        <legend className="bc-legend">Batteri</legend>
+        <legend className="bc-legend">{t.legendBattery}</legend>
 
         <div className="bc-field">
           <div className="bc-label-row">
             <label className="bc-label" htmlFor="bc-battery">
-              Batteri
+              {t.battery}
             </label>
-            <InfoTooltip id="bc-tip-battery" label="Forklaring: anbefal størrelse">
-              Beregneren afprøver alle batteristørrelser i kataloget og vælger den, der giver den
-              højeste nutidsværdi (NPV) over batteriets levetid. Står solceller også på "anbefal
-              størrelse", afprøves alle kombinationer samlet.
+            <InfoTooltip id="bc-tip-battery" label={t.recommendTipLabel}>
+              {t.batteryRecommendTip}
             </InfoTooltip>
           </div>
           <select
@@ -478,11 +464,11 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
             value={batteryName}
             onChange={(e) => selectBattery(e.target.value)}
           >
-            <option value="auto">Anbefal størrelse (bedste økonomi)</option>
+            <option value="auto">{t.recommend}</option>
             {products.map((p) => (
               <option key={p.name} value={p.name}>
-                {p.name} — {num(p.capacity_kwh, 1)} kWh · {num(p.price_dkk_installed)} kr.
-                installeret
+                {p.name} — {num(p.capacity_kwh, 1)} kWh ·{" "}
+                {t.installed(dkk(p.price_dkk_installed))}
               </option>
             ))}
           </select>
@@ -492,10 +478,10 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
           <div className="bc-field">
             <div className="bc-label-row">
               <label className="bc-label" htmlFor="bc-battery-price">
-                Installeret pris (kr.)
+                {t.installedPrice}
               </label>
-              <InfoTooltip id="bc-tip-battery-price" label="Forklaring: batteripris">
-                Forudfyldt med katalogprisen — ret den, hvis du vil tilpasse tilbuddet til kunden.
+              <InfoTooltip id="bc-tip-battery-price" label={t.batteryPriceTipLabel}>
+                {t.catalogPriceTip}
               </InfoTooltip>
             </div>
             <input
@@ -512,7 +498,7 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
       </fieldset>
 
       <button className="bc-button" type="submit">
-        Beregn besparelse
+        {t.submit}
       </button>
     </form>
   );

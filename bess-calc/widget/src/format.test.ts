@@ -1,5 +1,18 @@
-import { describe, expect, it } from "vitest";
-import { dkk, dkkInterval, paybackYearsText, years } from "./format";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  dkk,
+  dkkInterval,
+  dkkPerYearInterval,
+  orientationText,
+  paybackYearsText,
+  profileText,
+  setFormatLanguage,
+  taxScenarioText,
+  years,
+} from "./format";
+import { DICTS } from "./i18n";
+
+afterEach(() => setFormatLanguage("da"));
 
 describe("dkk", () => {
   it("rounds to whole kroner with Danish thousands separator", () => {
@@ -57,5 +70,45 @@ describe("paybackYearsText", () => {
   it("marks a half-open interval as 'eller mere'", () => {
     expect(paybackYearsText(9.4, null, never)).toBe("9,4 år eller mere");
     expect(paybackYearsText(null, 13, never)).toBe("13 år eller mere");
+  });
+});
+
+describe("English formatting", () => {
+  it("uses DKK before the amount, en-GB separators and English words", () => {
+    setFormatLanguage("en");
+    expect(dkk(12345.6)).toBe("DKK\u00a012,346");
+    expect(dkk(-1234)).toBe("−DKK\u00a01,234");
+    expect(dkk(-0.3)).toBe("DKK\u00a00");
+    expect(years(7.84)).toBe("7.8");
+    expect(dkkInterval(10000, 10049)).toBe("approx. DKK\u00a010,000");
+    expect(dkkPerYearInterval(10000, 12500)).toBe("DKK\u00a010,000 – DKK\u00a012,500/year");
+    expect(paybackYearsText(8.1, 8.3, "never")).toBe("approx. 8.1 years");
+    expect(paybackYearsText(9.4, null, "never")).toBe("9.4 years or more");
+  });
+
+  it("translates engine codes", () => {
+    setFormatLanguage("en");
+    expect(orientationText("E_W")).toBe("East/West");
+    expect(profileText("base_ev")).toBe("household with electric car");
+    expect(taxScenarioText("normalized_post_2027")).toBe("Full electricity tax in all years");
+    setFormatLanguage("da");
+    expect(orientationText("E_W")).toBe("Øst/Vest");
+    expect(profileText("zzz")).toBe("zzz");
+  });
+});
+
+describe("dictionaries", () => {
+  // `en` is typed from `da`, so missing keys fail tsc; this catches values
+  // that were copied over untranslated.
+  it("has no Danish-only characters in English strings", () => {
+    const strings: string[] = [];
+    const walk = (v: unknown): void => {
+      if (typeof v === "string") strings.push(v);
+      else if (typeof v === "function") strings.push(String(v("X", "Y", "Z", "W")));
+      else if (v && typeof v === "object") Object.values(v).forEach(walk);
+    };
+    walk({ ...DICTS.en, languageNames: {} });
+    const leaks = strings.filter((s) => /[æøåÆØÅ]/.test(s) && !/øre/.test(s));
+    expect(leaks).toEqual([]);
   });
 });

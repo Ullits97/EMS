@@ -24,6 +24,7 @@ from pathlib import Path
 
 import yaml
 from besscalc.models import BatterySpec
+from besscalc.texts import DEFAULT_LANGUAGE, Language
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 logger = logging.getLogger("bess-calc.tenants")
@@ -144,6 +145,10 @@ class TenantConfig(BaseModel):
     pv_products: list[PVProduct] = []
     leads: LeadsConfig | None = None
     allowed_origins: list[str] = []
+    # End-user UI language: the widget uses `default_language` unless the embed
+    # div sets data-lang, and offers a toggle when more than one is allowed.
+    default_language: Language = DEFAULT_LANGUAGE
+    languages: list[Language] = []
 
     @field_validator("allowed_origins")
     @classmethod
@@ -155,6 +160,12 @@ class TenantConfig(BaseModel):
                 raise ValueError(f"invalid origin {origin!r} (expected scheme://host[:port])")
             cleaned.append(origin)
         return cleaned
+
+    @property
+    def ui_languages(self) -> list[Language]:
+        """Allowed languages, default first and always included."""
+        langs = [lang for lang in self.languages if lang != self.default_language]
+        return [self.default_language, *dict.fromkeys(langs)]
 
     @property
     def leads_enabled(self) -> bool:

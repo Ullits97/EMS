@@ -83,7 +83,15 @@ PV_RANGES: dict[str, tuple[float, float, float, float]] = {
     "price_dkk_installed": (5_000, 1_000_000, 20_000, 250_000),
 }
 
-KNOWN_TOP_KEYS = {"branding", "products", "pv_products", "leads", "allowed_origins"}
+KNOWN_TOP_KEYS = {
+    "branding",
+    "products",
+    "pv_products",
+    "leads",
+    "allowed_origins",
+    "default_language",
+    "languages",
+}
 # api_key (plain text) is still accepted by the API for backwards
 # compatibility but flagged: committed config should hold api_key_sha256
 # (digest) or api_key_env (name of an env var holding the key).

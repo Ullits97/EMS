@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiClient } from "./api";
+import { ApiClient, errorMessage } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
-import { dkkPerYearInterval, paybackYearsText } from "./format";
+import { dkkPerYearInterval, paybackYearsText, setFormatLanguage } from "./format";
+import { DICTS, LangContext, isLang, type Dict, type Lang } from "./i18n";
 import { resolveSite } from "./postcode";
 import { decodeShareHash, fitToCatalog } from "./shareLink";
 import type {
@@ -17,6 +18,7 @@ import type {
 interface Props {
   tenantId: string;
   apiBase: string;
+  lang?: Lang; // from data-lang on the embed div; wins over the tenant default
 }
 
 type Alternative = { product: BatterySpec; result: SimulationResult };
@@ -32,7 +34,7 @@ type Phase =
       alternatives: Alternative[] | null;
       pvAlternatives: PvAlternative[] | null;
     }
-  | { step: "error"; message: string };
+  | { step: "error"; error: unknown };
 
 function buildRequest(
   values: InputValues,
@@ -62,10 +64,10 @@ interface PvCandidate {
   spec: PVSpec | null;
 }
 
-function batteryCandidates(values: InputValues, catalog: TenantCatalog): BatterySpec[] {
+function batteryCandidates(values: InputValues, catalog: TenantCatalog, t: Dict): BatterySpec[] {
   if (values.batteryName === "auto") return catalog.products;
   const catalogBattery = catalog.products.find((p) => p.name === values.batteryName);
-  if (!catalogBattery) throw new Error("Ukendt batterimodel");
+  if (!catalogBattery) throw new Error(t.unknownBattery);
   return [
     values.batteryPriceDkk != null
       ? { ...catalogBattery, price_dkk_installed: values.batteryPriceDkk }
@@ -76,7 +78,7 @@ function batteryCandidates(values: InputValues, catalog: TenantCatalog): Battery
 // values.pvName is undefined in the free-form fallback mode (no PV catalog
 // configured for this tenant), "auto" to sweep the whole PV catalog, or a
 // specific catalog product name — mirrors batteryCandidates above.
-function pvCandidates(values: InputValues, catalog: TenantCatalog): PvCandidate[] {
+function pvCandidates(values: InputValues, catalog: TenantCatalog, t: Dict): PvCandidate[] {
   if (!values.hasPv) return [{ product: null, spec: null }];
 
   if (values.pvName == null) {
@@ -106,7 +108,7 @@ function pvCandidates(values: InputValues, catalog: TenantCatalog): PvCandidate[
   }
 
   const product = catalog.pv_products.find((p) => p.name === values.pvName);
-  if (!product) throw new Error("Ukendt solcelleanlæg");
+  if (!product) throw new Error(t.unknownPv);
   return [
     {
       product,
@@ -129,21 +131,21 @@ function metric(result: SimulationResult): number {
 
 const SLOW_AFTER_MS = 8000;
 
-function resultAnnouncement(result: SimulationResult, battery: BatterySpec): string {
+function resultAnnouncement(result: SimulationResult, battery: BatterySpec, t: Dict): string {
   const s = result.strategies.price_optimized;
   const savings = dkkPerYearInterval(s.annual_savings_dkk_low, s.annual_savings_dkk_high);
   const payback = paybackYearsText(
     s.payback_years_low,
     s.payback_years_high,
-    `over ${battery.lifetime_years} år`,
+    t.overYears(battery.lifetime_years),
   );
-  return `Resultat klar for ${battery.name}: besparelse ${savings}, tilbagebetalingstid ${payback}.`;
+  return t.resultAnnouncement(battery.name, savings, payback);
 }
 
-export function App({ tenantId, apiBase }: Props) {
+export function App({ tenantId, apiBase, lang: embedLang }: Props) {
   const client = useMemo(() => new ApiClient(apiBase, tenantId), [apiBase, tenantId]);
   const [catalog, setCatalog] = useState<TenantCatalog | null>(null);
-  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [catalogError, setCatalogError] = useState<unknown>(null);
   const [phase, setPhase] = useState<Phase>({ step: "input" });
   const [slow, setSlow] = useState(false);
   const [announcement, setAnnouncement] = useState("");
@@ -156,13 +158,21 @@ export function App({ tenantId, apiBase }: Props) {
   // Bumped when inputs are restored from a share link, so the (kept-mounted)
   // input form remounts with those values.
   const [formKey, setFormKey] = useState(0);
+  const [langChoice, setLangChoice] = useState<Lang | undefined>(embedLang);
+
+  // data-lang (or the user's toggle) > tenant default_language > "da".
+  const tenantLang = catalog?.default_language;
+  const lang: Lang = langChoice ?? (isLang(tenantLang) ? tenantLang : "da");
+  setFormatLanguage(lang);
+  const t = DICTS[lang];
+  const toggleLangs = (catalog?.languages ?? []).filter(isLang);
 
   const loadCatalog = useCallback(() => {
     setCatalogError(null);
     client
       .catalog()
       .then(setCatalog)
-      .catch((err: Error) => setCatalogError(err.message));
+      .catch((err: unknown) => setCatalogError(err));
   }, [client]);
 
   useEffect(loadCatalog, [loadCatalog]);
@@ -216,15 +226,16 @@ export function App({ tenantId, apiBase }: Props) {
 
   const brandColor = catalog?.branding.primary_color ?? "#1d7a5f";
 
-  async function onSubmit(values: InputValues): Promise<void> {
+  async function onSubmit(values: InputValues, language: Lang = lang): Promise<void> {
     if (!catalog) return;
     setLastValues(values);
+    const tl = DICTS[language];
     try {
-      const batteries = batteryCandidates(values, catalog);
-      const pvs = pvCandidates(values, catalog);
+      const batteries = batteryCandidates(values, catalog, tl);
+      const pvs = pvCandidates(values, catalog, tl);
       const combos = batteries.flatMap((battery) => pvs.map((pv) => ({ battery, pv })));
 
-      setAnnouncement("Beregner…");
+      setAnnouncement(tl.calculating);
       go({ step: "loading", done: 0, total: combos.length });
       const tick = () => setPhase((p) => (p.step === "loading" ? { ...p, done: p.done + 1 } : p));
 
@@ -236,6 +247,7 @@ export function App({ tenantId, apiBase }: Props) {
           const result = await client.simulate(
             buildRequest(values, combo.battery, combo.pv.spec),
             single,
+            language,
           );
           tick();
           return { ...combo, result };
@@ -244,7 +256,7 @@ export function App({ tenantId, apiBase }: Props) {
 
       if (runs.length === 1) {
         const { battery, result } = runs[0];
-        setAnnouncement(resultAnnouncement(result, battery));
+        setAnnouncement(resultAnnouncement(result, battery, tl));
         go({ step: "result", result, battery, alternatives: null, pvAlternatives: null });
         return;
       }
@@ -269,10 +281,10 @@ export function App({ tenantId, apiBase }: Props) {
       // Sensitivity roughly doubles runtime, so only the shown combination
       // gets it (one extra run); fall back to the plain result on failure.
       const detailed = await client
-        .simulate(buildRequest(values, best.battery, best.pv.spec), true)
+        .simulate(buildRequest(values, best.battery, best.pv.spec), true, language)
         .catch(() => best.result);
 
-      setAnnouncement(resultAnnouncement(detailed, best.battery));
+      setAnnouncement(resultAnnouncement(detailed, best.battery, tl));
       go({
         step: "result",
         result: detailed,
@@ -282,15 +294,25 @@ export function App({ tenantId, apiBase }: Props) {
       });
     } catch (err) {
       setAnnouncement("");
-      go({ step: "error", message: (err as Error).message });
+      go({ step: "error", error: err });
     }
   }
 
+  // Engine texts (assumptions, disclaimer, hints, sensitivity) come back in
+  // the requested language, so a shown result is recomputed on a switch.
+  function switchLanguage(next: Lang): void {
+    if (next === lang) return;
+    setLangChoice(next);
+    setFormatLanguage(next);
+    if (phase.step === "result" && lastValues) void onSubmit(lastValues, next);
+  }
+
   return (
+    <LangContext.Provider value={lang}>
     <div
       className="bc-root"
       ref={rootRef}
-      lang="da"
+      lang={lang}
       style={{ ["--bc-primary" as string]: brandColor }}
     >
       <header className="bc-header">
@@ -305,11 +327,29 @@ export function App({ tenantId, apiBase }: Props) {
           />
         ) : null}
         <div>
-          <h2 className="bc-title">Batteriberegner</h2>
+          <h2 className="bc-title">{t.title}</h2>
           <p className="bc-subtitle">
-            {catalog ? `${catalog.branding.name} · ` : ""}Beregn din besparelse med et hjemmebatteri
+            {catalog ? `${catalog.branding.name} · ` : ""}
+            {t.subtitle}
           </p>
         </div>
+        {toggleLangs.length > 1 ? (
+          <div className="bc-lang-toggle" role="group" aria-label={t.languageLabel}>
+            {toggleLangs.map((l) => (
+              <button
+                key={l}
+                type="button"
+                className="bc-lang-button"
+                aria-pressed={l === lang}
+                title={t.languageNames[l]}
+                disabled={phase.step === "loading"}
+                onClick={() => switchLanguage(l)}
+              >
+                {l.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </header>
 
       <div className="bc-sr-only" role="status" aria-live="polite" aria-atomic="true">
@@ -319,15 +359,15 @@ export function App({ tenantId, apiBase }: Props) {
       {!catalog && !catalogError ? (
         <div className="bc-loading">
           <div className="bc-spinner" aria-hidden="true" />
-          <p>Indlæser beregneren…</p>
+          <p>{t.loadingTenant}</p>
         </div>
       ) : null}
 
       {catalogError ? (
         <div className="bc-error-panel" role="alert">
-          <p className="bc-error">{catalogError}</p>
+          <p className="bc-error">{errorMessage(catalogError, t)}</p>
           <button type="button" className="bc-button bc-button--secondary" onClick={loadCatalog}>
-            Prøv igen
+            {t.retry}
           </button>
         </div>
       ) : null}
@@ -339,7 +379,7 @@ export function App({ tenantId, apiBase }: Props) {
             products={catalog.products}
             pvProducts={catalog.pv_products}
             initialValues={lastValues}
-            onSubmit={onSubmit}
+            onSubmit={(values) => onSubmit(values)}
           />
         </div>
       ) : null}
@@ -347,38 +387,33 @@ export function App({ tenantId, apiBase }: Props) {
       {phase.step === "loading" ? (
         <div className="bc-loading" tabIndex={-1} aria-busy="true">
           <div className="bc-spinner" aria-hidden="true" />
-          <p>Simulerer et helt år kvarter for kvarter…</p>
+          <p>{t.simulating}</p>
           {phase.total > 1 ? (
             <>
               <progress
                 className="bc-progress"
                 max={phase.total}
                 value={phase.done}
-                aria-label="Beregninger gennemført"
+                aria-label={t.progressLabel}
               />
-              <p className="bc-hint">
-                {phase.done} af {phase.total} kombinationer beregnet
-              </p>
+              <p className="bc-hint">{t.progress(phase.done, phase.total)}</p>
             </>
           ) : null}
           {slow ? (
-            <p className="bc-hint">
-              Det tager lidt længere end normalt — vi regner stadig. Du behøver ikke at genindlæse
-              siden.
-            </p>
+            <p className="bc-hint">{t.slow}</p>
           ) : null}
         </div>
       ) : null}
 
       {phase.step === "error" ? (
         <div className="bc-error-panel" role="alert" tabIndex={-1}>
-          <p className="bc-error">{phase.message}</p>
+          <p className="bc-error">{errorMessage(phase.error, t)}</p>
           <button
             type="button"
             className="bc-button bc-button--secondary"
             onClick={() => go({ step: "input" })}
           >
-            Tilbage til indtastning
+            {t.backToInput}
           </button>
         </div>
       ) : null}
@@ -402,5 +437,6 @@ export function App({ tenantId, apiBase }: Props) {
         />
       ) : null}
     </div>
+    </LangContext.Provider>
   );
 }

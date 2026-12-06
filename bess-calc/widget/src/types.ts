@@ -80,12 +80,14 @@ export interface SensitivityCase {
   key: string;
   driver: SensitivityDriver;
   label_da: string;
+  label?: string; // in the requested language; older APIs omit it
   exact: boolean;
 }
 
 export interface TornadoBar {
   driver: SensitivityDriver;
   label_da: string;
+  label?: string; // in the requested language; older APIs omit it
   low_case: string | null;
   high_case: string | null;
   npv_low_dkk: number;
@@ -169,6 +171,8 @@ export interface TenantCatalog {
   products: BatterySpec[];
   pv_products: PVProduct[];
   leads_enabled: boolean;
+  default_language?: string; // "da" | "en"; older APIs omit it
+  languages?: string[]; // >1 entry: widget shows a language toggle
 }
 
 export interface LeadContact {

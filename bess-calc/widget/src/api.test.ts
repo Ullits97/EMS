@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiClient, ApiError } from "./api";
+import { ApiClient, ApiError, errorMessage } from "./api";
+import { setFormatLanguage } from "./format";
+import { DICTS } from "./i18n";
 import type { LeadContact, SimulationRequest, SimulationResult } from "./types";
 
 function stubFetch(status: number, body: unknown) {
@@ -14,6 +16,7 @@ function stubFetch(status: number, body: unknown) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  setFormatLanguage("da");
 });
 
 describe("ApiClient", () => {
@@ -39,6 +42,7 @@ describe("ApiClient", () => {
       tenant_id: "acme el/vvs",
       request,
       include_sensitivity: false,
+      language: "da",
     });
   });
 
@@ -47,6 +51,13 @@ describe("ApiClient", () => {
     await client.simulate({ site: {} } as unknown as SimulationRequest, true);
     const [, init] = fetchMock.mock.calls[0];
     expect(JSON.parse(init?.body as string).include_sensitivity).toBe(true);
+  });
+
+  it("asks the engine for texts in the requested language", async () => {
+    const fetchMock = stubFetch(200, { ok: true });
+    await client.simulate({ site: {} } as unknown as SimulationRequest, false, "en");
+    const [, init] = fetchMock.mock.calls[0];
+    expect(JSON.parse(init?.body as string).language).toBe("en");
   });
 
   it("posts leads to the tenant's leads endpoint", async () => {
@@ -96,5 +107,14 @@ describe("ApiClient", () => {
     const err = (await client.catalog().catch((e: unknown) => e)) as ApiError;
     expect(err.status).toBeNull();
     expect(err.message).toContain("internetforbindelse");
+    expect(errorMessage(err, DICTS.en)).toContain("internet connection");
+  });
+
+  it("renders errors in English when English is active", async () => {
+    setFormatLanguage("en");
+    stubFetch(429, {});
+    const err = (await client.simulate({} as SimulationRequest).catch((e: unknown) => e)) as ApiError;
+    expect(err.message).toContain("too many requests");
+    expect(errorMessage(err, DICTS.da)).toContain("for mange forespørgsler");
   });
 });

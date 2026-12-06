@@ -26,6 +26,7 @@ from .models import (
     StrategyEconomics,
 )
 from .simulate import LifetimeRaw, YearRun, make_strategies, simulate_lifetime
+from .texts import DEFAULT_LANGUAGE, format_decimal, format_number, normalize_language, text
 
 
 def _breakdown(run: YearRun) -> SavingsBreakdown:
@@ -214,180 +215,189 @@ def _package_economics(
     )
 
 
-def _fmt_da(value: float, decimals: int = 0) -> str:
-    return f"{value:,.{decimals}f}".replace(",", "X").replace(".", ",").replace("X", ".")
-
-
-def _degradation_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]:
+def _degradation_assumptions(
+    request: SimulationRequest, raw: LifetimeRaw, language: str = DEFAULT_LANGUAGE
+) -> list[str]:
     bat = request.battery
     horizon = bat.lifetime_years
     per_100 = (1.0 - EOL_SOH) / bat.cycle_life * 100.0 * 100.0
-    model = (
-        f"Batteridegradering: kalenderaldring {_fmt_da(bat.calendar_degradation_pct_yr, 1)} "
-        f"%/år plus cyklusaldring, hvor {_fmt_da(bat.cycle_life)} fulde ækvivalente cyklusser "
-        f"koster 20 % af kapaciteten ({_fmt_da(per_100, 2)} %-point pr. 100 cyklusser). "
-        "Hvert år simuleres med kapaciteten efter forrige års aldring, og hver styring ældes "
-        "efter sit eget antal cyklusser (afladet energi / brugbar kapacitet). Lineær model "
-        f"uden knæk; kapaciteten holdes på mindst {SOH_FLOOR * 100:.0f} %, og batteriet "
-        "antages ikke udskiftet i perioden."
-    )
-    lines = [model]
-    labels = {"self_consumption": "Standardstyring", "price_optimized": "Prisoptimeret styring"}
-    for name, label in labels.items():
+    lines = [
+        text(
+            language,
+            "degradation",
+            calendar_pct=format_number(language, bat.calendar_degradation_pct_yr, 1),
+            cycle_life=format_number(language, bat.cycle_life),
+            per_100=format_number(language, per_100, 2),
+            floor_pct=SOH_FLOOR * 100,
+        )
+    ]
+    for name in ("self_consumption", "price_optimized"):
         path = raw.aging.get(name)
         if path is None or not path.efc:
             continue
         avg = sum(path.efc) / len(path.efc)
         eol = end_of_life_year(path.soh, EOL_SOH)
         eol_txt = (
-            f"når {EOL_SOH * 100:.0f} % i år {eol}"
+            text(language, "degradation_eol_reached", eol_pct=EOL_SOH * 100, year=eol)
             if eol is not None
-            else f"når ikke {EOL_SOH * 100:.0f} % inden for {horizon} år"
+            else text(language, "degradation_eol_not_reached", eol_pct=EOL_SOH * 100, years=horizon)
         )
         lines.append(
-            f"{label}: ca. {_fmt_da(path.efc[0])} cyklusser i år 1 og {_fmt_da(avg)} i snit "
-            f"pr. år; restkapacitet efter {horizon} år {_fmt_da(path.soh[-1] * 100, 1)} % "
-            f"({eol_txt})."
+            text(
+                language,
+                "degradation_strategy",
+                label=text(language, f"strategy_{name}"),
+                efc_year1=format_number(language, path.efc[0]),
+                efc_avg=format_number(language, avg),
+                years=horizon,
+                soh_pct=format_number(language, path.soh[-1] * 100, 1),
+                eol=eol_txt,
+            )
         )
     return lines
-EV_CHARGING_LABELS_DA = {
-    "evening": "opladning om aftenen ved hjemkomst, ca. kl. 17–22",
-    "night": "smart natladning i billige nattetimer, ca. kl. 00–06",
-}
 
 
-def _kwh_da(value: float) -> str:
-    """Danish thousands separator, rounded to 10 kWh: 12345 -> '12.350'."""
-    return f"{round(value, -1):,.0f}".replace(",", ".")
+def _kwh(language: str, value: float) -> str:
+    """Grouped, rounded to 10 kWh: 12345 -> '12.350' (da) / '12,350' (en)."""
+    return format_number(language, round(value, -1))
 
 
-def _kw_da(value: float) -> str:
-    """One decimal with Danish decimal comma: 7.25 -> '7,3'."""
-    return f"{value:.1f}".replace(".", ",")
-
-
-def consumption_assumption(request: SimulationRequest) -> str:
-    """Danish description of the consumption profile and its kWh split."""
+def consumption_assumption(
+    request: SimulationRequest, language: str = DEFAULT_LANGUAGE
+) -> str:
+    """Description of the consumption profile and its kWh split."""
     spec = request.consumption
     split = load_split(spec)
-    parts = [f"ca. {_kwh_da(split.base_kwh)} kWh husholdning"]
+    parts = [text(language, "consumption_part_base", kwh=_kwh(language, split.base_kwh))]
     if split.ev_kwh > 0:
-        per_km = str(load_defaults()["consumption"]["ev_kwh_per_km"]).replace(".", ",")
         parts.append(
-            f"{_kwh_da(split.ev_kwh)} kWh elbil ({_kwh_da(split.ev_km_per_year)} km/år × "
-            f"{per_km} kWh/km, {EV_CHARGING_LABELS_DA[spec.ev_charging]})"
+            text(
+                language,
+                "consumption_part_ev",
+                kwh=_kwh(language, split.ev_kwh),
+                km=_kwh(language, split.ev_km_per_year),
+                per_km=format_decimal(language, load_defaults()["consumption"]["ev_kwh_per_km"]),
+                charging=text(language, f"ev_charging_{spec.ev_charging}"),
+            )
         )
     if split.hp_kwh > 0:
-        parts.append(
-            f"{_kwh_da(split.hp_kwh)} kWh varmepumpe (luft/vand, styret af en syntetisk dansk "
-            "udetemperatur med lavere COP i frostvejr; ca. 20% varmt brugsvand)"
-        )
-    text = (
-        f"Forbrugsprofil: '{spec.profile}' ({_kwh_da(spec.annual_kwh)} kWh/år), standardiseret "
-        f"syntetisk profil fordelt som {', '.join(parts)}."
+        parts.append(text(language, "consumption_part_hp", kwh=_kwh(language, split.hp_kwh)))
+    line = text(
+        language,
+        "consumption",
+        profile=spec.profile,
+        annual_kwh=_kwh(language, spec.annual_kwh),
+        parts=", ".join(parts),
     )
     if split.scaled_down:
-        text += (
-            " Elbil/varmepumpe er nedskaleret, så husholdningen udgør mindst 30% af "
-            "årsforbruget — angiv et højere årsforbrug, hvis det ikke passer."
-        )
-    return text
+        line += text(language, "consumption_scaled_down")
+    return line
 
 
-def sizing_hints(request: SimulationRequest, raw: LifetimeRaw) -> list[str]:
-    """Danish sizing sanity hints computed from the simulated household load."""
+def sizing_hints(
+    request: SimulationRequest, raw: LifetimeRaw, language: str = DEFAULT_LANGUAGE
+) -> list[str]:
+    """Sizing sanity hints computed from the simulated household load."""
     hints: list[str] = []
     peak = raw.evening_peak_kw
     power = request.battery.power_kw
     if peak > 0 and power < peak:
-        hint = (
-            f"Batteriets effekt ({_kw_da(power)} kW) er lav i forhold til husstandens "
-            f"aftenspids (ca. {_kw_da(peak)} kW på en travl aften kl. 17–22 i den simulerede "
-            "profil). Batteriet kan derfor kun dække en del af spidsforbruget, når elprisen "
-            "er højest"
+        hint = text(
+            language,
+            "sizing_power_low",
+            power=format_number(language, power, 1),
+            peak=format_number(language, peak, 1),
         )
         if has_ev(request.consumption) and request.consumption.ev_charging == "evening":
-            hint += " — overvej et batteri med højere effekt eller smart natladning af elbilen."
+            hint += text(language, "sizing_power_low_ev_evening")
         else:
-            hint += " — overvej et batteri med højere effekt."
+            hint += text(language, "sizing_power_low_default")
         hints.append(hint)
     return hints
 
 
-def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]:
-    """Machine-generated assumption list (Danish), SPEC §10 item 3."""
+def build_assumptions(
+    request: SimulationRequest, raw: LifetimeRaw, language: str = DEFAULT_LANGUAGE
+) -> list[str]:
+    """Machine-generated assumption list, SPEC §10 item 3. Texts come from the
+    `texts` catalogue (Danish by default; `language="en"` for English)."""
     meta = load_reference_meta()
     tariff_meta = load_tariffs().get("meta", {})
     taxes = load_taxes()
     dso_name = load_tariffs()["dsos"][request.site.dso].get("display_name", request.site.dso)
+    lang = normalize_language(language)
 
-    source = meta.get("spot_source", "ukendt kilde")
-    assumptions = [
-        f"Referenceår for priser og profiler: {raw.reference_year} ({source}).",
-    ]
+    def t(key: str, **values: object) -> str:
+        return text(lang, key, **values)
+
+    source = meta.get("spot_source", t("unknown_source"))
+    assumptions = [t("reference_year", year=raw.reference_year, source=source)]
     if meta.get("synthetic"):
-        assumptions.append(
-            "ADVARSEL: Referencedata er syntetiske pladsholdere — kør ingestion-scripts "
-            "med rigtige data, før resultater vises eksternt."
-        )
-    tariff_version = f"tarifversion {tariff_meta.get('version_date', 'ukendt')}" + (
-        " (satser ikke verificeret)." if not tariff_meta.get("verified") else "."
-    )
-    actual_dso = request.site.dso_display_name
-    if actual_dso and actual_dso.strip().casefold() != dso_name.casefold():
-        dso_line = (
-            f"Netselskab: {actual_dso.strip()} er ikke med i beregneren endnu — tarifferne er "
-            f"tilnærmet med satserne for {dso_name}, {tariff_version}"
-        )
+        assumptions.append(t("synthetic_warning"))
+    tariff = {
+        "dso_name": dso_name,
+        "version": tariff_meta.get("version_date", t("unknown_version")),
+        "verified_suffix": t(
+            "dso_suffix_verified" if tariff_meta.get("verified") else "dso_suffix_unverified"
+        ),
+    }
+    actual_dso = (request.site.dso_display_name or "").strip()
+    if actual_dso and actual_dso.casefold() != dso_name.casefold():
+        dso_line = t("dso_approximated", actual_dso=actual_dso, **tariff)
     else:
-        dso_line = f"Netselskab: {dso_name}, {tariff_version}"
+        dso_line = t("dso", **tariff)
     assumptions += [
         dso_line,
-        f"Afgiftsscenarie: {request.scenario.tax_scenario} med årsindekseret elafgift; "
-        f"moms {taxes['vat_rate'] * 100:.0f}% på hele købsprisen (satser ikke verificeret).",
-        f"Elaftale: spotpris + {request.site.supplier_markup_dkk_kwh * 100:.1f} øre/kWh "
-        "leverandørtillæg.",
-        consumption_assumption(request),
-        (
-            f"Solceller: {request.pv.kwp:.1f} kWp, orientering {request.pv.orientation}, "
-            f"hældning {request.pv.tilt_deg}°."
-            if request.pv
-            else "Ingen solceller medregnet."
+        t(
+            "tax_scenario",
+            scenario=request.scenario.tax_scenario,
+            vat_pct=taxes["vat_rate"] * 100,
         ),
-        *_degradation_assumptions(request, raw),
-        f"Prisoptimeret styring antager kendte day-ahead-priser; gevinsten er skaleret med "
-        f"realismefaktor {request.scenario.realism_factor:.2f} (interval viser begge).",
-        "Batteriet eksporterer ikke til nettet (kun solcelleoverskud sælges) — det holder "
-        "afgiftsbehandlingen simpel.",
-        "Salg afregnes som spot minus indfødningsgebyr; ingen elafgift eller moms på salg for "
-        "private (regler ikke verificeret). " + taxes.get("sell_side_note_da", ""),
-        f"Nutidsværdi (NPV) beregnet med {request.scenario.discount_rate * 100:.1f}% "
-        "diskonteringsrente.",
+        t("contract", markup_ore=request.site.supplier_markup_dkk_kwh * 100),
+        consumption_assumption(request, lang),
+        (
+            t(
+                "pv",
+                kwp=request.pv.kwp,
+                orientation=request.pv.orientation,
+                tilt=request.pv.tilt_deg,
+            )
+            if request.pv
+            else t("no_pv")
+        ),
+        *_degradation_assumptions(request, raw, lang),
+        t("realism", factor=request.scenario.realism_factor),
+        t("no_export"),
+        t("sell_side", note=taxes.get(f"sell_side_note_{lang}", "")),
+        t("npv", rate_pct=request.scenario.discount_rate * 100),
     ]
     sc = request.scenario
     if sc.spot_escalation_rate or sc.tariff_escalation_rate:
         assumptions.append(
-            "Prisfremskrivning: referenceårets spotpriser ændres med "
-            f"{sc.spot_escalation_rate * 100:+.1f}%/år og net- og systemtariffer med "
-            f"{sc.tariff_escalation_rate * 100:+.1f}%/år fra år 2 (elafgift følger "
-            "afgiftsscenariet). Fremskrivningen er nominel og bør ses sammen med "
-            "diskonteringsrenten."
+            t(
+                "escalation",
+                spot_pct=sc.spot_escalation_rate * 100,
+                tariff_pct=sc.tariff_escalation_rate * 100,
+            )
         )
     if request.pv and request.pv.price_dkk_installed:
-        assumptions.append(
-            "Solceller alene og den samlede pakke (solceller + batteri): tilbagebetalingstid "
-            f"og nutidsværdi beregnes over samme horisont ({request.battery.lifetime_years} år) "
-            "og diskonteringsrente som batteriet, uden separat levetid for solcelleanlægget."
-        )
+        assumptions.append(t("pv_package_horizon", years=request.battery.lifetime_years))
     return assumptions
 
 
-def run_simulation(request: SimulationRequest) -> SimulationResult:
-    """Full pipeline: simulate lifetime, apply realism scaling, build result."""
-    return build_result(request, simulate_lifetime(request))
+def run_simulation(
+    request: SimulationRequest, language: str = DEFAULT_LANGUAGE
+) -> SimulationResult:
+    """Full pipeline: simulate lifetime, apply realism scaling, build result.
+
+    `language` only affects the end-user texts (assumptions, disclaimer, sizing
+    hints); numbers, labels and `input_echo` are identical for every language."""
+    return build_result(request, simulate_lifetime(request), language)
 
 
-def build_result(request: SimulationRequest, raw: LifetimeRaw) -> SimulationResult:
+def build_result(
+    request: SimulationRequest, raw: LifetimeRaw, language: str = DEFAULT_LANGUAGE
+) -> SimulationResult:
     """Apply realism scaling and economics to a lifetime run."""
     realism = request.scenario.realism_factor
     strategies = {s.name: s for s in make_strategies()}
@@ -417,11 +427,12 @@ def build_result(request: SimulationRequest, raw: LifetimeRaw) -> SimulationResu
     return SimulationResult(
         strategies=result_strategies,
         reference_year=raw.reference_year,
-        assumptions=build_assumptions(request, raw),
+        assumptions=build_assumptions(request, raw, language),
+        disclaimer=text(language, "disclaimer"),
         input_echo=request,
         cost_without_pv_dkk_year1=raw.no_pv_years[0],
         pv_economics=_pv_economics(request, raw),
         package_economics=_package_economics(request, raw, b_headline, b_years),
         evening_peak_kw=raw.evening_peak_kw,
-        sizing_hints=sizing_hints(request, raw),
+        sizing_hints=sizing_hints(request, raw, language),
     )

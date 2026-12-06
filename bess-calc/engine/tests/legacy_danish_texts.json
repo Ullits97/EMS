@@ -1,0 +1,455 @@
+{
+ "no_pv_radius": {
+  "request": {
+   "battery": {
+    "name": "T",
+    "capacity_kwh": 7.5,
+    "power_kw": 3.7,
+    "roundtrip_efficiency": 0.9,
+    "depth_of_discharge": 0.95,
+    "calendar_degradation_pct_yr": 2.25,
+    "cycle_life": 6000,
+    "lifetime_years": 12,
+    "price_dkk_installed": 41000.0
+   },
+   "pv": null,
+   "consumption": {
+    "annual_kwh": 6234.6,
+    "profile": "base_ev_hp",
+    "ev_charging": "evening",
+    "ev_km_per_year": 15000.0
+   },
+   "site": {
+    "price_area": "DK2",
+    "dso": "radius",
+    "dso_display_name": null,
+    "supplier_markup_dkk_kwh": 0.0525,
+    "contract": "spot"
+   },
+   "scenario": {
+    "tax_scenario": "low_2026_27",
+    "realism_factor": 0.9,
+    "discount_rate": 0.04,
+    "spot_escalation_rate": 0.0,
+    "tariff_escalation_rate": 0.0
+   }
+  },
+  "assumptions": [
+   "Referenceår for priser og profiler: 2025 (SYNTHETIC placeholder (seed 42) — run fetch_spot.py for real data).",
+   "ADVARSEL: Referencedata er syntetiske pladsholdere — kør ingestion-scripts med rigtige data, før resultater vises eksternt.",
+   "Netselskab: Radius Elnet, tarifversion 2026-01-01 (satser ikke verificeret).",
+   "Afgiftsscenarie: low_2026_27 med årsindekseret elafgift; moms 25% på hele købsprisen (satser ikke verificeret).",
+   "Elaftale: spotpris + 5.2 øre/kWh leverandørtillæg.",
+   "Forbrugsprofil: 'base_ev_hp' (6.230 kWh/år), standardiseret syntetisk profil fordelt som ca. 1.870 kWh husholdning, 1.640 kWh elbil (9.090 km/år × 0,18 kWh/km, opladning om aftenen ved hjemkomst, ca. kl. 17–22), 2.730 kWh varmepumpe (luft/vand, styret af en syntetisk dansk udetemperatur med lavere COP i frostvejr; ca. 20% varmt brugsvand). Elbil/varmepumpe er nedskaleret, så husholdningen udgør mindst 30% af årsforbruget — angiv et højere årsforbrug, hvis det ikke passer.",
+   "Ingen solceller medregnet.",
+   "Batteridegradering: kalenderaldring 2,2 %/år plus cyklusaldring, hvor 6.000 fulde ækvivalente cyklusser koster 20 % af kapaciteten (0,33 %-point pr. 100 cyklusser). Hvert år simuleres med kapaciteten efter forrige års aldring, og hver styring ældes efter sit eget antal cyklusser (afladet energi / brugbar kapacitet). Lineær model uden knæk; kapaciteten holdes på mindst 50 %, og batteriet antages ikke udskiftet i perioden.",
+   "Standardstyring: ca. 0 cyklusser i år 1 og 0 i snit pr. år; restkapacitet efter 12 år 73,0 % (når 80 % i år 9).",
+   "Prisoptimeret styring: ca. 514 cyklusser i år 1 og 545 i snit pr. år; restkapacitet efter 12 år 51,2 % (når 80 % i år 6).",
+   "Prisoptimeret styring antager kendte day-ahead-priser; gevinsten er skaleret med realismefaktor 0.90 (interval viser begge).",
+   "Batteriet eksporterer ikke til nettet (kun solcelleoverskud sælges) — det holder afgiftsbehandlingen simpel.",
+   "Salg afregnes som spot minus indfødningsgebyr; ingen elafgift eller moms på salg for private (regler ikke verificeret). Salg af el over det skattefrie bundfradrag kan være skattepligtigt; beregningen medregner ikke indkomstskat af salg.",
+   "Nutidsværdi (NPV) beregnet med 4.0% diskonteringsrente."
+  ],
+  "sizing_hints": [
+   "Batteriets effekt (3,7 kW) er lav i forhold til husstandens aftenspids (ca. 7,3 kW på en travl aften kl. 17–22 i den simulerede profil). Batteriet kan derfor kun dække en del af spidsforbruget, når elprisen er højest — overvej et batteri med højere effekt eller smart natladning af elbilen."
+  ],
+  "sensitivity_assumptions": [
+   "Følsomhedsanalyse: hvert scenarie ændrer én forudsætning ad gangen; alt andet er som i hovedberegningen (samme referenceår, forbrug, solceller og batteri).",
+   "Spotpriser -30%/+30%: alle spotpriser i referenceåret (køb og salg) ganges med 0,7 hhv. 1,3, så også prisforskellen over døgnet ændres.",
+   "Nettariffer -20%/+20%: netselskabets og Energinets tariffer ganges med 0,8 hhv. 1,2; elafgift og moms beregnes som i hovedberegningen.",
+   "Afgiftsscenarie: beregnet med 'fuld elafgift i alle år' i stedet for 'midlertidigt nedsat elafgift 2026-27'.",
+   "Diskonteringsrente ±2 procentpoint: ændrer kun nutidsværdien, ikke besparelsen.",
+   "Pris- og afgiftsscenarierne er en tilnærmelse: første år og første år efter hvert skift i elafgiften simuleres fuldt, øvrige år følger hovedberegningens udvikling (degradering, fremskrivning). Afvigelsen fra en fuld simulering er under 1% af batteriprisen i nutidsværdi på testcases.",
+   "Intervallet med prisusikkerhed går fra laveste realistiske værdi til højeste øvre grænse på tværs af pris-, tarif- og afgiftsscenarierne. Det er ikke et statistisk konfidensinterval, og fremtidige priser kan ligge uden for det."
+  ],
+  "case_labels": {
+   "spot_low": "Spotpriser -30%",
+   "spot_high": "Spotpriser +30%",
+   "tariffs_low": "Nettariffer -20%",
+   "tariffs_high": "Nettariffer +20%",
+   "tax_other": "Afgiftsscenarie: fuld elafgift i alle år",
+   "discount_low": "Diskonteringsrente 2.0%",
+   "discount_high": "Diskonteringsrente 6.0%"
+  }
+ },
+ "pv_ew_n1": {
+  "request": {
+   "battery": {
+    "name": "T",
+    "capacity_kwh": 7.5,
+    "power_kw": 3.7,
+    "roundtrip_efficiency": 0.9,
+    "depth_of_discharge": 0.95,
+    "calendar_degradation_pct_yr": 2.25,
+    "cycle_life": 6000,
+    "lifetime_years": 12,
+    "price_dkk_installed": 41000.0
+   },
+   "pv": {
+    "kwp": 6.25,
+    "orientation": "E_W",
+    "tilt_deg": 20,
+    "price_dkk_installed": null
+   },
+   "consumption": {
+    "annual_kwh": 6234.6,
+    "profile": "base_ev_hp",
+    "ev_charging": "evening",
+    "ev_km_per_year": 15000.0
+   },
+   "site": {
+    "price_area": "DK1",
+    "dso": "n1",
+    "dso_display_name": null,
+    "supplier_markup_dkk_kwh": 0.0525,
+    "contract": "spot"
+   },
+   "scenario": {
+    "tax_scenario": "low_2026_27",
+    "realism_factor": 0.9,
+    "discount_rate": 0.04,
+    "spot_escalation_rate": 0.0,
+    "tariff_escalation_rate": 0.0
+   }
+  },
+  "assumptions": [
+   "Referenceår for priser og profiler: 2025 (SYNTHETIC placeholder (seed 42) — run fetch_spot.py for real data).",
+   "ADVARSEL: Referencedata er syntetiske pladsholdere — kør ingestion-scripts med rigtige data, før resultater vises eksternt.",
+   "Netselskab: N1, tarifversion 2026-01-01 (satser ikke verificeret).",
+   "Afgiftsscenarie: low_2026_27 med årsindekseret elafgift; moms 25% på hele købsprisen (satser ikke verificeret).",
+   "Elaftale: spotpris + 5.2 øre/kWh leverandørtillæg.",
+   "Forbrugsprofil: 'base_ev_hp' (6.230 kWh/år), standardiseret syntetisk profil fordelt som ca. 1.870 kWh husholdning, 1.640 kWh elbil (9.090 km/år × 0,18 kWh/km, opladning om aftenen ved hjemkomst, ca. kl. 17–22), 2.730 kWh varmepumpe (luft/vand, styret af en syntetisk dansk udetemperatur med lavere COP i frostvejr; ca. 20% varmt brugsvand). Elbil/varmepumpe er nedskaleret, så husholdningen udgør mindst 30% af årsforbruget — angiv et højere årsforbrug, hvis det ikke passer.",
+   "Solceller: 6.2 kWp, orientering E_W, hældning 20°.",
+   "Batteridegradering: kalenderaldring 2,2 %/år plus cyklusaldring, hvor 6.000 fulde ækvivalente cyklusser koster 20 % af kapaciteten (0,33 %-point pr. 100 cyklusser). Hvert år simuleres med kapaciteten efter forrige års aldring, og hver styring ældes efter sit eget antal cyklusser (afladet energi / brugbar kapacitet). Lineær model uden knæk; kapaciteten holdes på mindst 50 %, og batteriet antages ikke udskiftet i perioden.",
+   "Standardstyring: ca. 225 cyklusser i år 1 og 241 i snit pr. år; restkapacitet efter 12 år 63,4 % (når 80 % i år 7).",
+   "Prisoptimeret styring: ca. 427 cyklusser i år 1 og 454 i snit pr. år; restkapacitet efter 12 år 54,9 % (når 80 % i år 6).",
+   "Prisoptimeret styring antager kendte day-ahead-priser; gevinsten er skaleret med realismefaktor 0.90 (interval viser begge).",
+   "Batteriet eksporterer ikke til nettet (kun solcelleoverskud sælges) — det holder afgiftsbehandlingen simpel.",
+   "Salg afregnes som spot minus indfødningsgebyr; ingen elafgift eller moms på salg for private (regler ikke verificeret). Salg af el over det skattefrie bundfradrag kan være skattepligtigt; beregningen medregner ikke indkomstskat af salg.",
+   "Nutidsværdi (NPV) beregnet med 4.0% diskonteringsrente."
+  ],
+  "sizing_hints": [
+   "Batteriets effekt (3,7 kW) er lav i forhold til husstandens aftenspids (ca. 7,3 kW på en travl aften kl. 17–22 i den simulerede profil). Batteriet kan derfor kun dække en del af spidsforbruget, når elprisen er højest — overvej et batteri med højere effekt eller smart natladning af elbilen."
+  ],
+  "sensitivity_assumptions": [
+   "Følsomhedsanalyse: hvert scenarie ændrer én forudsætning ad gangen; alt andet er som i hovedberegningen (samme referenceår, forbrug, solceller og batteri).",
+   "Spotpriser -30%/+30%: alle spotpriser i referenceåret (køb og salg) ganges med 0,7 hhv. 1,3, så også prisforskellen over døgnet ændres.",
+   "Nettariffer -20%/+20%: netselskabets og Energinets tariffer ganges med 0,8 hhv. 1,2; elafgift og moms beregnes som i hovedberegningen.",
+   "Afgiftsscenarie: beregnet med 'fuld elafgift i alle år' i stedet for 'midlertidigt nedsat elafgift 2026-27'.",
+   "Diskonteringsrente ±2 procentpoint: ændrer kun nutidsværdien, ikke besparelsen.",
+   "Pris- og afgiftsscenarierne er en tilnærmelse: første år og første år efter hvert skift i elafgiften simuleres fuldt, øvrige år følger hovedberegningens udvikling (degradering, fremskrivning). Afvigelsen fra en fuld simulering er under 1% af batteriprisen i nutidsværdi på testcases.",
+   "Intervallet med prisusikkerhed går fra laveste realistiske værdi til højeste øvre grænse på tværs af pris-, tarif- og afgiftsscenarierne. Det er ikke et statistisk konfidensinterval, og fremtidige priser kan ligge uden for det."
+  ],
+  "case_labels": {
+   "spot_low": "Spotpriser -30%",
+   "spot_high": "Spotpriser +30%",
+   "tariffs_low": "Nettariffer -20%",
+   "tariffs_high": "Nettariffer +20%",
+   "tax_other": "Afgiftsscenarie: fuld elafgift i alle år",
+   "discount_low": "Diskonteringsrente 2.0%",
+   "discount_high": "Diskonteringsrente 6.0%"
+  }
+ },
+ "pv_priced_cerius": {
+  "request": {
+   "battery": {
+    "name": "T",
+    "capacity_kwh": 7.5,
+    "power_kw": 3.7,
+    "roundtrip_efficiency": 0.9,
+    "depth_of_discharge": 0.95,
+    "calendar_degradation_pct_yr": 2.25,
+    "cycle_life": 6000,
+    "lifetime_years": 12,
+    "price_dkk_installed": 41000.0
+   },
+   "pv": {
+    "kwp": 9.0,
+    "orientation": "SE_SW",
+    "tilt_deg": 35,
+    "price_dkk_installed": 78000.0
+   },
+   "consumption": {
+    "annual_kwh": 6234.6,
+    "profile": "base_ev_hp",
+    "ev_charging": "evening",
+    "ev_km_per_year": 15000.0
+   },
+   "site": {
+    "price_area": "DK2",
+    "dso": "cerius",
+    "dso_display_name": null,
+    "supplier_markup_dkk_kwh": 0.0525,
+    "contract": "spot"
+   },
+   "scenario": {
+    "tax_scenario": "normalized_post_2027",
+    "realism_factor": 0.775,
+    "discount_rate": 0.035,
+    "spot_escalation_rate": 0.0,
+    "tariff_escalation_rate": 0.0
+   }
+  },
+  "assumptions": [
+   "Referenceår for priser og profiler: 2025 (SYNTHETIC placeholder (seed 42) — run fetch_spot.py for real data).",
+   "ADVARSEL: Referencedata er syntetiske pladsholdere — kør ingestion-scripts med rigtige data, før resultater vises eksternt.",
+   "Netselskab: Cerius, tarifversion 2026-01-01 (satser ikke verificeret).",
+   "Afgiftsscenarie: normalized_post_2027 med årsindekseret elafgift; moms 25% på hele købsprisen (satser ikke verificeret).",
+   "Elaftale: spotpris + 5.2 øre/kWh leverandørtillæg.",
+   "Forbrugsprofil: 'base_ev_hp' (6.230 kWh/år), standardiseret syntetisk profil fordelt som ca. 1.870 kWh husholdning, 1.640 kWh elbil (9.090 km/år × 0,18 kWh/km, opladning om aftenen ved hjemkomst, ca. kl. 17–22), 2.730 kWh varmepumpe (luft/vand, styret af en syntetisk dansk udetemperatur med lavere COP i frostvejr; ca. 20% varmt brugsvand). Elbil/varmepumpe er nedskaleret, så husholdningen udgør mindst 30% af årsforbruget — angiv et højere årsforbrug, hvis det ikke passer.",
+   "Solceller: 9.0 kWp, orientering SE_SW, hældning 35°.",
+   "Batteridegradering: kalenderaldring 2,2 %/år plus cyklusaldring, hvor 6.000 fulde ækvivalente cyklusser koster 20 % af kapaciteten (0,33 %-point pr. 100 cyklusser). Hvert år simuleres med kapaciteten efter forrige års aldring, og hver styring ældes efter sit eget antal cyklusser (afladet energi / brugbar kapacitet). Lineær model uden knæk; kapaciteten holdes på mindst 50 %, og batteriet antages ikke udskiftet i perioden.",
+   "Standardstyring: ca. 282 cyklusser i år 1 og 299 i snit pr. år; restkapacitet efter 12 år 61,0 % (når 80 % i år 7).",
+   "Prisoptimeret styring: ca. 398 cyklusser i år 1 og 450 i snit pr. år; restkapacitet efter 12 år 55,0 % (når 80 % i år 6).",
+   "Prisoptimeret styring antager kendte day-ahead-priser; gevinsten er skaleret med realismefaktor 0.78 (interval viser begge).",
+   "Batteriet eksporterer ikke til nettet (kun solcelleoverskud sælges) — det holder afgiftsbehandlingen simpel.",
+   "Salg afregnes som spot minus indfødningsgebyr; ingen elafgift eller moms på salg for private (regler ikke verificeret). Salg af el over det skattefrie bundfradrag kan være skattepligtigt; beregningen medregner ikke indkomstskat af salg.",
+   "Nutidsværdi (NPV) beregnet med 3.5% diskonteringsrente.",
+   "Solceller alene og den samlede pakke (solceller + batteri): tilbagebetalingstid og nutidsværdi beregnes over samme horisont (12 år) og diskonteringsrente som batteriet, uden separat levetid for solcelleanlægget."
+  ],
+  "sizing_hints": [
+   "Batteriets effekt (3,7 kW) er lav i forhold til husstandens aftenspids (ca. 7,3 kW på en travl aften kl. 17–22 i den simulerede profil). Batteriet kan derfor kun dække en del af spidsforbruget, når elprisen er højest — overvej et batteri med højere effekt eller smart natladning af elbilen."
+  ],
+  "sensitivity_assumptions": [
+   "Følsomhedsanalyse: hvert scenarie ændrer én forudsætning ad gangen; alt andet er som i hovedberegningen (samme referenceår, forbrug, solceller og batteri).",
+   "Spotpriser -30%/+30%: alle spotpriser i referenceåret (køb og salg) ganges med 0,7 hhv. 1,3, så også prisforskellen over døgnet ændres.",
+   "Nettariffer -20%/+20%: netselskabets og Energinets tariffer ganges med 0,8 hhv. 1,2; elafgift og moms beregnes som i hovedberegningen.",
+   "Afgiftsscenarie: beregnet med 'midlertidigt nedsat elafgift 2026-27' i stedet for 'fuld elafgift i alle år'.",
+   "Diskonteringsrente ±2 procentpoint: ændrer kun nutidsværdien, ikke besparelsen.",
+   "Pris- og afgiftsscenarierne er en tilnærmelse: første år og første år efter hvert skift i elafgiften simuleres fuldt, øvrige år følger hovedberegningens udvikling (degradering, fremskrivning). Afvigelsen fra en fuld simulering er under 1% af batteriprisen i nutidsværdi på testcases.",
+   "Intervallet med prisusikkerhed går fra laveste realistiske værdi til højeste øvre grænse på tværs af pris-, tarif- og afgiftsscenarierne. Det er ikke et statistisk konfidensinterval, og fremtidige priser kan ligge uden for det."
+  ],
+  "case_labels": {
+   "spot_low": "Spotpriser -30%",
+   "spot_high": "Spotpriser +30%",
+   "tariffs_low": "Nettariffer -20%",
+   "tariffs_high": "Nettariffer +20%",
+   "tax_other": "Afgiftsscenarie: midlertidigt nedsat elafgift 2026-27",
+   "discount_low": "Diskonteringsrente 1.5%",
+   "discount_high": "Diskonteringsrente 5.5%"
+  }
+ },
+ "ev_night_escalation_dso_approx": {
+  "request": {
+   "battery": {
+    "name": "T",
+    "capacity_kwh": 7.5,
+    "power_kw": 5.0,
+    "roundtrip_efficiency": 0.9,
+    "depth_of_discharge": 0.95,
+    "calendar_degradation_pct_yr": 2.25,
+    "cycle_life": 4000,
+    "lifetime_years": 12,
+    "price_dkk_installed": 41000.0
+   },
+   "pv": {
+    "kwp": 6.0,
+    "orientation": "S",
+    "tilt_deg": 35,
+    "price_dkk_installed": null
+   },
+   "consumption": {
+    "annual_kwh": 9000.0,
+    "profile": "base_ev",
+    "ev_charging": "night",
+    "ev_km_per_year": 15000.0
+   },
+   "site": {
+    "price_area": "DK1",
+    "dso": "n1",
+    "dso_display_name": "Trefor El-net",
+    "supplier_markup_dkk_kwh": 0.0525,
+    "contract": "spot"
+   },
+   "scenario": {
+    "tax_scenario": "low_2026_27",
+    "realism_factor": 0.9,
+    "discount_rate": 0.04,
+    "spot_escalation_rate": 0.02,
+    "tariff_escalation_rate": -0.01
+   }
+  },
+  "assumptions": [
+   "Referenceår for priser og profiler: 2025 (SYNTHETIC placeholder (seed 42) — run fetch_spot.py for real data).",
+   "ADVARSEL: Referencedata er syntetiske pladsholdere — kør ingestion-scripts med rigtige data, før resultater vises eksternt.",
+   "Netselskab: Trefor El-net er ikke med i beregneren endnu — tarifferne er tilnærmet med satserne for N1, tarifversion 2026-01-01 (satser ikke verificeret).",
+   "Afgiftsscenarie: low_2026_27 med årsindekseret elafgift; moms 25% på hele købsprisen (satser ikke verificeret).",
+   "Elaftale: spotpris + 5.2 øre/kWh leverandørtillæg.",
+   "Forbrugsprofil: 'base_ev' (9.000 kWh/år), standardiseret syntetisk profil fordelt som ca. 6.300 kWh husholdning, 2.700 kWh elbil (15.000 km/år × 0,18 kWh/km, smart natladning i billige nattetimer, ca. kl. 00–06).",
+   "Solceller: 6.0 kWp, orientering S, hældning 35°.",
+   "Batteridegradering: kalenderaldring 2,2 %/år plus cyklusaldring, hvor 4.000 fulde ækvivalente cyklusser koster 20 % af kapaciteten (0,50 %-point pr. 100 cyklusser). Hvert år simuleres med kapaciteten efter forrige års aldring, og hver styring ældes efter sit eget antal cyklusser (afladet energi / brugbar kapacitet). Lineær model uden knæk; kapaciteten holdes på mindst 50 %, og batteriet antages ikke udskiftet i perioden.",
+   "Standardstyring: ca. 250 cyklusser i år 1 og 262 i snit pr. år; restkapacitet efter 12 år 57,3 % (når 80 % i år 6).",
+   "Prisoptimeret styring: ca. 569 cyklusser i år 1 og 604 i snit pr. år; restkapacitet efter 12 år 50,0 % (når 80 % i år 4).",
+   "Prisoptimeret styring antager kendte day-ahead-priser; gevinsten er skaleret med realismefaktor 0.90 (interval viser begge).",
+   "Batteriet eksporterer ikke til nettet (kun solcelleoverskud sælges) — det holder afgiftsbehandlingen simpel.",
+   "Salg afregnes som spot minus indfødningsgebyr; ingen elafgift eller moms på salg for private (regler ikke verificeret). Salg af el over det skattefrie bundfradrag kan være skattepligtigt; beregningen medregner ikke indkomstskat af salg.",
+   "Nutidsværdi (NPV) beregnet med 4.0% diskonteringsrente.",
+   "Prisfremskrivning: referenceårets spotpriser ændres med +2.0%/år og net- og systemtariffer med -1.0%/år fra år 2 (elafgift følger afgiftsscenariet). Fremskrivningen er nominel og bør ses sammen med diskonteringsrenten."
+  ],
+  "sizing_hints": [],
+  "sensitivity_assumptions": [
+   "Følsomhedsanalyse: hvert scenarie ændrer én forudsætning ad gangen; alt andet er som i hovedberegningen (samme referenceår, forbrug, solceller og batteri).",
+   "Spotpriser -30%/+30%: alle spotpriser i referenceåret (køb og salg) ganges med 0,7 hhv. 1,3, så også prisforskellen over døgnet ændres.",
+   "Nettariffer -20%/+20%: netselskabets og Energinets tariffer ganges med 0,8 hhv. 1,2; elafgift og moms beregnes som i hovedberegningen.",
+   "Afgiftsscenarie: beregnet med 'fuld elafgift i alle år' i stedet for 'midlertidigt nedsat elafgift 2026-27'.",
+   "Diskonteringsrente ±2 procentpoint: ændrer kun nutidsværdien, ikke besparelsen.",
+   "Pris- og afgiftsscenarierne er en tilnærmelse: første år og første år efter hvert skift i elafgiften simuleres fuldt, øvrige år følger hovedberegningens udvikling (degradering, fremskrivning). Afvigelsen fra en fuld simulering er under 1% af batteriprisen i nutidsværdi på testcases.",
+   "Intervallet med prisusikkerhed går fra laveste realistiske værdi til højeste øvre grænse på tværs af pris-, tarif- og afgiftsscenarierne. Det er ikke et statistisk konfidensinterval, og fremtidige priser kan ligge uden for det."
+  ],
+  "case_labels": {
+   "spot_low": "Spotpriser -30%",
+   "spot_high": "Spotpriser +30%",
+   "tariffs_low": "Nettariffer -20%",
+   "tariffs_high": "Nettariffer +20%",
+   "tax_other": "Afgiftsscenarie: fuld elafgift i alle år",
+   "discount_low": "Diskonteringsrente 2.0%",
+   "discount_high": "Diskonteringsrente 6.0%"
+  }
+ },
+ "base_low_power": {
+  "request": {
+   "battery": {
+    "name": "T",
+    "capacity_kwh": 7.5,
+    "power_kw": 1.0,
+    "roundtrip_efficiency": 0.9,
+    "depth_of_discharge": 0.95,
+    "calendar_degradation_pct_yr": 2.25,
+    "cycle_life": 6000,
+    "lifetime_years": 12,
+    "price_dkk_installed": 41000.0
+   },
+   "pv": null,
+   "consumption": {
+    "annual_kwh": 4000.0,
+    "profile": "base",
+    "ev_charging": "evening",
+    "ev_km_per_year": 15000.0
+   },
+   "site": {
+    "price_area": "DK1",
+    "dso": "n1",
+    "dso_display_name": null,
+    "supplier_markup_dkk_kwh": 0.0525,
+    "contract": "spot"
+   },
+   "scenario": {
+    "tax_scenario": "low_2026_27",
+    "realism_factor": 0.9,
+    "discount_rate": 0.04,
+    "spot_escalation_rate": 0.0,
+    "tariff_escalation_rate": 0.0
+   }
+  },
+  "assumptions": [
+   "Referenceår for priser og profiler: 2025 (SYNTHETIC placeholder (seed 42) — run fetch_spot.py for real data).",
+   "ADVARSEL: Referencedata er syntetiske pladsholdere — kør ingestion-scripts med rigtige data, før resultater vises eksternt.",
+   "Netselskab: N1, tarifversion 2026-01-01 (satser ikke verificeret).",
+   "Afgiftsscenarie: low_2026_27 med årsindekseret elafgift; moms 25% på hele købsprisen (satser ikke verificeret).",
+   "Elaftale: spotpris + 5.2 øre/kWh leverandørtillæg.",
+   "Forbrugsprofil: 'base' (4.000 kWh/år), standardiseret syntetisk profil fordelt som ca. 4.000 kWh husholdning.",
+   "Ingen solceller medregnet.",
+   "Batteridegradering: kalenderaldring 2,2 %/år plus cyklusaldring, hvor 6.000 fulde ækvivalente cyklusser koster 20 % af kapaciteten (0,33 %-point pr. 100 cyklusser). Hvert år simuleres med kapaciteten efter forrige års aldring, og hver styring ældes efter sit eget antal cyklusser (afladet energi / brugbar kapacitet). Lineær model uden knæk; kapaciteten holdes på mindst 50 %, og batteriet antages ikke udskiftet i perioden.",
+   "Standardstyring: ca. 0 cyklusser i år 1 og 0 i snit pr. år; restkapacitet efter 12 år 73,0 % (når 80 % i år 9).",
+   "Prisoptimeret styring: ca. 390 cyklusser i år 1 og 435 i snit pr. år; restkapacitet efter 12 år 55,6 % (når 80 % i år 6).",
+   "Prisoptimeret styring antager kendte day-ahead-priser; gevinsten er skaleret med realismefaktor 0.90 (interval viser begge).",
+   "Batteriet eksporterer ikke til nettet (kun solcelleoverskud sælges) — det holder afgiftsbehandlingen simpel.",
+   "Salg afregnes som spot minus indfødningsgebyr; ingen elafgift eller moms på salg for private (regler ikke verificeret). Salg af el over det skattefrie bundfradrag kan være skattepligtigt; beregningen medregner ikke indkomstskat af salg.",
+   "Nutidsværdi (NPV) beregnet med 4.0% diskonteringsrente."
+  ],
+  "sizing_hints": [
+   "Batteriets effekt (1,0 kW) er lav i forhold til husstandens aftenspids (ca. 1,2 kW på en travl aften kl. 17–22 i den simulerede profil). Batteriet kan derfor kun dække en del af spidsforbruget, når elprisen er højest — overvej et batteri med højere effekt."
+  ],
+  "sensitivity_assumptions": [
+   "Følsomhedsanalyse: hvert scenarie ændrer én forudsætning ad gangen; alt andet er som i hovedberegningen (samme referenceår, forbrug, solceller og batteri).",
+   "Spotpriser -30%/+30%: alle spotpriser i referenceåret (køb og salg) ganges med 0,7 hhv. 1,3, så også prisforskellen over døgnet ændres.",
+   "Nettariffer -20%/+20%: netselskabets og Energinets tariffer ganges med 0,8 hhv. 1,2; elafgift og moms beregnes som i hovedberegningen.",
+   "Afgiftsscenarie: beregnet med 'fuld elafgift i alle år' i stedet for 'midlertidigt nedsat elafgift 2026-27'.",
+   "Diskonteringsrente ±2 procentpoint: ændrer kun nutidsværdien, ikke besparelsen.",
+   "Pris- og afgiftsscenarierne er en tilnærmelse: første år og første år efter hvert skift i elafgiften simuleres fuldt, øvrige år følger hovedberegningens udvikling (degradering, fremskrivning). Afvigelsen fra en fuld simulering er under 1% af batteriprisen i nutidsværdi på testcases.",
+   "Intervallet med prisusikkerhed går fra laveste realistiske værdi til højeste øvre grænse på tværs af pris-, tarif- og afgiftsscenarierne. Det er ikke et statistisk konfidensinterval, og fremtidige priser kan ligge uden for det."
+  ],
+  "case_labels": {
+   "spot_low": "Spotpriser -30%",
+   "spot_high": "Spotpriser +30%",
+   "tariffs_low": "Nettariffer -20%",
+   "tariffs_high": "Nettariffer +20%",
+   "tax_other": "Afgiftsscenarie: fuld elafgift i alle år",
+   "discount_low": "Diskonteringsrente 2.0%",
+   "discount_high": "Diskonteringsrente 6.0%"
+  }
+ },
+ "scaled_down_low_power": {
+  "request": {
+   "battery": {
+    "name": "T",
+    "capacity_kwh": 5.0,
+    "power_kw": 1.5,
+    "roundtrip_efficiency": 0.9,
+    "depth_of_discharge": 0.95,
+    "calendar_degradation_pct_yr": 2.25,
+    "cycle_life": 6000,
+    "lifetime_years": 12,
+    "price_dkk_installed": 41000.0
+   },
+   "pv": null,
+   "consumption": {
+    "annual_kwh": 2500.0,
+    "profile": "base_ev_hp",
+    "ev_charging": "evening",
+    "ev_km_per_year": 15000.0
+   },
+   "site": {
+    "price_area": "DK2",
+    "dso": "radius",
+    "dso_display_name": null,
+    "supplier_markup_dkk_kwh": 0.0525,
+    "contract": "spot"
+   },
+   "scenario": {
+    "tax_scenario": "low_2026_27",
+    "realism_factor": 0.9,
+    "discount_rate": 0.04,
+    "spot_escalation_rate": 0.0,
+    "tariff_escalation_rate": 0.0
+   }
+  },
+  "assumptions": [
+   "Referenceår for priser og profiler: 2025 (SYNTHETIC placeholder (seed 42) — run fetch_spot.py for real data).",
+   "ADVARSEL: Referencedata er syntetiske pladsholdere — kør ingestion-scripts med rigtige data, før resultater vises eksternt.",
+   "Netselskab: Radius Elnet, tarifversion 2026-01-01 (satser ikke verificeret).",
+   "Afgiftsscenarie: low_2026_27 med årsindekseret elafgift; moms 25% på hele købsprisen (satser ikke verificeret).",
+   "Elaftale: spotpris + 5.2 øre/kWh leverandørtillæg.",
+   "Forbrugsprofil: 'base_ev_hp' (2.500 kWh/år), standardiseret syntetisk profil fordelt som ca. 750 kWh husholdning, 660 kWh elbil (3.650 km/år × 0,18 kWh/km, opladning om aftenen ved hjemkomst, ca. kl. 17–22), 1.090 kWh varmepumpe (luft/vand, styret af en syntetisk dansk udetemperatur med lavere COP i frostvejr; ca. 20% varmt brugsvand). Elbil/varmepumpe er nedskaleret, så husholdningen udgør mindst 30% af årsforbruget — angiv et højere årsforbrug, hvis det ikke passer.",
+   "Ingen solceller medregnet.",
+   "Batteridegradering: kalenderaldring 2,2 %/år plus cyklusaldring, hvor 6.000 fulde ækvivalente cyklusser koster 20 % af kapaciteten (0,33 %-point pr. 100 cyklusser). Hvert år simuleres med kapaciteten efter forrige års aldring, og hver styring ældes efter sit eget antal cyklusser (afladet energi / brugbar kapacitet). Lineær model uden knæk; kapaciteten holdes på mindst 50 %, og batteriet antages ikke udskiftet i perioden.",
+   "Standardstyring: ca. 0 cyklusser i år 1 og 0 i snit pr. år; restkapacitet efter 12 år 73,0 % (når 80 % i år 9).",
+   "Prisoptimeret styring: ca. 353 cyklusser i år 1 og 391 i snit pr. år; restkapacitet efter 12 år 57,4 % (når 80 % i år 6).",
+   "Prisoptimeret styring antager kendte day-ahead-priser; gevinsten er skaleret med realismefaktor 0.90 (interval viser begge).",
+   "Batteriet eksporterer ikke til nettet (kun solcelleoverskud sælges) — det holder afgiftsbehandlingen simpel.",
+   "Salg afregnes som spot minus indfødningsgebyr; ingen elafgift eller moms på salg for private (regler ikke verificeret). Salg af el over det skattefrie bundfradrag kan være skattepligtigt; beregningen medregner ikke indkomstskat af salg.",
+   "Nutidsværdi (NPV) beregnet med 4.0% diskonteringsrente."
+  ],
+  "sizing_hints": [
+   "Batteriets effekt (1,5 kW) er lav i forhold til husstandens aftenspids (ca. 2,9 kW på en travl aften kl. 17–22 i den simulerede profil). Batteriet kan derfor kun dække en del af spidsforbruget, når elprisen er højest — overvej et batteri med højere effekt eller smart natladning af elbilen."
+  ],
+  "sensitivity_assumptions": [
+   "Følsomhedsanalyse: hvert scenarie ændrer én forudsætning ad gangen; alt andet er som i hovedberegningen (samme referenceår, forbrug, solceller og batteri).",
+   "Spotpriser -30%/+30%: alle spotpriser i referenceåret (køb og salg) ganges med 0,7 hhv. 1,3, så også prisforskellen over døgnet ændres.",
+   "Nettariffer -20%/+20%: netselskabets og Energinets tariffer ganges med 0,8 hhv. 1,2; elafgift og moms beregnes som i hovedberegningen.",
+   "Afgiftsscenarie: beregnet med 'fuld elafgift i alle år' i stedet for 'midlertidigt nedsat elafgift 2026-27'.",
+   "Diskonteringsrente ±2 procentpoint: ændrer kun nutidsværdien, ikke besparelsen.",
+   "Pris- og afgiftsscenarierne er en tilnærmelse: første år og første år efter hvert skift i elafgiften simuleres fuldt, øvrige år følger hovedberegningens udvikling (degradering, fremskrivning). Afvigelsen fra en fuld simulering er under 1% af batteriprisen i nutidsværdi på testcases.",
+   "Intervallet med prisusikkerhed går fra laveste realistiske værdi til højeste øvre grænse på tværs af pris-, tarif- og afgiftsscenarierne. Det er ikke et statistisk konfidensinterval, og fremtidige priser kan ligge uden for det."
+  ],
+  "case_labels": {
+   "spot_low": "Spotpriser -30%",
+   "spot_high": "Spotpriser +30%",
+   "tariffs_low": "Nettariffer -20%",
+   "tariffs_high": "Nettariffer +20%",
+   "tax_other": "Afgiftsscenarie: fuld elafgift i alle år",
+   "discount_low": "Diskonteringsrente 2.0%",
+   "discount_high": "Diskonteringsrente 6.0%"
+  }
+ }
+}

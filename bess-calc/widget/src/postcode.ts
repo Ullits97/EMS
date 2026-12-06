@@ -27,8 +27,7 @@ export interface SiteMapping {
   dsoName: string;
   tariffName: string;
   approximated: boolean;
-  label: string;
-  note: string | null;
+  label: string; // town · price area · DSO (proper names; no translation needed)
 }
 
 type Entry = [string, PriceArea, string];
@@ -85,10 +84,6 @@ export function resolveSite(postcode: number, dsoOverride?: string | null): Site
     tariffName,
     approximated,
     label: `${info.town} · ${info.price_area} · ${dso.name}`,
-    note: approximated
-      ? `Dit netselskab (${dso.name}) er ikke med i beregneren endnu – vi bruger ` +
-        `tarifferne for ${tariffName} som tilnærmelse.`
-      : null,
   };
 }
 

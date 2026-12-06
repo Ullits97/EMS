@@ -778,3 +778,44 @@
     display: none;
   }
 }
+
+/* Language toggle (shown when the tenant allows more than one language). */
+.bc-lang-toggle {
+  margin-left: auto;
+  align-self: flex-start;
+  display: inline-flex;
+  border: 1px solid var(--bc-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.bc-lang-button {
+  background: none;
+  border: 0;
+  color: var(--bc-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 4px 9px;
+  cursor: pointer;
+}
+
+.bc-lang-button + .bc-lang-button {
+  border-left: 1px solid var(--bc-border);
+}
+
+.bc-lang-button[aria-pressed="true"] {
+  background: var(--bc-primary);
+  color: #fff;
+}
+
+.bc-lang-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+@media print {
+  .bc-lang-toggle {
+    display: none;
+  }
+}

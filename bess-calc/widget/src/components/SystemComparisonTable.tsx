@@ -1,5 +1,6 @@
 import type { StrategyEconomics } from "../types";
 import { dkk } from "../format";
+import { useT } from "../i18n";
 
 interface Props {
   costWithoutPv: number;
@@ -11,10 +12,11 @@ interface Props {
 // comparison, so it's shown whenever PV is present regardless of whether an
 // installed price was entered.
 export function SystemComparisonTable({ costWithoutPv, strategyB }: Props) {
+  const t = useT();
   const rows = [
-    { label: "Ingen anlæg", cost: costWithoutPv },
-    { label: "Kun solceller", cost: strategyB.year1.baseline_cost_dkk },
-    { label: "Solceller + batteri", cost: strategyB.year1.cost_with_battery_dkk },
+    { label: t.noSystem, cost: costWithoutPv },
+    { label: t.pvOnly, cost: strategyB.year1.baseline_cost_dkk },
+    { label: t.pvAndBattery, cost: strategyB.year1.cost_with_battery_dkk },
   ];
 
   return (
@@ -23,8 +25,8 @@ export function SystemComparisonTable({ costWithoutPv, strategyB }: Props) {
         <thead>
           <tr>
             <td></td>
-            <th scope="col">Elregning (år 1)</th>
-            <th scope="col">Besparelse vs. ingen anlæg</th>
+            <th scope="col">{t.billYear1}</th>
+            <th scope="col">{t.savingsVsNone}</th>
           </tr>
         </thead>
         <tbody>

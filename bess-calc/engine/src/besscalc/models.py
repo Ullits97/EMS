@@ -11,15 +11,11 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from . import ENGINE_VERSION
+from .texts import TEXTS
 
 # Hard requirement (SPEC §10): fixed disclaimer, returned in every result.
-DISCLAIMER = (
-    "Beregningen er vejledende og baseret på historiske priser og "
-    "standardforudsætninger. Den udgør ikke finansiel, teknisk eller "
-    "skattemæssig rådgivning. Faktiske besparelser afhænger af fremtidige "
-    "elpriser, afgifter, tariffer, forbrugsmønster og batteriets faktiske "
-    "ydelse og kan afvige væsentligt."
-)
+# Text lives in the `texts` catalogue (Danish default; English translation).
+DISCLAIMER = TEXTS["da"]["disclaimer"]
 
 Orientation = Literal["S", "SE_SW", "E_W"]
 ConsumptionProfile = Literal["base", "base_ev", "base_hp", "base_ev_hp"]
@@ -250,6 +246,7 @@ class SensitivityCase(BaseModel):
     key: str
     driver: SensitivityDriver
     label_da: str
+    label: str = Field(default="", description="Display label in the requested language")
     strategies: dict[StrategyName, CaseEconomics]
     exact: bool = Field(
         description="True if computed by full lifetime simulation or exact recomputation; "
@@ -262,6 +259,7 @@ class TornadoBar(BaseModel):
 
     driver: SensitivityDriver
     label_da: str
+    label: str = Field(default="", description="Display label in the requested language")
     low_case: str | None = Field(description="Case key giving the lower NPV")
     high_case: str | None = Field(description="Case key giving the higher NPV")
     npv_low_dkk: float
@@ -299,7 +297,7 @@ class SensitivityAnalysis(BaseModel):
 class SimulationResult(BaseModel):
     strategies: dict[StrategyName, StrategyEconomics]
     reference_year: int
-    assumptions: list[str] = Field(description="Machine-generated, rendered in UI (Danish)")
+    assumptions: list[str] = Field(description="Machine-generated, rendered in UI (Danish unless language=en)")
     disclaimer: str = DISCLAIMER
     engine_version: str = ENGINE_VERSION
     input_echo: SimulationRequest = Field(description="Exact input, so results are reproducible")

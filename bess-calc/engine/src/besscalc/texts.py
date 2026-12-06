@@ -1,0 +1,333 @@
+"""End-user text catalogue: disclaimer + assumption/warning strings per language.
+
+Danish ("da") is the default and the source of truth; its templates must
+render byte-identical to the historical hard-coded strings (the golden and
+API tests pin the Danish output). English ("en") is a translation of the
+same keys — a test asserts both catalogues have exactly the same keys and
+placeholders.
+
+Templates use `str.format` syntax; callers pass already-computed values.
+Installer-facing texts (lead notification emails) are deliberately NOT here:
+they stay Danish regardless of the end user's language.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+Language = Literal["da", "en"]
+DEFAULT_LANGUAGE: Language = "da"
+LANGUAGES: tuple[Language, ...] = ("da", "en")
+
+TEXTS: dict[str, dict[str, str]] = {
+    "da": {
+        # Hard requirement (SPEC §10): fixed disclaimer, returned in every result.
+        "disclaimer": (
+            "Beregningen er vejledende og baseret på historiske priser og "
+            "standardforudsætninger. Den udgør ikke finansiel, teknisk eller "
+            "skattemæssig rådgivning. Faktiske besparelser afhænger af fremtidige "
+            "elpriser, afgifter, tariffer, forbrugsmønster og batteriets faktiske "
+            "ydelse og kan afvige væsentligt."
+        ),
+        "unknown_source": "ukendt kilde",
+        "unknown_version": "ukendt",
+        "reference_year": "Referenceår for priser og profiler: {year} ({source}).",
+        "synthetic_warning": (
+            "ADVARSEL: Referencedata er syntetiske pladsholdere — kør ingestion-scripts "
+            "med rigtige data, før resultater vises eksternt."
+        ),
+        "dso": "Netselskab: {dso_name}, tarifversion {version}{verified_suffix}",
+        "dso_suffix_unverified": " (satser ikke verificeret).",
+        "dso_suffix_verified": ".",
+        "tax_scenario": (
+            "Afgiftsscenarie: {scenario} med årsindekseret elafgift; "
+            "moms {vat_pct:.0f}% på hele købsprisen (satser ikke verificeret)."
+        ),
+        "contract": "Elaftale: spotpris + {markup_ore:.1f} øre/kWh leverandørtillæg.",
+        "dso_approximated": (
+            "Netselskab: {actual_dso} er ikke med i beregneren endnu — tarifferne er "
+            "tilnærmet med satserne for {dso_name}, tarifversion {version}{verified_suffix}"
+        ),
+        "consumption": (
+            "Forbrugsprofil: '{profile}' ({annual_kwh} kWh/år), standardiseret "
+            "syntetisk profil fordelt som {parts}."
+        ),
+        "consumption_part_base": "ca. {kwh} kWh husholdning",
+        "consumption_part_ev": "{kwh} kWh elbil ({km} km/år × {per_km} kWh/km, {charging})",
+        "consumption_part_hp": (
+            "{kwh} kWh varmepumpe (luft/vand, styret af en syntetisk dansk "
+            "udetemperatur med lavere COP i frostvejr; ca. 20% varmt brugsvand)"
+        ),
+        "consumption_scaled_down": (
+            " Elbil/varmepumpe er nedskaleret, så husholdningen udgør mindst 30% af "
+            "årsforbruget — angiv et højere årsforbrug, hvis det ikke passer."
+        ),
+        "ev_charging_evening": "opladning om aftenen ved hjemkomst, ca. kl. 17–22",
+        "ev_charging_night": "smart natladning i billige nattetimer, ca. kl. 00–06",
+        "sizing_power_low": (
+            "Batteriets effekt ({power} kW) er lav i forhold til husstandens "
+            "aftenspids (ca. {peak} kW på en travl aften kl. 17–22 i den simulerede "
+            "profil). Batteriet kan derfor kun dække en del af spidsforbruget, når elprisen "
+            "er højest"
+        ),
+        "sizing_power_low_ev_evening": (
+            " — overvej et batteri med højere effekt eller smart natladning af elbilen."
+        ),
+        "sizing_power_low_default": " — overvej et batteri med højere effekt.",
+        "pv": "Solceller: {kwp:.1f} kWp, orientering {orientation}, hældning {tilt}°.",
+        "no_pv": "Ingen solceller medregnet.",
+        "degradation": (
+            "Batteridegradering: kalenderaldring {calendar_pct} %/år plus cyklusaldring, "
+            "hvor {cycle_life} fulde ækvivalente cyklusser koster 20 % af kapaciteten "
+            "({per_100} %-point pr. 100 cyklusser). Hvert år simuleres med kapaciteten efter "
+            "forrige års aldring, og hver styring ældes efter sit eget antal cyklusser "
+            "(afladet energi / brugbar kapacitet). Lineær model uden knæk; kapaciteten "
+            "holdes på mindst {floor_pct:.0f} %, og batteriet antages ikke udskiftet i perioden."
+        ),
+        "degradation_strategy": (
+            "{label}: ca. {efc_year1} cyklusser i år 1 og {efc_avg} i snit pr. år; "
+            "restkapacitet efter {years} år {soh_pct} % ({eol})."
+        ),
+        "degradation_eol_reached": "når {eol_pct:.0f} % i år {year}",
+        "degradation_eol_not_reached": "når ikke {eol_pct:.0f} % inden for {years} år",
+        "strategy_self_consumption": "Standardstyring",
+        "strategy_price_optimized": "Prisoptimeret styring",
+        "realism": (
+            "Prisoptimeret styring antager kendte day-ahead-priser; gevinsten er skaleret med "
+            "realismefaktor {factor:.2f} (interval viser begge)."
+        ),
+        "no_export": (
+            "Batteriet eksporterer ikke til nettet (kun solcelleoverskud sælges) — det holder "
+            "afgiftsbehandlingen simpel."
+        ),
+        "sell_side": (
+            "Salg afregnes som spot minus indfødningsgebyr; ingen elafgift eller moms på salg for "
+            "private (regler ikke verificeret). {note}"
+        ),
+        "npv": "Nutidsværdi (NPV) beregnet med {rate_pct:.1f}% diskonteringsrente.",
+        "escalation": (
+            "Prisfremskrivning: referenceårets spotpriser ændres med "
+            "{spot_pct:+.1f}%/år og net- og systemtariffer med "
+            "{tariff_pct:+.1f}%/år fra år 2 (elafgift følger "
+            "afgiftsscenariet). Fremskrivningen er nominel og bør ses sammen med "
+            "diskonteringsrenten."
+        ),
+        # --- sensitivity analysis -------------------------------------------
+        "tax_label_low_2026_27": "midlertidigt nedsat elafgift 2026-27",
+        "tax_label_normalized_post_2027": "fuld elafgift i alle år",
+        "sens_case_base": "Hovedberegning",
+        "sens_case_spot_low": "Spotpriser -30%",
+        "sens_case_spot_high": "Spotpriser +30%",
+        "sens_case_tariffs_low": "Nettariffer -20%",
+        "sens_case_tariffs_high": "Nettariffer +20%",
+        "sens_case_tax_other": "Afgiftsscenarie: {tax}",
+        "sens_case_discount": "Diskonteringsrente {rate_pct:.1f}%",
+        "sens_driver_spot": "Spotpriser ±30%",
+        "sens_driver_tariffs": "Nettariffer ±20%",
+        "sens_driver_tax": "Afgiftsscenarie",
+        "sens_driver_discount_rate": "Diskonteringsrente ±2 pp.",
+        "sens_intro": (
+            "Følsomhedsanalyse: hvert scenarie ændrer én forudsætning ad gangen; alt andet er "
+            "som i hovedberegningen (samme referenceår, forbrug, solceller og batteri)."
+        ),
+        "sens_spot": (
+            "Spotpriser -30%/+30%: alle spotpriser i referenceåret (køb og salg) ganges med "
+            "0,7 hhv. 1,3, så også prisforskellen over døgnet ændres."
+        ),
+        "sens_tariffs": (
+            "Nettariffer -20%/+20%: netselskabets og Energinets tariffer ganges med 0,8 hhv. "
+            "1,2; elafgift og moms beregnes som i hovedberegningen."
+        ),
+        "sens_tax": "Afgiftsscenarie: beregnet med '{other}' i stedet for '{base}'.",
+        "sens_discount": (
+            "Diskonteringsrente ±2 procentpoint: ændrer kun nutidsværdien, ikke besparelsen."
+        ),
+        "sens_approximation": (
+            "Pris- og afgiftsscenarierne er en tilnærmelse: første år og første år efter hvert "
+            "skift i elafgiften simuleres fuldt, øvrige år følger hovedberegningens udvikling "
+            "(degradering, fremskrivning). Afvigelsen fra en fuld simulering er under "
+            "{max_error_pct:.0f}% af batteriprisen i nutidsværdi på testcases."
+        ),
+        "sens_envelope": (
+            "Intervallet med prisusikkerhed går fra laveste realistiske værdi til højeste øvre "
+            "grænse på tværs af pris-, tarif- og afgiftsscenarierne. Det er ikke et statistisk "
+            "konfidensinterval, og fremtidige priser kan ligge uden for det."
+        ),
+        "pv_package_horizon": (
+            "Solceller alene og den samlede pakke (solceller + batteri): tilbagebetalingstid "
+            "og nutidsværdi beregnes over samme horisont ({years} år) "
+            "og diskonteringsrente som batteriet, uden separat levetid for solcelleanlægget."
+        ),
+    },
+    "en": {
+        "disclaimer": (
+            "The calculation is indicative and based on historical prices and "
+            "standard assumptions. It does not constitute financial, technical or "
+            "tax advice. Actual savings depend on future electricity prices, taxes, "
+            "tariffs, consumption patterns and the battery's actual performance and "
+            "may differ significantly."
+        ),
+        "unknown_source": "unknown source",
+        "unknown_version": "unknown",
+        "reference_year": "Reference year for prices and profiles: {year} ({source}).",
+        "synthetic_warning": (
+            "WARNING: Reference data are synthetic placeholders — run the ingestion scripts "
+            "with real data before showing results externally."
+        ),
+        "dso": "Grid company: {dso_name}, tariff version {version}{verified_suffix}",
+        "dso_suffix_unverified": " (rates not verified).",
+        "dso_suffix_verified": ".",
+        "tax_scenario": (
+            "Tax scenario: {scenario} with year-indexed electricity tax; "
+            "VAT {vat_pct:.0f}% on the full purchase price (rates not verified)."
+        ),
+        "contract": "Electricity contract: spot price + {markup_ore:.1f} øre/kWh supplier markup.",
+        "dso_approximated": (
+            "Grid company: {actual_dso} is not yet included in the calculator — tariffs are "
+            "approximated with the rates of {dso_name}, tariff version {version}{verified_suffix}"
+        ),
+        "consumption": (
+            "Consumption profile: '{profile}' ({annual_kwh} kWh/year), standardised "
+            "synthetic profile split into {parts}."
+        ),
+        "consumption_part_base": "approx. {kwh} kWh household",
+        "consumption_part_ev": (
+            "{kwh} kWh electric car ({km} km/year × {per_km} kWh/km, {charging})"
+        ),
+        "consumption_part_hp": (
+            "{kwh} kWh heat pump (air-to-water, driven by a synthetic Danish outdoor "
+            "temperature with lower COP in frost; approx. 20% domestic hot water)"
+        ),
+        "consumption_scaled_down": (
+            " The electric car/heat pump has been scaled down so that the household accounts "
+            "for at least 30% of annual consumption — enter a higher annual consumption if this "
+            "does not fit."
+        ),
+        "ev_charging_evening": "charging in the evening on arrival home, approx. 17:00–22:00",
+        "ev_charging_night": "smart charging in cheap night hours, approx. 00:00–06:00",
+        "sizing_power_low": (
+            "The battery's power ({power} kW) is low compared with the household's evening "
+            "peak (approx. {peak} kW on a busy evening 17:00–22:00 in the simulated profile). "
+            "The battery can therefore only cover part of the peak demand when electricity "
+            "prices are highest"
+        ),
+        "sizing_power_low_ev_evening": (
+            " — consider a battery with higher power or smart night charging of the car."
+        ),
+        "sizing_power_low_default": " — consider a battery with higher power.",
+        "pv": "Solar PV: {kwp:.1f} kWp, orientation {orientation}, tilt {tilt}°.",
+        "no_pv": "No solar PV included.",
+        "degradation": (
+            "Battery degradation: calendar ageing {calendar_pct}%/year plus cycle ageing, "
+            "where {cycle_life} full equivalent cycles cost 20% of the capacity "
+            "({per_100} percentage points per 100 cycles). Each year is simulated with the "
+            "capacity left after the previous year's ageing, and each control strategy ages "
+            "by its own number of cycles (energy discharged / usable capacity). Linear model "
+            "without a knee; capacity is kept at no less than {floor_pct:.0f}%, and the battery "
+            "is assumed not to be replaced during the period."
+        ),
+        "degradation_strategy": (
+            "{label}: approx. {efc_year1} cycles in year 1 and {efc_avg} per year on average; "
+            "remaining capacity after {years} years {soh_pct}% ({eol})."
+        ),
+        "degradation_eol_reached": "reaches {eol_pct:.0f}% in year {year}",
+        "degradation_eol_not_reached": "does not reach {eol_pct:.0f}% within {years} years",
+        "strategy_self_consumption": "Standard control",
+        "strategy_price_optimized": "Price-optimised control",
+        "realism": (
+            "Price-optimised control assumes known day-ahead prices; the gain is scaled by "
+            "a realism factor of {factor:.2f} (the interval shows both)."
+        ),
+        "no_export": (
+            "The battery does not export to the grid (only solar surplus is sold) — this keeps "
+            "the tax treatment simple."
+        ),
+        "sell_side": (
+            "Sales are settled at spot minus the feed-in fee; no electricity tax or VAT on sales "
+            "for private households (rules not verified). {note}"
+        ),
+        "npv": "Net present value (NPV) calculated at a {rate_pct:.1f}% discount rate.",
+        "escalation": (
+            "Price projection: the reference year's spot prices change by "
+            "{spot_pct:+.1f}%/year and grid and system tariffs by "
+            "{tariff_pct:+.1f}%/year from year 2 (electricity tax follows the "
+            "tax scenario). The projection is nominal and should be read together with "
+            "the discount rate."
+        ),
+        # --- sensitivity analysis -------------------------------------------
+        "tax_label_low_2026_27": "temporarily reduced electricity tax 2026-27",
+        "tax_label_normalized_post_2027": "full electricity tax in all years",
+        "sens_case_base": "Main calculation",
+        "sens_case_spot_low": "Spot prices -30%",
+        "sens_case_spot_high": "Spot prices +30%",
+        "sens_case_tariffs_low": "Grid tariffs -20%",
+        "sens_case_tariffs_high": "Grid tariffs +20%",
+        "sens_case_tax_other": "Tax scenario: {tax}",
+        "sens_case_discount": "Discount rate {rate_pct:.1f}%",
+        "sens_driver_spot": "Spot prices ±30%",
+        "sens_driver_tariffs": "Grid tariffs ±20%",
+        "sens_driver_tax": "Tax scenario",
+        "sens_driver_discount_rate": "Discount rate ±2 pp.",
+        "sens_intro": (
+            "Sensitivity analysis: each scenario changes one assumption at a time; everything "
+            "else is as in the main calculation (same reference year, consumption, solar PV "
+            "and battery)."
+        ),
+        "sens_spot": (
+            "Spot prices -30%/+30%: all spot prices in the reference year (purchase and sale) "
+            "are multiplied by 0.7 and 1.3 respectively, so the price spread over the day "
+            "changes too."
+        ),
+        "sens_tariffs": (
+            "Grid tariffs -20%/+20%: the grid company's and Energinet's tariffs are multiplied "
+            "by 0.8 and 1.2 respectively; electricity tax and VAT are as in the main calculation."
+        ),
+        "sens_tax": "Tax scenario: calculated with '{other}' instead of '{base}'.",
+        "sens_discount": (
+            "Discount rate ±2 percentage points: changes only the net present value, not the "
+            "savings."
+        ),
+        "sens_approximation": (
+            "The price and tax scenarios are an approximation: the first year and the first "
+            "year after each change in electricity tax are simulated in full, other years follow "
+            "the main calculation's trajectory (degradation, projection). The deviation from a "
+            "full simulation is below {max_error_pct:.0f}% of the battery price in net present "
+            "value on test cases."
+        ),
+        "sens_envelope": (
+            "The price-uncertainty interval runs from the lowest realistic value to the highest "
+            "upper bound across the price, tariff and tax scenarios. It is not a statistical "
+            "confidence interval, and future prices may fall outside it."
+        ),
+        "pv_package_horizon": (
+            "Solar PV alone and the combined package (solar PV + battery): payback time "
+            "and net present value are calculated over the same horizon ({years} years) "
+            "and discount rate as the battery, without a separate lifetime for the PV system."
+        ),
+    },
+}
+
+
+def normalize_language(language: str | None) -> Language:
+    """Map any input to a supported language, falling back to Danish."""
+    return language if language in LANGUAGES else DEFAULT_LANGUAGE  # type: ignore[return-value]
+
+
+def format_number(language: str | None, value: float, decimals: int = 0) -> str:
+    """Grouped number in the language's convention: da 12.345,6 / en 12,345.6."""
+    plain = f"{value:,.{decimals}f}"
+    if normalize_language(language) == "da":
+        return plain.replace(",", "X").replace(".", ",").replace("X", ".")
+    return plain
+
+
+def format_decimal(language: str | None, value: float) -> str:
+    """Ungrouped `str(value)` with the language's decimal mark (0.18 -> '0,18' in da)."""
+    plain = str(value)
+    return plain.replace(".", ",") if normalize_language(language) == "da" else plain
+
+
+def text(language: str | None, key: str, **values: object) -> str:
+    """Render catalogue entry `key` in `language` (unknown language -> Danish)."""
+    template = TEXTS[normalize_language(language)][key]
+    return template.format(**values) if values else template

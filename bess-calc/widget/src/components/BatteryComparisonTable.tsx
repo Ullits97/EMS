@@ -1,5 +1,6 @@
 import type { BatterySpec, SimulationResult } from "../types";
 import { dkk, kwh } from "../format";
+import { useT } from "../i18n";
 
 interface Alternative {
   product: BatterySpec;
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function BatteryComparisonTable({ alternatives, selectedName }: Props) {
+  const t = useT();
   const rows = [...alternatives].sort(
     (a, b) =>
       b.result.strategies.price_optimized.npv_dkk - a.result.strategies.price_optimized.npv_dkk,
@@ -26,10 +28,10 @@ export function BatteryComparisonTable({ alternatives, selectedName }: Props) {
       <table className="bc-table bc-table--stack">
         <thead>
           <tr>
-            <th scope="col">Batteri</th>
-            <th scope="col">Kapacitet</th>
-            <th scope="col">Pris installeret</th>
-            <th scope="col">Nutidsværdi (NPV)</th>
+            <th scope="col">{t.battery}</th>
+            <th scope="col">{t.capacity}</th>
+            <th scope="col">{t.priceInstalled}</th>
+            <th scope="col">{t.npv}</th>
           </tr>
         </thead>
         <tbody>
@@ -40,11 +42,11 @@ export function BatteryComparisonTable({ alternatives, selectedName }: Props) {
               <tr key={product.name} className={isSelected ? "bc-row-recommended" : undefined}>
                 <th scope="row">
                   {product.name}
-                  {isSelected ? <span className="bc-badge">Anbefalet</span> : null}
+                  {isSelected ? <span className="bc-badge">{t.recommended}</span> : null}
                 </th>
-                <td data-label="Kapacitet">{kwh(product.capacity_kwh)}</td>
-                <td data-label="Pris installeret">{dkk(product.price_dkk_installed)}</td>
-                <td data-label="Nutidsværdi (NPV)">
+                <td data-label={t.capacity}>{kwh(product.capacity_kwh)}</td>
+                <td data-label={t.priceInstalled}>{dkk(product.price_dkk_installed)}</td>
+                <td data-label={t.npv}>
                   <span className="bc-npv-cell">
                     {dkk(npv)}
                     <span className="bc-npv-bar-track" aria-hidden="true">

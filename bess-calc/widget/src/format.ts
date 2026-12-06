@@ -1,30 +1,57 @@
+import { DICTS, type Lang } from "./i18n";
+
+// Number/currency formatting. Always DKK; only the locale changes
+// ("52.000 kr." in Danish vs "DKK 52,000" in English). The active language is
+// module-level (set by App on every render via setFormatLanguage) so call
+// sites keep the simple `dkk(v)` / `num(v)` signatures.
+//
+// Typography: a non-breaking space between amount and unit, and a typographic
+// minus (U+2212) for negative values.
+const LOCALES: Record<Lang, string> = { da: "da-DK", en: "en-GB" };
 const MINUS = "−";
+const NBSP = " ";
+
+let current: Lang = "da";
+
+export function setFormatLanguage(lang: Lang): void {
+  current = lang;
+}
+
+export function formatLanguage(): Lang {
+  return current;
+}
 
 function signed(text: string): string {
   return text.replace(/^-/, MINUS);
 }
 
+/** Plain number in the active locale (e.g. kWh, chart ticks). */
 export const num = (v: number, maxDecimals = 0): string =>
-  signed(v.toLocaleString("da-DK", { maximumFractionDigits: maxDecimals }));
+  signed(v.toLocaleString(LOCALES[current], { maximumFractionDigits: maxDecimals }));
 
 // `|| 0` folds -0 (e.g. Math.round(-0.3)) into 0 so it never renders as "−0 kr.".
-export const dkk = (v: number): string => `${num(Math.round(v) || 0)}\u00a0kr.`;
+export const dkk = (v: number): string => {
+  const rounded = Math.round(v) || 0;
+  if (current === "da") return `${num(rounded)}${NBSP}kr.`;
+  const amount = `DKK${NBSP}${num(Math.abs(rounded))}`;
+  return rounded < 0 ? `${MINUS}${amount}` : amount;
+};
 
 export const years = (v: number): string => num(v, 1);
 
-export const kwh = (v: number): string => `${num(v, 1)}\u00a0kWh`;
+export const kwh = (v: number): string => `${num(v, 1)}${NBSP}kWh`;
 
-export const kwp = (v: number): string => `${num(v, 1)}\u00a0kWp`;
+export const kwp = (v: number): string => `${num(v, 1)}${NBSP}kWp`;
 
 export function dkkInterval(low: number, high: number): string {
   const l = Math.round(Math.min(low, high));
   const h = Math.round(Math.max(low, high));
-  if (Math.abs(h - l) < 50) return `ca. ${dkk(l)}`;
+  if (Math.abs(h - l) < 50) return `${DICTS[current].approx} ${dkk(l)}`;
   return `${dkk(l)} – ${dkk(h)}`;
 }
 
 export function dkkPerYearInterval(low: number, high: number): string {
-  return `${dkkInterval(low, high)}/år`;
+  return `${dkkInterval(low, high)}${DICTS[current].perYear}`;
 }
 
 export function paybackYearsText(
@@ -32,33 +59,24 @@ export function paybackYearsText(
   high: number | null,
   neverText: string,
 ): string {
+  const t = DICTS[current];
   if (low == null && high == null) return neverText;
   if (low != null && high != null) {
-    return Math.abs(high - low) < 0.3 ? `ca. ${years(low)} år` : `${years(low)}–${years(high)} år`;
+    return Math.abs(high - low) < 0.3
+      ? `${t.approx} ${years(low)} ${t.yearsUnit}`
+      : `${years(low)}–${years(high)} ${t.yearsUnit}`;
   }
-  return `${years((low ?? high) as number)} år eller mere`;
+  return `${years((low ?? high) as number)} ${t.yearsUnit} ${t.orMore}`;
 }
 
-const ORIENTATION_DA: Record<string, string> = {
-  S: "Syd",
-  SE_SW: "Sydøst/Sydvest",
-  E_W: "Øst/Vest",
-};
+/** PV orientation code (S, SE_SW, E_W) in the active language. */
+export const orientationText = (code: string): string =>
+  DICTS[current].orientations[code as keyof (typeof DICTS)["da"]["orientations"]] ?? code;
 
-export const orientationDa = (code: string): string => ORIENTATION_DA[code] ?? code;
+/** Engine consumption profile code in the active language. */
+export const profileText = (code: string): string =>
+  DICTS[current].profiles[code as keyof (typeof DICTS)["da"]["profiles"]] ?? code;
 
-const PROFILE_DA: Record<string, string> = {
-  base: "almindelig husstand",
-  base_ev: "husstand med elbil",
-  base_hp: "husstand med varmepumpe",
-  base_ev_hp: "husstand med elbil og varmepumpe",
-};
-
-export const profileDa = (code: string): string => PROFILE_DA[code] ?? code;
-
-const TAX_SCENARIO_DA: Record<string, string> = {
-  low_2026_27: "Nedsat elafgift 2026–27, derefter fuld sats",
-  normalized_post_2027: "Fuld elafgift alle år",
-};
-
-export const taxScenarioDa = (code: string): string => TAX_SCENARIO_DA[code] ?? code;
+/** Tax scenario code in the active language. */
+export const taxScenarioText = (code: string): string =>
+  DICTS[current].taxScenarios[code as keyof (typeof DICTS)["da"]["taxScenarios"]] ?? code;

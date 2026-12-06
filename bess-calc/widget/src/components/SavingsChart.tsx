@@ -10,6 +10,7 @@ import {
 } from "recharts";
 import type { StrategyEconomics } from "../types";
 import { dkk, num } from "../format";
+import { strategyLabel, useT, type Dict } from "../i18n";
 
 interface Props {
   strategies: StrategyEconomics[];
@@ -17,11 +18,12 @@ interface Props {
 
 // Validated categorical palette (dataviz reference slots 1-3); the widget
 // draws its own light card surface, so light-mode values always apply.
+// `label` is a key into the i18n dictionary.
 const SERIES = [
-  { key: "Egetforbrug", color: "#2a78d6" },
-  { key: "Tarifbesparelse", color: "#1baf7a" },
-  { key: "Arbitrage", color: "#eda100" },
-] as const;
+  { key: "selfConsumption", label: "chartSelf", color: "#2a78d6" },
+  { key: "tariff", label: "chartTariff", color: "#1baf7a" },
+  { key: "arbitrage", label: "chartArbitrage", color: "#eda100" },
+] as const satisfies readonly { key: string; label: keyof Dict; color: string }[];
 
 const AXIS_TEXT = "#52514e";
 
@@ -47,21 +49,19 @@ function WrappedTick({ x, y, payload }: { x?: number; y?: number; payload?: { va
 }
 
 export function SavingsChart({ strategies }: Props) {
+  const t = useT();
   const data = strategies.map((s) => ({
-    name: s.label_da,
-    Egetforbrug: Math.max(Math.round(s.year1.savings_self_consumption_dkk), 0),
-    Tarifbesparelse: Math.max(Math.round(s.year1.savings_tariff_avoidance_dkk), 0),
-    Arbitrage: Math.max(Math.round(s.year1.savings_arbitrage_dkk), 0),
+    name: strategyLabel(t, s),
+    selfConsumption: Math.max(Math.round(s.year1.savings_self_consumption_dkk), 0),
+    tariff: Math.max(Math.round(s.year1.savings_tariff_avoidance_dkk), 0),
+    arbitrage: Math.max(Math.round(s.year1.savings_arbitrage_dkk), 0),
   }));
 
   const summary =
-    "Søjlediagram over besparelsen i år 1. " +
+    `${t.chartSummaryLead} ` +
     data
-      .map(
-        (d) =>
-          `${d.name}: egetforbrug ${dkk(d.Egetforbrug)}, tarifbesparelse ${dkk(
-            d.Tarifbesparelse,
-          )}, arbitrage ${dkk(d.Arbitrage)}.`,
+      .map((d) =>
+        t.chartSummaryRow(d.name, dkk(d.selfConsumption), dkk(d.tariff), dkk(d.arbitrage)),
       )
       .join(" ");
 
@@ -88,6 +88,7 @@ export function SavingsChart({ strategies }: Props) {
             <Bar
               key={s.key}
               dataKey={s.key}
+              name={t[s.label]}
               stackId="savings"
               isAnimationActive={false}
               fill={s.color}

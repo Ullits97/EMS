@@ -4,6 +4,7 @@ import type { BatterySpec, Branding, SimulationResult } from "../types";
 import type { InputValues } from "./InputStep";
 import { ResultReport } from "./ResultReport";
 import { buildShareUrl } from "../shareLink";
+import { useT } from "../i18n";
 import "../report.css";
 
 interface Props {
@@ -42,6 +43,7 @@ async function copyText(text: string): Promise<boolean> {
 // The report is portalled to <body> so the print stylesheet can hide the
 // host page and print only the report, whatever page the widget sits in.
 export function ResultShareActions({ result, battery, branding, inputValues }: Props) {
+  const t = useT();
   const [reportOpen, setReportOpen] = useState(false);
   const [createdAt, setCreatedAt] = useState(() => new Date());
   const [copyState, setCopyState] = useState<"idle" | "copied" | "manual">("idle");
@@ -94,21 +96,21 @@ export function ResultShareActions({ result, battery, branding, inputValues }: P
             setReportOpen(true);
           }}
         >
-          Gem / print rapport
+          {t.share.saveReport}
         </button>
         {inputValues ? (
           <button type="button" className="bc-print-button" onClick={onCopy}>
-            Kopiér link til resultatet
+            {t.share.copyLink}
           </button>
         ) : null}
       </div>
       <div className="bc-share-status" role="status" aria-live="polite">
         {copyState === "copied"
-          ? "Linket er kopieret. Det gemmer dine indtastninger — ikke dine kontaktoplysninger."
+          ? t.share.copied
           : null}
         {copyState === "manual" ? (
           <label>
-            Kopiér linket herunder:
+            {t.share.copyManually}
             <input
               className="bc-input bc-share-url"
               readOnly
@@ -125,7 +127,7 @@ export function ResultShareActions({ result, battery, branding, inputValues }: P
               className="bcr-overlay"
               role="dialog"
               aria-modal="true"
-              aria-label="Rapport til udskrift"
+              aria-label={t.share.dialogLabel}
               tabIndex={-1}
               ref={dialogRef}
               style={{ ["--bcr-primary" as string]: branding.primary_color || "#1d7a5f" }}
@@ -133,7 +135,7 @@ export function ResultShareActions({ result, battery, branding, inputValues }: P
               <style>{"@page { size: A4 portrait; margin: 14mm 14mm 16mm; }"}</style>
               <div className="bcr-toolbar">
                 <span className="bcr-toolbar-hint">
-                  Vælg “Gem som PDF” i udskriftsdialogen for at gemme rapporten.
+                  {t.share.pdfHint}
                 </span>
                 <div className="bcr-toolbar-buttons">
                   <button
@@ -141,10 +143,10 @@ export function ResultShareActions({ result, battery, branding, inputValues }: P
                     className="bcr-btn bcr-btn--primary"
                     onClick={() => window.print()}
                   >
-                    Udskriv / gem som PDF
+                    {t.share.print}
                   </button>
                   <button type="button" className="bcr-btn" onClick={() => setReportOpen(false)}>
-                    Luk
+                    {t.share.close}
                   </button>
                 </div>
               </div>

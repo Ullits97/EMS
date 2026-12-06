@@ -39,6 +39,7 @@ from besscalc.models import (
     SimulationResult,
 )
 from besscalc.sensitivity import run_simulation_with_sensitivity
+from besscalc.texts import DEFAULT_LANGUAGE, Language
 from fastapi import (
     BackgroundTasks,
     Body,
@@ -340,6 +341,8 @@ class ApiSimulationRequest(BaseModel):
         default=False,
         description="Add the price sensitivity block (roughly doubles runtime)",
     )
+    # Language of assumptions/disclaimer/sensitivity texts; numbers are unaffected.
+    language: Language = DEFAULT_LANGUAGE
 
     @model_validator(mode="after")
     def _bounds(self) -> ApiSimulationRequest:
@@ -350,6 +353,7 @@ class ApiSimulationRequest(BaseModel):
 class BatchSimulationRequest(BaseModel):
     tenant_id: str = Field(default="demo", min_length=1, max_length=64)
     requests: list[SimulationRequest] = Field(min_length=1, max_length=100)
+    language: Language = DEFAULT_LANGUAGE
 
     @model_validator(mode="after")
     def _bounds(self) -> BatchSimulationRequest:
@@ -368,6 +372,10 @@ class TenantCatalog(BaseModel):
     products: list[BatterySpec]
     pv_products: list[PVProduct] = []
     leads_enabled: bool = False
+    # End-user UI language: the widget uses `default_language` unless the
+    # embed div sets data-lang, and offers a toggle when `languages` has >1.
+    default_language: Language = DEFAULT_LANGUAGE
+    languages: list[Language] = [DEFAULT_LANGUAGE]
 
 
 class LeadCreated(BaseModel):
@@ -533,18 +541,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     def simulate_one(
-        request: SimulationRequest, sensitivity: bool = False
+        request: SimulationRequest,
+        sensitivity: bool = False,
+        language: Language = DEFAULT_LANGUAGE,
     ) -> tuple[SimulationResult, bool]:
         cache: SimulationCache = app.state.sim_cache
-        key = cache_key(request, data_fingerprint()) + ("+sensitivity" if sensitivity else "")
+        key = cache_key(request, data_fingerprint()) + f"+{language}"
+        if sensitivity:
+            key += "+sensitivity"
         cached = cache.get(key)
         if cached is not None:
             return cached, True
         try:
             if sensitivity:
-                result = run_simulation_with_sensitivity(request)
+                result = run_simulation_with_sensitivity(request, language)
             else:
-                result = run_simulation(request)
+                result = run_simulation(request, language)
         except DataError as exc:
             logger.error("Reference data unavailable: %s", exc)
             raise ApiError(503, "Beregningsdata er ikke tilgængelige i øjeblikket") from None
@@ -588,6 +600,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             products=cfg.products,
             pv_products=cfg.pv_products,
             leads_enabled=cfg.leads_enabled,
+            default_language=cfg.default_language,
+            languages=cfg.ui_languages,
         )
 
     @app.post(
@@ -601,7 +615,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response: Response,
     ) -> SimulationResult:
         _tenant(body.tenant_id)
-        result, hit = simulate_one(body.request, sensitivity=body.include_sensitivity)
+        result, hit = simulate_one(
+            body.request, sensitivity=body.include_sensitivity, language=body.language
+        )
         response.headers["X-Cache"] = "HIT" if hit else "MISS"
         return result
 
@@ -615,7 +631,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Sensitivity block only, e.g. for lazy loading after /simulate.
         Shares the result cache with `/simulate?include_sensitivity`."""
         _tenant(body.tenant_id)
-        result, hit = simulate_one(body.request, sensitivity=True)
+        result, hit = simulate_one(body.request, sensitivity=True, language=body.language)
         response.headers["X-Cache"] = "HIT" if hit else "MISS"
         return result.sensitivity
 
@@ -643,7 +659,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 headers={"Retry-After": retry_after_header(retry)},
             )
         _tenant(body.tenant_id)
-        runs = [simulate_one(item) for item in body.requests]
+        runs = [simulate_one(item, language=body.language) for item in body.requests]
         response.headers["X-Cache"] = ",".join("HIT" if hit else "MISS" for _, hit in runs)
         return BatchSimulationResponse(results=[result for result, _ in runs])
 

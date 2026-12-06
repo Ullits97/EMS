@@ -1,5 +1,6 @@
 import type { SensitivityAnalysis } from "../types";
 import { dkk } from "../format";
+import { useT } from "../i18n";
 import { npvUncertaintyText, paybackUncertaintyText } from "./PriceUncertaintyNote";
 import "../insights.css";
 
@@ -14,13 +15,16 @@ interface Props {
  * colours (lower / higher than the main result) are never the only cue.
  */
 export function SensitivitySection({ sensitivity, lifetime }: Props) {
+  const t = useT();
   const { tornado, base_npv_dkk: base, price_uncertainty: pu } = sensitivity;
   if (tornado.length === 0) return null;
 
-  const caseLabel = (key: string | null): string =>
-    key == null
-      ? "Hovedberegning"
-      : (sensitivity.cases.find((c) => c.key === key)?.label_da ?? key);
+  // `label` is in the requested language (newer APIs); `label_da` is the fallback.
+  const caseLabel = (key: string | null): string => {
+    if (key == null) return t.sensBase;
+    const c = sensitivity.cases.find((x) => x.key === key);
+    return c ? c.label || c.label_da : key;
+  };
 
   const values = tornado.flatMap((b) => [b.npv_low_dkk, b.npv_high_dkk]).concat(base, 0);
   const rawMin = Math.min(...values);
@@ -34,25 +38,21 @@ export function SensitivitySection({ sensitivity, lifetime }: Props) {
 
   return (
     <details className="bc-details bc-insight" id="bc-foelsomhed">
-      <summary>Følsomhed: hvad hvis priserne bliver anderledes?</summary>
+      <summary>{t.sensTitle}</summary>
       <div className="bc-insight-body">
-        <p className="bc-insight-lead">
-          Elpriser og tariffer kendes ikke for de næste {lifetime} år. Her ændres én forudsætning ad
-          gangen, og vi viser, hvor meget nutidsværdien (prisoptimeret styring) flytter sig. Den
-          længste bjælke er den største usikkerhed.
-        </p>
+        <p className="bc-insight-lead">{t.sensLead(lifetime)}</p>
         <p className="bc-insight-summary">
-          Samlet med prisusikkerhed: tilbagebetaling{" "}
-          <strong>{paybackUncertaintyText(pu, lifetime)}</strong>, nutidsværdi{" "}
-          <strong>{npvUncertaintyText(pu)}</strong>.
+          {t.sensSummaryPayback}{" "}
+          <strong>{paybackUncertaintyText(pu, lifetime, t)}</strong>, {t.sensSummaryNpv}{" "}
+          <strong>{npvUncertaintyText(pu, t)}</strong>.
         </p>
 
         <div className="bc-key" aria-hidden="true">
           <span className="bc-key-item">
-            <span className="bc-swatch bc-swatch--low" /> Lavere end hovedberegningen
+            <span className="bc-swatch bc-swatch--low" /> {t.sensLower}
           </span>
           <span className="bc-key-item">
-            <span className="bc-swatch bc-swatch--high" /> Højere end hovedberegningen
+            <span className="bc-swatch bc-swatch--high" /> {t.sensHigher}
           </span>
         </div>
 
@@ -63,8 +63,8 @@ export function SensitivitySection({ sensitivity, lifetime }: Props) {
             return (
               <li key={bar.driver} className="bc-tornado-row">
                 <div className="bc-tornado-head">
-                  <span className="bc-tornado-label">{bar.label_da}</span>
-                  <span className="bc-tornado-swing">spænd {dkk(bar.swing_dkk)}</span>
+                  <span className="bc-tornado-label">{bar.label || bar.label_da}</span>
+                  <span className="bc-tornado-swing">{t.sensSwing(dkk(bar.swing_dkk))}</span>
                 </div>
                 <div className="bc-tornado-track" aria-hidden="true">
                   {zeroPos > 0 && zeroPos < 100 ? (
@@ -97,26 +97,25 @@ export function SensitivitySection({ sensitivity, lifetime }: Props) {
           })}
         </ol>
         <p className="bc-chart-caption">
-          Fuldt optrukket lodret streg: hovedberegningen ({dkk(base)}).
-          {zeroPos > 0 && zeroPos < 100
-            ? " Stiplet streg: 0 kr. (batteriet tjener sig netop hjem)."
-            : ""}
+          {t.sensBaseLine(dkk(base))}
+          {zeroPos > 0 && zeroPos < 100 ? ` ${t.sensZeroLine(dkk(0))}` : ""}
         </p>
       </div>
     </details>
   );
 }
 
-/** Danish assumption texts of the sensitivity analysis, for the "Forudsætninger" section. */
+/** Engine assumption texts of the sensitivity analysis, for the assumptions section. */
 export function SensitivityAssumptions({
   sensitivity,
 }: {
   sensitivity: SensitivityAnalysis | null | undefined;
 }) {
+  const t = useT();
   if (!sensitivity) return null;
   return (
     <>
-      <h4 className="bc-assumptions-subtitle">Følsomhedsanalyse og prisusikkerhed</h4>
+      <h4 className="bc-assumptions-subtitle">{t.sensAssumptionsTitle}</h4>
       <ul>
         {sensitivity.assumptions.map((a) => (
           <li key={a}>{a}</li>
