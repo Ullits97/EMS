@@ -167,3 +167,9 @@ if DEMO_MODE:
                 status_code=404, detail="widget not built — run `npm run build` in widget/"
             )
         return FileResponse(bundle, media_type="application/javascript", headers=NO_CACHE_HEADERS)
+
+
+# --- embed-options (opt-in; iframe page, resizer, snippet generator) ---------
+from .embed import router as embed_router  # noqa: E402
+
+app.include_router(embed_router)

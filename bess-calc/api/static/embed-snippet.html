@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Indlejr batteriberegneren</title>
+    <style>
+      :root {
+        --bg: #f6f5f1;
+        --surface: #ffffff;
+        --border: #dedcd5;
+        --text: #1b1b1a;
+        --text-2: #5a5955;
+        --accent: #1d7a5f;
+        --code-bg: #14211c;
+        --code-text: #e5f2ec;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        line-height: 1.5;
+      }
+      main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+      h1 { font-size: 26px; margin: 0 0 4px; }
+      .lead { color: var(--text-2); margin: 0 0 24px; }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 20px;
+      }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+      label.field { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+      input[type="text"], input[type="url"], select {
+        width: 100%;
+        font: inherit;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: #fff;
+      }
+      fieldset { border: 0; padding: 0; margin: 16px 0 0; }
+      legend { font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+      .methods { display: flex; flex-wrap: wrap; gap: 8px; }
+      .methods label {
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 6px 14px;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      .methods input { margin-right: 6px; }
+      .methods label:has(input:checked) { border-color: var(--accent); background: #e8f3ee; }
+      .opts { margin-top: 14px; font-size: 14px; display: flex; flex-wrap: wrap; gap: 16px; }
+      .help { color: var(--text-2); font-size: 14px; margin: 0 0 10px; }
+      pre {
+        margin: 0;
+        background: var(--code-bg);
+        color: var(--code-text);
+        border-radius: 8px;
+        padding: 14px;
+        overflow-x: auto;
+        font-size: 13px;
+        white-space: pre;
+      }
+      .actions { display: flex; gap: 12px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+      button {
+        font: inherit;
+        background: var(--accent);
+        color: #fff;
+        border: 0;
+        border-radius: 8px;
+        padding: 8px 16px;
+        cursor: pointer;
+      }
+      .status { color: var(--accent); font-size: 14px; min-height: 1.5em; }
+      a { color: var(--accent); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Indlejr batteriberegneren</h1>
+      <p class="lead">Vælg installatør og metode, og kopiér koden ind på jeres hjemmeside.</p>
+
+      <div class="card">
+        <div class="row">
+          <div>
+            <label class="field" for="tenant">Installatør (tenant)</label>
+            <select id="tenant"></select>
+          </div>
+          <div>
+            <label class="field" for="api">Beregnerens adresse</label>
+            <input id="api" type="url" spellcheck="false" />
+          </div>
+        </div>
+
+        <fieldset>
+          <legend>Metode</legend>
+          <div class="methods">
+            <label><input type="radio" name="method" value="script" checked />Script-tag</label>
+            <label><input type="radio" name="method" value="iframe" />iframe</label>
+            <label><input type="radio" name="method" value="wordpress" />WordPress</label>
+          </div>
+        </fieldset>
+
+        <div class="opts" id="iframe-opts" hidden>
+          <label><input type="checkbox" id="transparent" /> Gennemsigtig baggrund</label>
+          <label><input type="checkbox" id="autosize" checked /> Automatisk højde</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="help" id="help"></p>
+        <pre><code id="code"></code></pre>
+        <div class="actions">
+          <button type="button" id="copy">Kopiér kode</button>
+          <span class="status" id="status" role="status"></span>
+          <a id="preview" href="#" target="_blank" rel="noopener">Se forhåndsvisning</a>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      (function () {
+        var TENANTS = /*__TENANTS__*/[];
+        var $ = function (id) { return document.getElementById(id); };
+        var esc = function (s) {
+          return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;")
+            .replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        };
+        var HELP = {
+          script: "Virker på sider hvor I selv kan indsætte HTML og JavaScript. Flere beregnere på samme side: brug data-bess-calc i stedet for id.",
+          iframe: "Sikreste valg til Wix, Squarespace, Webflow o.l. Med automatisk højde vokser rammen med indholdet.",
+          wordpress: "Installér pluginnet »BESS Beregner«, angiv beregnerens adresse under Indstillinger → BESS Beregner, og indsæt kortkoden på en side."
+        };
+
+        TENANTS.forEach(function (t) {
+          var o = document.createElement("option");
+          o.value = t; o.textContent = t;
+          $("tenant").appendChild(o);
+        });
+        if (TENANTS.indexOf("demo") >= 0) $("tenant").value = "demo";
+        $("api").value = window.location.origin;
+
+        function method() {
+          return document.querySelector('input[name="method"]:checked').value;
+        }
+
+        function build() {
+          var tenant = $("tenant").value;
+          var api = $("api").value.trim().replace(/\/+$/, "");
+          var m = method();
+          var src = api + "/embed/" + encodeURIComponent(tenant) +
+            ($("transparent").checked ? "?bg=transparent" : "");
+          var code;
+          if (m === "script") {
+            code = '<div data-bess-calc data-tenant="' + esc(tenant) + '" data-api="' + esc(api) + '"></div>\n' +
+              '<script src="' + esc(api) + '/widget.js" defer><\/script>';
+          } else if (m === "iframe") {
+            code = '<iframe src="' + esc(src) + '"' +
+              ($("autosize").checked ? " data-bess-calc-iframe" : "") +
+              ' title="Batteriberegner" loading="lazy"\n        style="width:100%;height:' +
+              ($("autosize").checked ? "900" : "1400") + 'px;border:0"></iframe>';
+            if ($("autosize").checked) {
+              code += '\n<script src="' + esc(api) + '/embed/iframe-resizer.js" async><\/script>';
+            }
+          } else {
+            code = '[bess_calc tenant="' + esc(tenant) + '"]';
+          }
+          $("iframe-opts").hidden = m !== "iframe";
+          $("help").textContent = HELP[m];
+          $("code").textContent = code;
+          $("preview").href = src;
+          $("status").textContent = "";
+        }
+
+        $("copy").addEventListener("click", function () {
+          var text = $("code").textContent;
+          var done = function () { $("status").textContent = "Kopieret!"; };
+          if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(done, fallback);
+          } else {
+            fallback();
+          }
+          function fallback() {
+            var ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand("copy"); done(); } catch (e) {
+              $("status").textContent = "Markér koden og kopiér manuelt.";
+            }
+            document.body.removeChild(ta);
+          }
+        });
+
+        ["tenant", "api", "transparent", "autosize"].forEach(function (id) {
+          $(id).addEventListener("input", build);
+          $(id).addEventListener("change", build);
+        });
+        document.querySelectorAll('input[name="method"]').forEach(function (r) {
+          r.addEventListener("change", build);
+        });
+        build();
+      })();
+    </script>
+  </body>
+</html>
