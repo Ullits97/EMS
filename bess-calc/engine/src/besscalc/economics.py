@@ -259,4 +259,5 @@ def run_simulation(request: SimulationRequest) -> SimulationResult:
         cost_without_pv_dkk_year1=raw.no_pv_years[0],
         pv_economics=_pv_economics(request, raw),
         package_economics=_package_economics(request, raw, b_headline, b_years),
+        day_samples=raw.day_samples,  # day-samples hook
     )

@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from . import ENGINE_VERSION
+from .day_samples import DaySamples  # day-samples hook
 
 # Hard requirement (SPEC §10): fixed disclaimer, returned in every result.
 DISCLAIMER = (
@@ -85,6 +86,8 @@ class SimulationRequest(BaseModel):
     consumption: ConsumptionSpec
     site: SiteSpec
     scenario: ScenarioConfig = ScenarioConfig()
+    # day-samples hook: opt-in; omitted from input_echo unless true
+    include_day_samples: bool = Field(default=False, exclude_if=lambda v: not v)
 
 
 class SavingsBreakdown(BaseModel):
@@ -166,3 +169,5 @@ class SimulationResult(BaseModel):
     package_economics: PackageEconomics | None = Field(
         default=None, description="Set only when PV is present with a price"
     )
+    # day-samples hook: only set when request.include_day_samples is true
+    day_samples: DaySamples | None = Field(default=None, exclude_if=lambda v: v is None)

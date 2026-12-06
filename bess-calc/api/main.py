@@ -70,6 +70,8 @@ class TenantCatalog(BaseModel):
     products: list[BatterySpec]
     pv_products: list[PVProduct] = []
     leads_enabled: bool = False
+    # day-view hook: omitted from the response unless the tenant sets `day_view: true`
+    day_view: bool = Field(default=False, exclude_if=lambda v: not v)
 
 
 class ApiSimulationRequest(BaseModel):
@@ -99,6 +101,7 @@ def load_tenant(tenant_id: str) -> TenantCatalog:
         products=[BatterySpec(**p) for p in raw["products"]],
         pv_products=[PVProduct(**p) for p in raw.get("pv_products", [])],
         leads_enabled=bool(leads_cfg.get("notify_email") or leads_cfg.get("api_key")),
+        day_view=bool(raw.get("day_view", False)),  # day-view hook
     )
 
 

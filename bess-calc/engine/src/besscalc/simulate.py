@@ -23,6 +23,7 @@ from .components.battery import GRID, PV, Battery
 from .components.consumption import consumption_series
 from .components.pv import pv_generation
 from .data import STEP_HOURS, load_defaults, load_spot
+from .day_samples import build_day_samples  # day-samples hook
 from .dispatch import DispatchStrategy, PriceOptimizedStrategy, SelfConsumptionStrategy
 from .models import SimulationRequest
 from .prices import PriceSet, build_prices, elafgift_for_year, vat_factor
@@ -60,6 +61,7 @@ class LifetimeRaw:
     reference_year: int
     start_year: int
     no_pv_years: list[float]  # grid cost with neither PV nor battery, per year (index 0 = year 1)
+    day_samples: object | None = None  # day-samples hook: DaySamples when requested
 
 
 def _day_start_indices(index: pd.DatetimeIndex) -> np.ndarray:
@@ -129,6 +131,7 @@ def run_year(
     plan: YearPlan,
     battery: Battery,
     tolerance_kwh: float,
+    trace: list | None = None,  # day-samples hook: per-step rows appended when given
 ) -> YearRun:
     """Simulate one calendar year for one strategy. Mutates `battery` SoC."""
     n = len(load)
@@ -219,6 +222,8 @@ def run_year(
                 raise EnergyBalanceError(f"Energy balance violated by {err:.3e} kWh at step {t}")
         imp_tot += imp
         exp_tot += exp
+        if trace is not None:  # day-samples hook
+            trace.append((c_pv + c_g, d, imp, exp, battery.soc))
 
     # Year-aggregate consistency between loop bookkeeping and battery state.
     expected_soc = battery.soc_min + charge_tot * eff - discharge_tot / eff
@@ -286,6 +291,7 @@ def simulate_lifetime(request: SimulationRequest) -> LifetimeRaw:
     years: dict[str, list[YearRun]] = {s.name: [] for s in strategies}
     no_pv_years: list[float] = []
     zeros = np.zeros(n)
+    traces: dict | None = {} if request.include_day_samples else None  # day-samples hook
 
     for year_offset in range(request.battery.lifetime_years):
         sim_year = start_year + year_offset
@@ -304,9 +310,19 @@ def simulate_lifetime(request: SimulationRequest) -> LifetimeRaw:
         for strategy in strategies:
             battery = Battery(request.battery, capacity_factor, STEP_HOURS)
             years[strategy.name].append(
-                run_year(pv, load, prices, plans[strategy.name], battery, tolerance)
+                run_year(pv, load, prices, plans[strategy.name], battery, tolerance,
+                         trace=traces.setdefault(strategy.name, [])  # day-samples hook
+                         if traces is not None and year_offset == 0 else None)
             )
 
     return LifetimeRaw(
-        years=years, reference_year=reference_year, start_year=start_year, no_pv_years=no_pv_years
+        years=years, reference_year=reference_year, start_year=start_year, no_pv_years=no_pv_years,
+        day_samples=_day_samples(request, index, pv, load, year1_prices, traces),  # day-samples hook
     )
+
+
+def _day_samples(request, index, pv, load, prices, traces):  # day-samples hook
+    if not traces:
+        return None
+    window = Battery(request.battery, 1.0, STEP_HOURS)
+    return build_day_samples(index, pv, load, prices.buy, traces, window.soc_min, window.soc_max)
