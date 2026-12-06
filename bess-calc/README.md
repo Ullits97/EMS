@@ -123,7 +123,11 @@ widget/      React 18 + Vite embeddable widget + embed/demo.html
 ## Multi-tenant
 
 One YAML per tenant in `api/tenants/` (branding + battery product catalog).
-No auth/admin UI in the MVP; copy `demo.yaml` to onboard a tenant.
+No auth/admin UI in the MVP. Onboard a tenant with
+`python tools/new_tenant.py` (validates, never overwrites) and check all
+tenant files with `python tools/validate_tenants.py` (CI-friendly exit code).
+Operator guide: `docs/operations.md`; installer guide (Danish):
+`docs/installatoer.md`.
 
 ## Lead capture (proof of concept)
 
