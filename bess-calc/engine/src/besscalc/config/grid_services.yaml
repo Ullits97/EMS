@@ -1,0 +1,56 @@
+# Optional "Netydelser via aggregator" scenario (grid_services.py).
+#
+# Danish aggregators pool home batteries into Energinet's ancillary-service
+# markets and pay the owner a share of the capacity revenue. This file holds
+# the SYNTHETIC placeholder assumptions for that scenario.
+#
+# TODO verify: every price below is a rough synthetic placeholder, NOT market
+# data. Capacity prices are volatile and have been falling as large
+# battery fleets saturate the (small) Nordic/Danish reserve markets.
+# Sources to check before showing results externally:
+#   - Energi Data Service (Energinet), dataset "FcrNdDK2" (FCR-N / FCR-D up+down,
+#     DK2 capacity prices, hourly): https://www.energidataservice.dk/tso-electricity/FcrNdDK2
+#   - Energi Data Service, "FcrDK1" (FCR DK1, DE/European FCR cooperation)
+#   - Energi Data Service, "mFRRCapacityMarket" (mFRR capacity, DK1/DK2)
+#   - Energinet "Prækvalifikation af anlæg og aggregerede porteføljer"
+#     (LER rules, minimum bid size, SoC/endurance requirements)
+#   - Actual aggregator contract terms (owner payout share, fees, binding period)
+# All capacity prices in DKK per MW per hour of contracted availability.
+
+meta:
+  verified: false # TODO verify — flips the "ikke verificeret" assumption text
+  version_date: "2026-12-01"
+  source_da: "syntetiske antagelser, ikke markedsdata"
+
+defaults:
+  product: fcr_d_up
+  reserved_power_share: 0.5 # share of battery power sold as reserve
+  soc_band: [0.30, 0.70] # SoC band (fraction of nominal capacity) bound to the reserve
+  owner_share: 0.6 # owner's payout share of gross capacity revenue (aggregator keeps rest)
+  contracted_hours_per_day: 24 # hours/day the capacity is sold (aggregators bid most hours)
+  availability: 0.95 # fraction of contracted hours actually delivered/paid (outages, comms)
+
+# Annual decline of capacity prices over the battery lifetime. The low case
+# combines the low price with a fast decline, the high case the high price
+# with a slow decline, so the interval is deliberately wide.
+annual_price_decline:
+  low: 0.20 # TODO verify — markets saturating fast
+  high: 0.05 # TODO verify
+
+products:
+  fcr_d_up:
+    label_da: "FCR-D op (frekvensstabilisering ved underfrekvens)"
+    capacity_price_dkk_per_mw_h: { low: 40, high: 250 } # TODO verify (FcrNdDK2)
+    extra_full_cycles_per_year: 5 # rare activations; TODO verify
+  fcr_d_down:
+    label_da: "FCR-D ned (frekvensstabilisering ved overfrekvens)"
+    capacity_price_dkk_per_mw_h: { low: 20, high: 150 } # TODO verify (FcrNdDK2)
+    extra_full_cycles_per_year: 5 # TODO verify
+  fcr_n:
+    label_da: "FCR-N (normal frekvensregulering)"
+    capacity_price_dkk_per_mw_h: { low: 60, high: 300 } # TODO verify (FcrNdDK2)
+    extra_full_cycles_per_year: 60 # continuous symmetric activation; TODO verify
+  mfrr:
+    label_da: "mFRR (manuel reserve)"
+    capacity_price_dkk_per_mw_h: { low: 15, high: 120 } # TODO verify (mFRRCapacityMarket)
+    extra_full_cycles_per_year: 3 # TODO verify

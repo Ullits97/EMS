@@ -70,6 +70,8 @@ class TenantCatalog(BaseModel):
     products: list[BatterySpec]
     pv_products: list[PVProduct] = []
     leads_enabled: bool = False
+    # Optional grid-services opt-in (tenant YAML `grid_services_offered: true`); omitted if off.
+    grid_services_offered: bool = Field(default=False, exclude_if=lambda v: not v)
 
 
 class ApiSimulationRequest(BaseModel):
@@ -99,6 +101,7 @@ def load_tenant(tenant_id: str) -> TenantCatalog:
         products=[BatterySpec(**p) for p in raw["products"]],
         pv_products=[PVProduct(**p) for p in raw.get("pv_products", [])],
         leads_enabled=bool(leads_cfg.get("notify_email") or leads_cfg.get("api_key")),
+        grid_services_offered=bool(raw.get("grid_services_offered", False)),  # optional add-on
     )
 
 

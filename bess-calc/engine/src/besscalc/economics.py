@@ -225,6 +225,10 @@ def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]
     return assumptions
 
 
+from .grid_services import with_grid_services  # noqa: E402  (optional add-on hook)
+
+
+@with_grid_services
 def run_simulation(request: SimulationRequest) -> SimulationResult:
     """Full pipeline: simulate lifetime, apply realism scaling, build result."""
     raw = simulate_lifetime(request)

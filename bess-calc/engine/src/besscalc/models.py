@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from . import ENGINE_VERSION
+from .grid_services_models import GridServicesResult, GridServicesSpec  # optional add-on
 
 # Hard requirement (SPEC §10): fixed disclaimer, returned in every result.
 DISCLAIMER = (
@@ -85,6 +86,8 @@ class SimulationRequest(BaseModel):
     consumption: ConsumptionSpec
     site: SiteSpec
     scenario: ScenarioConfig = ScenarioConfig()
+    # Optional grid-services scenario (grid_services.py); omitted from JSON when unset.
+    grid_services: GridServicesSpec | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class SavingsBreakdown(BaseModel):
@@ -166,3 +169,5 @@ class SimulationResult(BaseModel):
     package_economics: PackageEconomics | None = Field(
         default=None, description="Set only when PV is present with a price"
     )
+    # Optional grid-services scenario (grid_services.py); omitted from JSON when unset.
+    grid_services: GridServicesResult | None = Field(default=None, exclude_if=lambda v: v is None)

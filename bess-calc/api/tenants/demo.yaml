@@ -18,6 +18,10 @@ leads:
   notify_email: "leads@demoenergi.dk"
   api_key: "demo-leads-key-change-me"
 
+# Optional: show the "Tilmeld netydelser (aggregator)" scenario in the widget
+# (synthetic reserve-price assumptions, see engine config/grid_services.yaml).
+# grid_services_offered: true
+
 products:
   - name: "Kompakt 5 kWh"
     capacity_kwh: 5.0

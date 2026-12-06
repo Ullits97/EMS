@@ -97,3 +97,31 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## Optional: Netydelser via aggregator (grid services)
+
+An opt-in, clearly labelled scenario for selling part of the battery as
+ancillary services (FCR-D up/down, FCR-N, mFRR) through an aggregator. Off by
+default: without the settings below, API output is byte-identical.
+
+- **Widget:** add `grid_services_offered: true` to the tenant YAML
+  (`api/tenants/<id>.yaml`; commented-out example in `demo.yaml`). The input
+  step then shows a "Tilmeld netydelser (aggregator)" checkbox; when ticked,
+  the result shows a separate "Netydelser via aggregator (scenarie)" section
+  with the net extra per year as a range. Headline savings, payback and NPV
+  are never changed by it.
+- **API:** add an optional block to the simulation request, e.g.
+  `"grid_services": {"enabled": true, "product": "fcr_d_up", "share": 0.5,
+  "aggregator_share": 0.6}` (`aggregator_share` = the owner's payout share;
+  optional `soc_band_low`/`soc_band_high`, `contracted_hours_per_day`).
+  The result gets a `grid_services` block (revenue range, lost household
+  savings, wear cost, net effect per strategy) plus Danish assumption lines.
+- **Model** (`engine/src/besscalc/grid_services.py`): a second simulation
+  with a reduced "household" battery (power x (1 - share), usable energy minus
+  the reserved SoC band) gives the lost household savings; revenue = reserved
+  MW x hours x availability x capacity price x owner share, low/high with a
+  declining price path, minus a wear cost for activation cycling.
+- **Assumptions:** `engine/src/besscalc/config/grid_services.yaml` holds
+  synthetic `TODO verify` capacity prices; check them against Energinet's
+  ancillary-service data (Energi Data Service `FcrNdDK2`, `mFRRCapacityMarket`)
+  and real aggregator terms before showing the scenario to customers.
