@@ -19,6 +19,7 @@ from .models import (
     SimulationResult,
     StrategyEconomics,
 )
+from .capacity_tariff import apply_capacity_tariff  # optional effektbetaling scenario
 from .simulate import LifetimeRaw, YearRun, make_strategies, simulate_lifetime
 
 
@@ -251,7 +252,7 @@ def run_simulation(request: SimulationRequest) -> SimulationResult:
             request,
         ),
     }
-    return SimulationResult(
+    result = SimulationResult(
         strategies=result_strategies,
         reference_year=raw.reference_year,
         assumptions=build_assumptions(request, raw),
@@ -260,3 +261,4 @@ def run_simulation(request: SimulationRequest) -> SimulationResult:
         pv_economics=_pv_economics(request, raw),
         package_economics=_package_economics(request, raw, b_headline, b_years),
     )
+    return apply_capacity_tariff(request, result)  # no-op unless capacity_tariff is enabled

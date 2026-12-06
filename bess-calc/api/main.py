@@ -27,6 +27,7 @@ from besscalc.data import DataError
 from besscalc.economics import run_simulation
 from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
 
+from .capacity_tariff import catalog_fields as capacity_tariff_catalog_fields
 from .leads import LeadCreate, LeadSummary, create_lead, list_leads
 from .notifications import send_lead_notification
 
@@ -70,6 +71,9 @@ class TenantCatalog(BaseModel):
     products: list[BatterySpec]
     pv_products: list[PVProduct] = []
     leads_enabled: bool = False
+    # Optional capacity-tariff scenario opt-in; omitted from the catalog when off.
+    capacity_tariff_scenarios: bool = Field(default=False, exclude_if=lambda v: not v)
+    capacity_tariff_design: str | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class ApiSimulationRequest(BaseModel):
@@ -99,6 +103,7 @@ def load_tenant(tenant_id: str) -> TenantCatalog:
         products=[BatterySpec(**p) for p in raw["products"]],
         pv_products=[PVProduct(**p) for p in raw.get("pv_products", [])],
         leads_enabled=bool(leads_cfg.get("notify_email") or leads_cfg.get("api_key")),
+        **capacity_tariff_catalog_fields(raw),
     )
 
 
