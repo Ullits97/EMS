@@ -287,6 +287,15 @@ def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]
         f"Nutidsværdi (NPV) beregnet med {request.scenario.discount_rate * 100:.1f}% "
         "diskonteringsrente.",
     ]
+    sc = request.scenario
+    if sc.spot_escalation_rate or sc.tariff_escalation_rate:
+        assumptions.append(
+            "Prisfremskrivning: referenceårets spotpriser ændres med "
+            f"{sc.spot_escalation_rate * 100:+.1f}%/år og net- og systemtariffer med "
+            f"{sc.tariff_escalation_rate * 100:+.1f}%/år fra år 2 (elafgift følger "
+            "afgiftsscenariet). Fremskrivningen er nominel og bør ses sammen med "
+            "diskonteringsrenten."
+        )
     if request.pv and request.pv.price_dkk_installed:
         assumptions.append(
             "Solceller alene og den samlede pakke (solceller + batteri): tilbagebetalingstid "
@@ -298,7 +307,11 @@ def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]
 
 def run_simulation(request: SimulationRequest) -> SimulationResult:
     """Full pipeline: simulate lifetime, apply realism scaling, build result."""
-    raw = simulate_lifetime(request)
+    return build_result(request, simulate_lifetime(request))
+
+
+def build_result(request: SimulationRequest, raw: LifetimeRaw) -> SimulationResult:
+    """Apply realism scaling and economics to a lifetime run."""
     realism = request.scenario.realism_factor
     strategies = {s.name: s for s in make_strategies()}
 

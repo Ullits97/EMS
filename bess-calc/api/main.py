@@ -4,7 +4,8 @@ Run from the bess-calc directory:
     uvicorn api.main:app --reload
 
 Endpoints:
-    POST /api/v1/simulate
+    POST /api/v1/simulate          (opt-in sensitivity block: include_sensitivity=true)
+    POST /api/v1/sensitivity
     GET  /api/v1/tenants/{tenant_id}/catalog
     GET  /health
 Plus a convenience static mount of the built widget + demo page when
@@ -25,7 +26,13 @@ from pydantic import BaseModel, Field
 from besscalc import ENGINE_VERSION
 from besscalc.data import DataError
 from besscalc.economics import run_simulation
-from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
+from besscalc.models import (
+    BatterySpec,
+    SensitivityAnalysis,
+    SimulationRequest,
+    SimulationResult,
+)
+from besscalc.sensitivity import analyse_sensitivity, run_simulation_with_sensitivity
 
 from .leads import LeadCreate, LeadSummary, create_lead, list_leads
 from .notifications import send_lead_notification
@@ -75,6 +82,10 @@ class TenantCatalog(BaseModel):
 class ApiSimulationRequest(BaseModel):
     tenant_id: str = Field(default="demo", min_length=1, max_length=64)
     request: SimulationRequest
+    include_sensitivity: bool = Field(
+        default=False,
+        description="Add the price sensitivity block (roughly doubles runtime)",
+    )
 
 
 @lru_cache(maxsize=32)
@@ -116,7 +127,19 @@ def get_catalog(tenant_id: str) -> TenantCatalog:
 def simulate(body: ApiSimulationRequest) -> SimulationResult:
     load_tenant(body.tenant_id)  # 404 on unknown tenant
     try:
+        if body.include_sensitivity:
+            return run_simulation_with_sensitivity(body.request)
         return run_simulation(body.request)
+    except DataError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/sensitivity", response_model=SensitivityAnalysis)
+def sensitivity(body: ApiSimulationRequest) -> SensitivityAnalysis:
+    """Sensitivity block only, e.g. for lazy loading after /simulate."""
+    load_tenant(body.tenant_id)  # 404 on unknown tenant
+    try:
+        return analyse_sensitivity(body.request)
     except DataError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

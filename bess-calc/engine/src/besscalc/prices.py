@@ -102,14 +102,24 @@ def build_prices(
     site: SiteSpec,
     tax_scenario: TaxScenario,
     year: int,
+    spot_factor: float = 1.0,
+    tariff_factor: float = 1.0,
+    dso_tariff: np.ndarray | None = None,
 ) -> PriceSet:
-    """Construct the SPEC §6.6 price arrays for one simulation year."""
+    """Construct the SPEC §6.6 price arrays for one simulation year.
+
+    `spot_factor` scales the spot price (buy and sell side); `tariff_factor`
+    scales DSO + Energinet tariffs (not elafgift, which has its own timeline).
+    Both default to 1.0, which reproduces the unscaled arrays bit for bit.
+    `dso_tariff` lets callers reuse a precomputed `dso_tariff_series`.
+    """
     index = spot.index
-    spot_arr = spot.to_numpy(dtype=float)
+    spot_arr = spot.to_numpy(dtype=float) * spot_factor
     vat = vat_factor()
 
-    dso = dso_tariff_series(index, site.dso)
-    grid_flat = energinet_flat() + elafgift_for_year(tax_scenario, year)
+    dso = dso_tariff_series(index, site.dso) if dso_tariff is None else dso_tariff
+    dso = dso * tariff_factor
+    grid_flat = energinet_flat() * tariff_factor + elafgift_for_year(tax_scenario, year)
 
     spot_component = (spot_arr + site.supplier_markup_dkk_kwh) * vat
     tariff_tax_component = (dso + grid_flat) * vat
