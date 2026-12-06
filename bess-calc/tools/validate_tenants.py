@@ -10,14 +10,16 @@ Exit codes: 0 = OK (warnings allowed unless --strict), 1 = problems found,
 2 = usage error (e.g. no tenant files found).
 
 Checks each file against the API's own pydantic models plus the sanity
-rules in tools/tenant_schema.py, and across files: the same leads api_key
-must not be reused by two tenants (it would let one installer read the
-other's leads).
+rules in tools/tenant_schema.py, and across files: the same leads key
+(same api_key_sha256 digest, same api_key_env variable, or same plain
+api_key) must not be reused by two tenants (it would let one installer read
+the other's leads).
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import sys
 from pathlib import Path
 
@@ -38,16 +40,28 @@ def _cross_file_issues(paths: list[Path]) -> dict[Path, list[Issue]]:
         if problems or not isinstance(raw, dict):
             continue
         leads = raw.get("leads")
-        key = leads.get("api_key") if isinstance(leads, dict) else None
+        if not isinstance(leads, dict):
+            continue
+        idents = set()
+        key = leads.get("api_key")
         if isinstance(key, str) and key:
-            by_key.setdefault(key, []).append(path)
+            idents.add(("leads.api_key", "sha256:" + hashlib.sha256(key.encode("utf-8")).hexdigest()))
+        digest = leads.get("api_key_sha256")
+        if isinstance(digest, str) and digest:
+            idents.add(("leads.api_key_sha256", "sha256:" + digest.lower()))
+        env = leads.get("api_key_env")
+        if isinstance(env, str) and env:
+            idents.add(("leads.api_key_env", "env:" + env))
+        for where, ident in idents:
+            by_key.setdefault(ident, []).append((path, where))
     out: dict[Path, list[Issue]] = {}
     for shared in by_key.values():
-        if len(shared) > 1:
-            others = ", ".join(p.stem for p in shared)
-            for p in shared:
+        tenants = sorted({p.stem for p, _ in shared})
+        if len(tenants) > 1:
+            others = ", ".join(tenants)
+            for p, where in shared:
                 out.setdefault(p, []).append(
-                    Issue("error", "leads.api_key", f"same key used by several tenants: {others}")
+                    Issue("error", where, f"same key used by several tenants: {others}")
                 )
     return out
 

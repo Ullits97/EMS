@@ -88,8 +88,12 @@ uvicorn api.main:app --host 0.0.0.0 --port 8000 --workers 2
    - warns if white text on the primary colour is below WCAG AA (4.5:1) —
      the widget's buttons and badges use white text;
    - never overwrites an existing tenant (exit code 3);
-   - generates a random leads `api_key` when `--notify-email` is given and
-     prints it once. Send it to the installer over a secure channel.
+   - generates a random leads key when `--notify-email` is given, prints it
+     once and writes only its SHA-256 (`leads.api_key_sha256`) to the YAML.
+     Send the key to the installer over a secure channel. Alternatively
+     `--leads-api-key-env BESSCALC_LEADS_KEY_SOLFIX` writes `api_key_env`
+     and the API reads the key from that env var (min. 16 chars; lead
+     listing is disabled while it is unset).
 4. Validate and review: `python tools/validate_tenants.py` and read the
    YAML diff.
 5. Commit `api/tenants/<id>.yaml` and deploy. Send the installer
@@ -102,9 +106,12 @@ uvicorn api.main:app --host 0.0.0.0 --port 8000 --workers 2
 
 6. Smoke test: `curl https://API-HOST/api/v1/tenants/solfix/catalog`.
 
-Note: tenant files contain the leads api_key, so the repository holding
-`api/tenants/` must be private. Rotate a key by editing the YAML and
-restarting the API.
+Note: tenant files never contain the leads key itself, only a digest or
+an env var name (a legacy plain `api_key` still works but is flagged by
+the validator and logged at startup). Rotate a key by replacing
+`api_key_sha256` (`python -c "import hashlib,sys;print(hashlib.sha256(sys.argv[1].encode()).hexdigest())" NEWKEY`)
+or the env var value, then restart the API. Repeated wrong keys from one
+IP are locked out for a while (HTTP 429).
 
 ### Validating in CI
 
@@ -113,10 +120,11 @@ python tools/validate_tenants.py            # exit 1 on any error
 python tools/validate_tenants.py --strict   # also fail on warnings
 ```
 
-It also checks that no two tenants share a leads `api_key` and that no
+It also validates the file against the API's own `TenantConfig` model
+(unknown keys are errors — the API refuses them), checks that no two
+tenants share a leads key (same digest or same env var), and that no
 tenant file uses the `.yml` extension (the API only loads `.yaml`). The
-committed demo tenant has two expected warnings (placeholder logo and
-placeholder leads key).
+committed demo tenant has one expected warning (placeholder logo).
 
 ### Editing / removing a tenant
 
@@ -177,7 +185,7 @@ phone numbers and emails (PII, GDPR). It is gitignored; never commit it.
   `DELETE FROM leads WHERE created_at < '2026-01-01';` — remember backups
   age out too.
 - **Per-tenant export / deletion request:**
-  `GET /api/v1/tenants/<id>/leads` with `X-Leads-Key`, or
+  `GET /api/v1/tenants/<id>/leads` (or `/leads.csv`) with `X-Leads-Key`, or
   `sqlite3 … "DELETE FROM leads WHERE tenant_id='<id>' AND email='…'"`.
 - Use one DB file per deployment; do not share it across hosts (SQLite on
   network filesystems is unreliable).

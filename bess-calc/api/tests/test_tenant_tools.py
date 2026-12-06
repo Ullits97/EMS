@@ -96,18 +96,54 @@ def test_creates_valid_tenant(tenants_dir, batteries_csv):
     assert raw["branding"]["primary_color"] == "#0b5394"
     assert [p["name"] for p in raw["products"]] == ["Kompakt 5 kWh", "Standard 10 kWh"]
     assert raw["products"][0]["roundtrip_efficiency"] == 0.92  # default filled in
-    assert len(raw["leads"]["api_key"]) >= 20
+    assert "api_key" not in raw["leads"]  # never a plain-text key on disk
+    assert len(raw["leads"]["api_key_sha256"]) == 64
     assert validate_tenant_file(path) == []
+
+
+def test_generated_leads_key_works_against_api(tenants_dir, batteries_csv, monkeypatch, capsys):
+    from fastapi.testclient import TestClient
+
+    import api.main as api_main
+    from api import tenant_config
+
+    rc = new_tenant.main(_args(tenants_dir, batteries_csv, **{"--notify-email": "leads@solfix.example"}))
+    assert rc == 0
+    key = capsys.readouterr().out.split("SHA-256: ")[1].split()[0]
+    assert key not in (tenants_dir / "solfix.yaml").read_text(encoding="utf-8")
+    monkeypatch.setenv("BESSCALC_TENANTS_DIR", str(tenants_dir))
+    monkeypatch.setenv("BESSCALC_LEADS_DB", str(tenants_dir.parent / "leads.db"))
+    tenant_config.load_tenant_config.cache_clear()
+    try:
+        client = TestClient(api_main.app)
+        assert client.get("/api/v1/tenants/solfix/leads", headers={"X-Leads-Key": key}).status_code == 200
+        assert client.get("/api/v1/tenants/solfix/leads", headers={"X-Leads-Key": "x" * 20}).status_code == 403
+    finally:
+        tenant_config.load_tenant_config.cache_clear()
+
+
+def test_leads_key_env_option(tenants_dir, batteries_csv):
+    rc = new_tenant.main(
+        _args(
+            tenants_dir,
+            batteries_csv,
+            **{"--notify-email": "leads@solfix.example", "--leads-api-key-env": "BESSCALC_LEADS_KEY_SOLFIX"},
+        )
+    )
+    assert rc == 0
+    raw = yaml.safe_load((tenants_dir / "solfix.yaml").read_text(encoding="utf-8"))
+    assert raw["leads"] == {"notify_email": "leads@solfix.example", "api_key_env": "BESSCALC_LEADS_KEY_SOLFIX"}
 
 
 def test_generated_tenant_is_served_by_api(tenants_dir, batteries_csv, monkeypatch):
     from fastapi.testclient import TestClient
 
     import api.main as api_main
+    from api import tenant_config
 
     assert new_tenant.main(_args(tenants_dir, batteries_csv)) == 0
-    monkeypatch.setattr(api_main, "TENANTS_DIR", tenants_dir)
-    api_main._load_tenant_raw.cache_clear()
+    monkeypatch.setenv("BESSCALC_TENANTS_DIR", str(tenants_dir))
+    tenant_config.load_tenant_config.cache_clear()
     try:
         resp = TestClient(api_main.app).get("/api/v1/tenants/solfix/catalog")
         assert resp.status_code == 200
@@ -116,7 +152,7 @@ def test_generated_tenant_is_served_by_api(tenants_dir, batteries_csv, monkeypat
         assert len(body["products"]) == 2
         assert body["leads_enabled"] is False
     finally:
-        api_main._load_tenant_raw.cache_clear()
+        tenant_config.load_tenant_config.cache_clear()
 
 
 def test_refuses_to_overwrite(tenants_dir, batteries_csv):

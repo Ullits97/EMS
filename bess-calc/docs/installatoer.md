@@ -182,7 +182,12 @@ Når det sker:
      https://beregner.example.dk/api/v1/tenants/solfix/leads
    ```
 
+   Nemmere: åbn `https://beregner.example.dk/admin`, indtast installatør-id
+   og nøgle, og se, filtrér og opdatér status på dine leads – eller hent
+   dem som CSV til Excel.
+
    Hold nøglen hemmelig – den giver adgang til kunders personoplysninger.
+   Vi gemmer den ikke selv i klartekst, så mister du den, får du en ny.
    Mistænker du, at den er lækket, så bed om en ny.
 
 Leads er personoplysninger (GDPR): du er ansvarlig for, hvordan du bruger

@@ -4,8 +4,9 @@ Validates a parsed tenant YAML (dict) in two layers:
 
 1. **Schema** — the exact pydantic models the API uses when serving
    `GET /api/v1/tenants/{id}/catalog` (`api.main.Branding`, `PVProduct`,
-   `TenantCatalog` and `besscalc.models.BatterySpec`). If this layer fails,
-   the API would answer 500 for this tenant.
+   `TenantCatalog` and `besscalc.models.BatterySpec`), plus the API's full
+   `api.tenant_config.TenantConfig` (extra keys forbidden). If this layer
+   fails, the API would refuse to start / answer 500 for this tenant.
 2. **Sanity** — things the models accept but that are almost certainly
    mistakes: malformed colours, poor contrast of white text on the primary
    colour, implausible battery figures, typo'd keys (pydantic silently
@@ -37,6 +38,7 @@ import yaml  # noqa: E402
 from pydantic import ValidationError  # noqa: E402
 
 from api.main import Branding, PVProduct, TenantCatalog  # noqa: E402
+from api.tenant_config import TenantConfig  # noqa: E402
 from besscalc.models import BatterySpec  # noqa: E402
 
 # Lower-case slug: what we *allow for new tenants*. The API itself accepts
@@ -81,8 +83,13 @@ PV_RANGES: dict[str, tuple[float, float, float, float]] = {
     "price_dkk_installed": (5_000, 1_000_000, 20_000, 250_000),
 }
 
-KNOWN_TOP_KEYS = {"branding", "products", "pv_products", "leads"}
-KNOWN_LEADS_KEYS = {"notify_email", "api_key"}
+KNOWN_TOP_KEYS = {"branding", "products", "pv_products", "leads", "allowed_origins"}
+# api_key (plain text) is still accepted by the API for backwards
+# compatibility but flagged: committed config should hold api_key_sha256
+# (digest) or api_key_env (name of an env var holding the key).
+KNOWN_LEADS_KEYS = {"notify_email", "api_key_env", "api_key_sha256", "api_key"}
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+ENV_NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,127}$")
 
 
 @dataclass(frozen=True)
@@ -288,7 +295,7 @@ def validate_tenant_data(tenant_id: str, raw: Any, *, new: bool = False) -> list
         return issues + [Issue("error", "file", "top level must be a mapping (branding/products/...)")]
 
     for key in sorted(set(raw) - KNOWN_TOP_KEYS):
-        issues.append(Issue("warning", key, "unknown top-level key, ignored by the API (typo?)"))
+        issues.append(Issue("error", key, "unknown top-level key, rejected by the API (typo?)"))
 
     # --- layer 1: the API's own models (mirrors api.main.load_tenant) -------
     branding_raw = raw.get("branding")
@@ -407,7 +414,7 @@ def validate_tenant_data(tenant_id: str, raw: Any, *, new: bool = False) -> list
             issues.append(Issue("error", "leads", "must be a mapping"))
         else:
             for key in sorted(set(leads) - KNOWN_LEADS_KEYS):
-                issues.append(Issue("warning", f"leads.{key}", "unknown key, ignored by the API (typo?)"))
+                issues.append(Issue("error", f"leads.{key}", "unknown key, rejected by the API (typo?)"))
             ne = leads.get("notify_email")
             if ne and (not isinstance(ne, str) or not EMAIL_RE.fullmatch(ne)):
                 issues.append(Issue("error", "leads.notify_email", f"{ne!r} is not an email address"))
@@ -415,18 +422,46 @@ def validate_tenant_data(tenant_id: str, raw: Any, *, new: bool = False) -> list
             if key is not None:
                 if not isinstance(key, str):
                     issues.append(Issue("error", "leads.api_key", "must be a string"))
-                elif "change-me" in key or len(key) < 20:
+                elif len(key) < 16:
+                    issues.append(Issue("error", "leads.api_key", "rejected by the API: min. 16 characters"))
+                else:
                     issues.append(
                         Issue(
                             "warning",
                             "leads.api_key",
-                            "weak or placeholder key; use a random key of 20+ characters",
+                            "plain-text key in config; store api_key_sha256 or api_key_env instead",
                         )
                     )
+                    if "change-me" in key or len(key) < 20:
+                        issues.append(
+                            Issue(
+                                "warning",
+                                "leads.api_key",
+                                "weak or placeholder key; use a random key of 20+ characters",
+                            )
+                        )
+            digest = leads.get("api_key_sha256")
+            if digest is not None and not (isinstance(digest, str) and SHA256_RE.fullmatch(digest)):
+                issues.append(
+                    Issue("error", "leads.api_key_sha256", "must be a 64-char lower-case hex SHA-256 digest")
+                )
+            env = leads.get("api_key_env")
+            if env is not None and not (isinstance(env, str) and ENV_NAME_RE.fullmatch(env)):
+                issues.append(
+                    Issue("error", "leads.api_key_env", "must be an UPPER_SNAKE_CASE environment variable name")
+                )
             if not ne:
                 issues.append(
                     Issue("warning", "leads.notify_email", "not set; leads are stored but nobody is emailed")
                 )
+
+    # --- layer 1b: the API's full tenant model (only if nothing above failed,
+    # to avoid reporting the same problem twice) ------------------------------
+    if not any(i.severity == "error" for i in issues):
+        try:
+            TenantConfig.model_validate(raw)
+        except ValidationError as exc:
+            issues += _pydantic_issues(exc, "tenant")
     return issues
 
 
