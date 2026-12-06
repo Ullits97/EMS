@@ -2,6 +2,8 @@ import { useState } from "react";
 import { mapPostcode } from "../postcode";
 import type { BatterySpec, PVProduct } from "../types";
 import { InfoTooltip } from "./InfoTooltip";
+import { MeterDataUpload } from "./MeterDataUpload"; // optional meter data
+import type { MeterSummary } from "../meterData";
 
 export interface InputValues {
   postcode: number;
@@ -14,12 +16,14 @@ export interface InputValues {
   pvName?: string; // product name or "auto"; undefined in free-form fallback mode
   batteryName: string; // product name or "auto"
   batteryPriceDkk?: number; // override; only meaningful when batteryName !== "auto"
+  meterSeries?: number[]; // own meter data aligned to the reference year (optional)
 }
 
 interface Props {
   products: BatterySpec[];
   pvProducts: PVProduct[];
   onSubmit: (values: InputValues) => void;
+  meterDataReferenceYear?: number; // set only when the tenant enables meter data upload
 }
 
 const HOUSEHOLD_PRESETS = [
@@ -30,7 +34,7 @@ const HOUSEHOLD_PRESETS = [
   { label: "Hus med elbil og varmepumpe (12.500 kWh/år)", kwh: 12500, profile: "base_ev_hp" },
 ];
 
-export function InputStep({ products, pvProducts, onSubmit }: Props) {
+export function InputStep({ products, pvProducts, onSubmit, meterDataReferenceYear }: Props) {
   const catalogPv = pvProducts.length > 0;
 
   const [postcodeText, setPostcodeText] = useState("");
@@ -44,6 +48,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
   const [pvName, setPvName] = useState(catalogPv ? "auto" : "");
   const [batteryName, setBatteryName] = useState("auto");
   const [batteryPrice, setBatteryPrice] = useState("");
+  const [meter, setMeter] = useState<MeterSummary | null>(null); // optional meter data
 
   const postcode = parseInt(postcodeText, 10);
   const site = Number.isFinite(postcode) ? mapPostcode(postcode) : null;
@@ -90,6 +95,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
       pvName: hasPv && catalogPv ? pvName : undefined,
       batteryName,
       batteryPriceDkk: batteryPriceValue,
+      meterSeries: meter?.series,
     });
   }
 
@@ -165,6 +171,15 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
             </button>
           )}
         </div>
+
+        {meterDataReferenceYear ? (
+          <MeterDataUpload
+            referenceYear={meterDataReferenceYear}
+            hasPv={hasPv}
+            value={meter}
+            onChange={setMeter}
+          />
+        ) : null}
       </fieldset>
 
       <fieldset className="bc-fieldset">

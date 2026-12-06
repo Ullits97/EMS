@@ -3,6 +3,7 @@ import { ApiClient } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
 import { mapPostcode } from "./postcode";
+import { withMeterSeries, withoutMeterSeries } from "./meterRequest";
 import type {
   BatterySpec,
   PVProduct,
@@ -41,7 +42,10 @@ function buildRequest(
   return {
     battery,
     pv,
-    consumption: { annual_kwh: values.annualKwh, profile: values.profile },
+    consumption: withMeterSeries(
+      { annual_kwh: values.annualKwh, profile: values.profile },
+      values.meterSeries,
+    ),
     site: { price_area: site.price_area, dso: site.dso },
     scenario: { tax_scenario: "low_2026_27" },
   };
@@ -206,6 +210,7 @@ export function App({ tenantId, apiBase }: Props) {
           products={catalog.products}
           pvProducts={catalog.pv_products}
           onSubmit={onSubmit}
+          meterDataReferenceYear={catalog.meter_data_upload ? catalog.reference_year : undefined}
         />
       ) : null}
 
@@ -234,7 +239,8 @@ export function App({ tenantId, apiBase }: Props) {
           branding={catalog.branding}
           leadsEnabled={catalog.leads_enabled}
           onSubmitLead={async (contact) => {
-            await client.submitLead(contact, phase.result.input_echo, phase.result);
+            const { request, result } = withoutMeterSeries(phase.result); // raw series not stored
+            await client.submitLead(contact, request, result);
           }}
           onBack={() => setPhase({ step: "input" })}
         />

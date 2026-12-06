@@ -97,3 +97,37 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## Optional: meter data upload (Eloverblik)
+
+Lets the homeowner upload their own hourly (or 15-min) consumption CSV from
+eloverblik.dk instead of the synthetic standard profile. Off by default; enable
+per tenant in `api/tenants/<id>.yaml`:
+
+```yaml
+meter_data_upload: true
+```
+
+- The catalog then returns `meter_data_upload: true` and `reference_year`
+  (both fields are omitted when off), and the widget shows "Brug dit eget
+  forbrug fra Eloverblik" in the input step with a short how-to.
+- The CSV is parsed in the browser (`widget/src/meterData.ts`): semicolon or
+  comma delimited, decimal comma, Danish/ISO timestamps, DST days, duplicates,
+  hourly or 15-min. The latest 12 months are mapped onto the reference year
+  by season with weekdays aligned. Gaps are filled by profile-shape
+  interpolation (warning shown); more than 20 % missing is rejected. Only the
+  aligned series is sent to `/simulate`, and it is removed before a lead is
+  stored.
+- Engine/API: optional `request.consumption.consumption_series` (8760 hourly
+  or 35040 15-min kWh values; non-negative, at most 50 kW per slot, at most
+  100,000 kWh/yr). It replaces the synthetic profile and sets `annual_kwh` to
+  its sum. A Danish assumption line says own data was used. `/simulate`
+  returns 422 if a tenant sends a series without opting in. When nothing is
+  sent, outputs are identical.
+- PV caveat: Eloverblik data is grid **import**. If PV was already installed
+  during the measured period, the data is net of PV self-consumption, and the
+  engine then adds PV production on top. Self-consumption, and so savings,
+  may be underestimated. The result includes this caveat whenever PV is
+  present, and the widget shows it next to the upload.
+- Test fixtures are fabricated (`widget/scripts/make_meter_fixtures.py`).
+  Run the tests with `cd widget && npm test`.

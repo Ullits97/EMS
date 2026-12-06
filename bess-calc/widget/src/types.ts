@@ -22,7 +22,7 @@ export interface PVSpec {
 export interface SimulationRequest {
   battery: BatterySpec;
   pv: PVSpec | null;
-  consumption: { annual_kwh: number; profile: string };
+  consumption: { annual_kwh: number; profile: string; consumption_series?: number[] }; // series: own meter data
   site: { price_area: "DK1" | "DK2"; dso: string };
   scenario: { tax_scenario: string };
 }
@@ -106,6 +106,8 @@ export interface TenantCatalog {
   products: BatterySpec[];
   pv_products: PVProduct[];
   leads_enabled: boolean;
+  meter_data_upload?: boolean; // optional meter data upload (absent = off)
+  reference_year?: number;
 }
 
 export interface LeadContact {
