@@ -227,6 +227,10 @@ def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]
 
 def run_simulation(request: SimulationRequest) -> SimulationResult:
     """Full pipeline: simulate lifetime, apply realism scaling, build result."""
+    if request.advanced is not None:  # advanced-mode hook (advanced.py)
+        from .advanced import run_advanced_simulation
+
+        return run_advanced_simulation(request)
     raw = simulate_lifetime(request)
     realism = request.scenario.realism_factor
     strategies = {s.name: s for s in make_strategies()}

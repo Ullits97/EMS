@@ -27,6 +27,7 @@ from besscalc.data import DataError
 from besscalc.economics import run_simulation
 from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
 
+from .installer import install_advanced_mode  # advanced-mode hook
 from .leads import LeadCreate, LeadSummary, create_lead, list_leads
 from .notifications import send_lead_notification
 
@@ -145,6 +146,9 @@ def get_leads(tenant_id: str, x_leads_key: str | None = Header(default=None)) ->
     if not expected_key or x_leads_key != expected_key:
         raise HTTPException(status_code=403, detail="Manglende eller forkert X-Leads-Key")
     return list_leads(tenant_id)
+
+
+install_advanced_mode(app, lambda tenant_id: _load_tenant_raw(tenant_id))  # advanced-mode hook
 
 
 # --- demo conveniences -------------------------------------------------------

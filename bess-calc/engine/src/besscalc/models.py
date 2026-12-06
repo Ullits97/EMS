@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from . import ENGINE_VERSION
+from .advanced import AdvancedOverrides, AdvancedParam, omit_none_keys  # advanced-mode hook
 
 # Hard requirement (SPEC §10): fixed disclaimer, returned in every result.
 DISCLAIMER = (
@@ -85,6 +86,9 @@ class SimulationRequest(BaseModel):
     consumption: ConsumptionSpec
     site: SiteSpec
     scenario: ScenarioConfig = ScenarioConfig()
+    # advanced-mode hook: installer overrides (advanced.py); omitted from output when None
+    advanced: AdvancedOverrides | None = None
+    omit_advanced_when_none = omit_none_keys("advanced")
 
 
 class SavingsBreakdown(BaseModel):
@@ -166,3 +170,7 @@ class SimulationResult(BaseModel):
     package_economics: PackageEconomics | None = Field(
         default=None, description="Set only when PV is present with a price"
     )
+    # advanced-mode hook: set only for requests with an `advanced` block (advanced.py)
+    advanced_used: list[AdvancedParam] | None = None
+    effective_input: SimulationRequest | None = None
+    omit_advanced_when_none = omit_none_keys("advanced_used", "effective_input")
