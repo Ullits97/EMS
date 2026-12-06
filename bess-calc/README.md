@@ -97,3 +97,48 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## Optional: observability and funnel analytics
+
+Insight for the operator and installers without collecting personal data.
+Everything is off by default; with nothing set, responses are unchanged.
+Code: `api/observability.py` (middleware, `/metrics`, endpoints),
+`api/analytics.py` (SQLite counts), `widget/src/analytics.ts`, `tools/stats.py`.
+
+**Operator (env vars on the API process):**
+
+- `BESSCALC_ACCESS_LOG=1` — one JSON line per request on stderr
+  (logger `bess-calc.access`): `request_id`, `method`, `route` (template,
+  e.g. `/api/v1/tenants/{tenant_id}/leads` — never the raw path or query),
+  `status`, `duration_ms`, `tenant` (known tenant id, else `unknown`/`-`).
+  Never bodies or headers. Responses get an `X-Request-ID` header (a valid
+  incoming one is reused, otherwise generated).
+- `BESSCALC_LOG_IPS=1` — also log the client IP (off by default). Note that
+  uvicorn's own access log prints IPs; run with `--no-access-log` if you
+  rely on the JSON log instead.
+- `BESSCALC_METRICS=1` — enables `GET /metrics` (Prometheus text format):
+  `besscalc_http_requests_total{method,route,status,tenant}`,
+  `besscalc_simulate_duration_seconds` (histogram per tenant) and
+  `besscalc_analytics_events_total{tenant,event}`. Counters are in-memory
+  per process. `BESSCALC_METRICS_TOKEN=<secret>` requires
+  `Authorization: Bearer <secret>`.
+
+**Per-tenant funnel analytics:** add `analytics: true` at the top level of
+`api/tenants/<id>.yaml`. The catalog then includes `"analytics": true` and
+the widget sends anonymous events (`widget_loaded`, `calculation_started`,
+`result_shown`, `lead_form_opened`, `lead_submitted`) to
+`POST /api/v1/tenants/<id>/events` as `{"event": "..."}` (text/plain, no
+cookies, no ids). Without the flag the widget makes no extra requests and
+the endpoint answers 404. Only daily counts per tenant and event are stored,
+in `data/analytics.db` (override with `BESSCALC_ANALYTICS_DB`). IPs are used
+only transiently (salted hash, in memory) for a simple rate limit of 60
+events/min per client and 3000/min per tenant.
+
+**Installer stats:** `GET /api/v1/tenants/<id>/stats` with the same
+`X-Leads-Key` as the leads list returns counts and conversion rates for the
+last 30 and 90 days. Operators can use the CLI on the server:
+
+```bash
+python tools/stats.py                       # all tenants, 30 + 90 days
+python tools/stats.py --tenant demo --days 7 --json
+```

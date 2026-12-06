@@ -20,7 +20,7 @@ import yaml
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_serializer
 
 from besscalc import ENGINE_VERSION
 from besscalc.data import DataError
@@ -29,6 +29,7 @@ from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
 
 from .leads import LeadCreate, LeadSummary, create_lead, list_leads
 from .notifications import send_lead_notification
+from .observability import install_observability
 
 TENANTS_DIR = Path(__file__).parent / "tenants"
 WIDGET_DIST = Path(__file__).parent.parent / "widget" / "dist"
@@ -45,6 +46,8 @@ if DEMO_MODE:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+install_observability(app)  # opt-in request logs/metrics/analytics (api/observability.py)
 
 
 class Branding(BaseModel):
@@ -70,6 +73,16 @@ class TenantCatalog(BaseModel):
     products: list[BatterySpec]
     pv_products: list[PVProduct] = []
     leads_enabled: bool = False
+    # --- observability hook: `analytics` only serialized when the tenant opted in
+    analytics: bool | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_analytics_unless_on(self, handler):
+        data = handler(self)
+        if not self.analytics:
+            data.pop("analytics", None)
+        return data
+    # --- end observability hook
 
 
 class ApiSimulationRequest(BaseModel):
@@ -99,6 +112,7 @@ def load_tenant(tenant_id: str) -> TenantCatalog:
         products=[BatterySpec(**p) for p in raw["products"]],
         pv_products=[PVProduct(**p) for p in raw.get("pv_products", [])],
         leads_enabled=bool(leads_cfg.get("notify_email") or leads_cfg.get("api_key")),
+        analytics=raw.get("analytics") is True or None,  # observability hook
     )
 
 
