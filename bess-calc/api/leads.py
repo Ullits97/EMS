@@ -13,12 +13,14 @@ import time) so tests can isolate a temp DB per run.
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
 from besscalc.models import SimulationRequest, SimulationResult
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 _DEFAULT_DB_PATH = Path(__file__).parent.parent / "data" / "leads.db"
 
@@ -31,7 +33,9 @@ def _db_path() -> Path:
 def _connect() -> sqlite3.Connection:
     path = _db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path, check_same_thread=False)
+    if not path.exists():
+        path.touch(mode=0o600)
+    conn = sqlite3.connect(path, check_same_thread=False, timeout=10)
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS leads (
@@ -49,19 +53,59 @@ def _connect() -> sqlite3.Connection:
     return conn
 
 
+_PHONE_RE = re.compile(r"^\+?[0-9][0-9 ()./-]{5,29}$")
+_EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+'-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$")
+
+
+def _clean_text(value: str | None) -> str | None:
+    """Strip, normalise and reject control characters (incl. CR/LF)."""
+    if value is None:
+        return None
+    value = unicodedata.normalize("NFC", value).strip()
+    if any(unicodedata.category(ch).startswith("C") for ch in value):
+        raise ValueError("må ikke indeholde kontroltegn eller linjeskift")
+    return value or None
+
+
 class LeadContact(BaseModel):
-    name: str | None = None
-    phone: str | None = None
-    email: str | None = None
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, max_length=100, examples=["Jens Hansen"])
+    phone: str | None = Field(default=None, max_length=30, examples=["+45 12 34 56 78"])
+    email: str | None = Field(default=None, max_length=254, examples=["jens@example.dk"])
+
+    @field_validator("name")
+    @classmethod
+    def _valid_name(cls, value: str | None) -> str | None:
+        return _clean_text(value)
+
+    @field_validator("phone")
+    @classmethod
+    def _valid_phone(cls, value: str | None) -> str | None:
+        value = _clean_text(value)
+        if value is not None and not _PHONE_RE.match(value):
+            raise ValueError("ugyldigt telefonnummer")
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, value: str | None) -> str | None:
+        value = _clean_text(value)
+        if value is not None and not _EMAIL_RE.match(value):
+            raise ValueError("ugyldig emailadresse")
+        return value
 
     def has_any(self) -> bool:
         return bool(self.name or self.phone or self.email)
 
 
 class LeadCreate(BaseModel):
+    """`result` is accepted for backwards compatibility but ignored: the API
+    recomputes it from `request` so stored figures cannot be forged."""
+
     contact: LeadContact
     request: SimulationRequest
-    result: SimulationResult
+    result: SimulationResult | None = None
 
 
 class LeadSummary(BaseModel):
@@ -101,8 +145,16 @@ def _summarize(
     )
 
 
-def create_lead(tenant_id: str, payload: LeadCreate) -> tuple[int, LeadSummary]:
-    """Insert a lead row. Raises ValueError if no contact info was provided."""
+def create_lead(
+    tenant_id: str, payload: LeadCreate, result: SimulationResult | None = None
+) -> tuple[int, LeadSummary]:
+    """Insert a lead row. Raises ValueError if no contact info was provided.
+
+    `result` is the server-computed result to store; falls back to the
+    client-supplied one only for direct (non-HTTP) callers."""
+    result = result or payload.result
+    if result is None:
+        raise ValueError("A simulation result is required")
     if not payload.contact.has_any():
         raise ValueError("At least one of name/phone/email is required")
 
@@ -121,7 +173,7 @@ def create_lead(tenant_id: str, payload: LeadCreate) -> tuple[int, LeadSummary]:
                 payload.contact.phone,
                 payload.contact.email,
                 payload.request.model_dump_json(),
-                payload.result.model_dump_json(),
+                result.model_dump_json(),
             ),
         )
         conn.commit()
@@ -129,19 +181,19 @@ def create_lead(tenant_id: str, payload: LeadCreate) -> tuple[int, LeadSummary]:
     finally:
         conn.close()
 
-    summary = _summarize(lead_id, created_at, payload.contact, payload.request, payload.result)
+    summary = _summarize(lead_id, created_at, payload.contact, payload.request, result)
     return lead_id, summary
 
 
-def list_leads(tenant_id: str) -> list[LeadSummary]:
+def list_leads(tenant_id: str, limit: int = 500) -> list[LeadSummary]:
     conn = _connect()
     try:
         rows = conn.execute(
             """
             SELECT id, created_at, name, phone, email, request_json, result_json
-            FROM leads WHERE tenant_id = ? ORDER BY created_at DESC
+            FROM leads WHERE tenant_id = ? ORDER BY created_at DESC LIMIT ?
             """,
-            (tenant_id,),
+            (tenant_id, limit),
         ).fetchall()
     finally:
         conn.close()
@@ -149,7 +201,7 @@ def list_leads(tenant_id: str) -> list[LeadSummary]:
     summaries = []
     for row in rows:
         lead_id, created_at, name, phone, email, request_json, result_json = row
-        contact = LeadContact(name=name, phone=phone, email=email)
+        contact = LeadContact.model_construct(name=name, phone=phone, email=email)
         request = SimulationRequest.model_validate_json(request_json)
         result = SimulationResult.model_validate_json(result_json)
         summaries.append(_summarize(lead_id, created_at, contact, request, result))

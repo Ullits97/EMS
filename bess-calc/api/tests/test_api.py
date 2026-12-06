@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from api.main import app  # noqa: E402
+from api.main import app
 
 client = TestClient(app)
 
@@ -59,7 +59,7 @@ def test_catalog_unknown_tenant_404():
 
 
 def test_catalog_pv_products_defaults_to_empty(tmp_path, monkeypatch):
-    import api.main as main
+    from api import tenant_config
 
     tenant_dir = tmp_path / "tenants"
     tenant_dir.mkdir()
@@ -77,14 +77,11 @@ products:
 """,
         encoding="utf-8",
     )
-    monkeypatch.setattr(main, "TENANTS_DIR", tenant_dir)
-    main._load_tenant_raw.cache_clear()
+    monkeypatch.setattr(tenant_config, "TENANTS_DIR", tenant_dir)
 
     resp = client.get("/api/v1/tenants/no_pv_catalog/catalog")
     assert resp.status_code == 200
     assert resp.json()["pv_products"] == []
-
-    main._load_tenant_raw.cache_clear()
 
 
 def test_simulate_contract():

@@ -134,14 +134,39 @@ contact info on the widget's result screen, it's saved to a local SQLite DB
 tenant's installer is emailed a summary. Config, all optional/env-based:
 
 - Per tenant, in `api/tenants/<id>.yaml`, add a `leads:` block with
-  `notify_email` (where new-lead emails go) and `api_key` (required as the
-  `X-Leads-Key` header on `GET /api/v1/tenants/<id>/leads`). Omit the block
+  `notify_email` (where new-lead emails go) and `api_key_env` (name of an env
+  var holding the key, min. 16 chars, required as the `X-Leads-Key` header on
+  `GET /api/v1/tenants/<id>/leads`; or `api_key_sha256`). For the demo tenant:
+  `export BESSCALC_LEADS_KEY_DEMO=<random string>`. Omit the block
   entirely to leave lead capture off for that tenant (`leads_enabled: false`
   in the public catalog response, which the widget uses to hide the form).
 - `BESSCALC_LEADS_DB` — override the SQLite file path (default `data/leads.db`).
 - `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASSWORD`/`SMTP_FROM` — outbound
   mail server. If `SMTP_HOST` is unset, sending is skipped (logged) rather
   than failing the request, so local dev/demo works without a real mailbox.
+  `SMTP_SSL=1` for implicit TLS (port 465).
+
+## API hardening / deployment config
+
+See [`api/SECURITY.md`](api/SECURITY.md) for the security review. Env vars
+(all optional; defaults keep the local demo working):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BESSCALC_DEMO_MODE` | `1` | Demo routes (`/demo`, `/widget.js`) and allow-all CORS fallback |
+| `BESSCALC_CORS_ORIGINS` | – | Comma-separated allowed origins; overrides tenant `allowed_origins` |
+| `BESSCALC_MAX_BODY_BYTES` | `262144` | Request body limit (413 above) |
+| `BESSCALC_RATE_SIMULATE` / `_WINDOW_S` | `120` / `60` | Simulations per IP per window (batch items count individually) |
+| `BESSCALC_RATE_LEADS` / `_WINDOW_S` | `5` / `600` | Lead submissions per IP per window |
+| `BESSCALC_TRUST_PROXY_HEADERS` | `0` | Use the last `X-Forwarded-For` hop as client IP (only behind a proxy you control) |
+| `BESSCALC_SIM_CACHE_SIZE` | `512` | LRU size of the simulation result cache (0 = off) |
+| `BESSCALC_BATCH_MAX_ITEMS` | `32` | Max requests in `POST /api/v1/simulate/batch` |
+| `BESSCALC_TENANTS_DIR` | `api/tenants` | Tenant YAML directory (validated at startup) |
+
+All errors share one JSON shape: `{"error": {"code", "message"}, "detail"}`.
+`POST /api/v1/simulate/batch` (`{"tenant_id", "requests": [...]}` →
+`{"results": [...]}`) runs a whole "anbefal størrelse" sweep in one call; the
+widget does not use it yet.
 
 ## Open items for the product owner (SPEC §14)
 
