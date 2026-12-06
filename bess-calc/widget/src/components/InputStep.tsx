@@ -2,6 +2,7 @@ import { useState } from "react";
 import { mapPostcode } from "../postcode";
 import type { BatterySpec, PVProduct } from "../types";
 import { InfoTooltip } from "./InfoTooltip";
+import { GridServicesOptIn } from "./GridServicesOptIn"; // optional add-on
 
 export interface InputValues {
   postcode: number;
@@ -14,12 +15,14 @@ export interface InputValues {
   pvName?: string; // product name or "auto"; undefined in free-form fallback mode
   batteryName: string; // product name or "auto"
   batteryPriceDkk?: number; // override; only meaningful when batteryName !== "auto"
+  gridServices?: boolean; // optional add-on: opted in to the aggregator scenario
 }
 
 interface Props {
   products: BatterySpec[];
   pvProducts: PVProduct[];
   onSubmit: (values: InputValues) => void;
+  gridServicesOffered?: boolean; // optional add-on (tenant grid_services_offered)
 }
 
 const HOUSEHOLD_PRESETS = [
@@ -30,7 +33,7 @@ const HOUSEHOLD_PRESETS = [
   { label: "Hus med elbil og varmepumpe (12.500 kWh/år)", kwh: 12500, profile: "base_ev_hp" },
 ];
 
-export function InputStep({ products, pvProducts, onSubmit }: Props) {
+export function InputStep({ products, pvProducts, onSubmit, gridServicesOffered }: Props) {
   const catalogPv = pvProducts.length > 0;
 
   const [postcodeText, setPostcodeText] = useState("");
@@ -44,6 +47,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
   const [pvName, setPvName] = useState(catalogPv ? "auto" : "");
   const [batteryName, setBatteryName] = useState("auto");
   const [batteryPrice, setBatteryPrice] = useState("");
+  const [gridServices, setGridServices] = useState(false); // optional add-on
 
   const postcode = parseInt(postcodeText, 10);
   const site = Number.isFinite(postcode) ? mapPostcode(postcode) : null;
@@ -90,6 +94,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
       pvName: hasPv && catalogPv ? pvName : undefined,
       batteryName,
       batteryPriceDkk: batteryPriceValue,
+      ...(gridServicesOffered && gridServices ? { gridServices: true } : {}), // add-on
     });
   }
 
@@ -348,6 +353,10 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
           </div>
         ) : null}
       </fieldset>
+
+      {gridServicesOffered ? (
+        <GridServicesOptIn checked={gridServices} onChange={setGridServices} />
+      ) : null}
 
       <button className="bc-button" type="submit" disabled={!valid}>
         Beregn besparelse

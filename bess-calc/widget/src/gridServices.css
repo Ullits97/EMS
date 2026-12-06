@@ -1,0 +1,16 @@
+/* Optional "Netydelser via aggregator" scenario (GridServicesOptIn/Card). */
+
+.bc-gs-explain {
+  margin-top: 6px;
+  line-height: 1.45;
+}
+
+.bc-gs .bc-headline {
+  grid-template-columns: 1fr;
+  margin-bottom: 10px;
+}
+
+.bc-gs-reservation {
+  margin: 0 0 10px;
+  line-height: 1.45;
+}

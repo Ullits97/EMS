@@ -1,4 +1,5 @@
 // Mirrors the engine's pydantic models (engine/src/besscalc/models.py).
+import type { GridServicesRequest, GridServicesResult } from "./gridServices"; // optional add-on
 
 export interface BatterySpec {
   name: string;
@@ -25,6 +26,7 @@ export interface SimulationRequest {
   consumption: { annual_kwh: number; profile: string };
   site: { price_area: "DK1" | "DK2"; dso: string };
   scenario: { tax_scenario: string };
+  grid_services?: GridServicesRequest; // optional add-on, omitted when off
 }
 
 export interface SavingsBreakdown {
@@ -81,6 +83,7 @@ export interface SimulationResult {
   cost_without_pv_dkk_year1: number;
   pv_economics: PVEconomics | null;
   package_economics: PackageEconomics | null;
+  grid_services?: GridServicesResult; // optional add-on, absent when off
 }
 
 export interface Branding {
@@ -106,6 +109,7 @@ export interface TenantCatalog {
   products: BatterySpec[];
   pv_products: PVProduct[];
   leads_enabled: boolean;
+  grid_services_offered?: boolean; // optional add-on, absent when off
 }
 
 export interface LeadContact {

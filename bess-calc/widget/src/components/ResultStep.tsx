@@ -26,6 +26,7 @@ import { SystemComparisonTable } from "./SystemComparisonTable";
 import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
+import { GridServicesCard } from "./GridServicesCard"; // optional add-on
 
 interface Alternative {
   product: BatterySpec;
@@ -167,6 +168,18 @@ export function ResultStep({
           </span>
         </div>
       </div>
+
+      {result.grid_services ? (
+        <>
+          <h3 className="bc-section-title">Netydelser via aggregator (scenarie)</h3>
+          <GridServicesCard
+            gridServices={result.grid_services}
+            strategy="price_optimized"
+            powerKw={battery.power_kw}
+            lifetimeYears={lifetime}
+          />
+        </>
+      ) : null}
 
       <h3 className="bc-section-title">Sådan hænger tallene sammen (år 1)</h3>
       <WorkedExample strategy={strategyB} />
