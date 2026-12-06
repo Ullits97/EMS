@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from . import ENGINE_VERSION
 
@@ -59,6 +59,22 @@ class PVSpec(BaseModel):
 class ConsumptionSpec(BaseModel):
     annual_kwh: float = Field(gt=0, description="Annual household consumption [kWh]")
     profile: ConsumptionProfile = "base"
+    # --- optional own meter data (see meter_data.py); omitted from output when unset ---
+    consumption_series: list[float] | None = Field(
+        default=None, exclude_if=lambda v: v is None,
+        description="8760 hourly or 35040 15-min kWh values aligned to the reference year; "
+        "replaces the synthetic profile and sets annual_kwh to its sum",
+    )
+
+    @model_validator(mode="after")
+    def _meter_series(self) -> "ConsumptionSpec":
+        if self.consumption_series is not None:
+            from .meter_data import series_annual_kwh, validate_consumption_series
+
+            self.consumption_series = validate_consumption_series(self.consumption_series)
+            self.annual_kwh = series_annual_kwh(self.consumption_series)
+        return self
+    # --- end meter data ---
 
 
 class SiteSpec(BaseModel):

@@ -28,6 +28,7 @@ from besscalc.economics import run_simulation
 from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
 
 from .leads import LeadCreate, LeadSummary, create_lead, list_leads
+from .meter_data import check_meter_data_allowed, meter_data_catalog_fields
 from .notifications import send_lead_notification
 
 TENANTS_DIR = Path(__file__).parent / "tenants"
@@ -70,6 +71,9 @@ class TenantCatalog(BaseModel):
     products: list[BatterySpec]
     pv_products: list[PVProduct] = []
     leads_enabled: bool = False
+    # --- optional meter data upload (api/meter_data.py); omitted when off ---
+    meter_data_upload: bool = Field(default=False, exclude_if=lambda v: not v)
+    reference_year: int | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class ApiSimulationRequest(BaseModel):
@@ -99,6 +103,7 @@ def load_tenant(tenant_id: str) -> TenantCatalog:
         products=[BatterySpec(**p) for p in raw["products"]],
         pv_products=[PVProduct(**p) for p in raw.get("pv_products", [])],
         leads_enabled=bool(leads_cfg.get("notify_email") or leads_cfg.get("api_key")),
+        **meter_data_catalog_fields(raw),
     )
 
 
@@ -115,6 +120,7 @@ def get_catalog(tenant_id: str) -> TenantCatalog:
 @app.post("/api/v1/simulate", response_model=SimulationResult)
 def simulate(body: ApiSimulationRequest) -> SimulationResult:
     load_tenant(body.tenant_id)  # 404 on unknown tenant
+    check_meter_data_allowed(_load_tenant_raw(body.tenant_id), body.request)  # meter data opt-in
     try:
         return run_simulation(body.request)
     except DataError as exc:

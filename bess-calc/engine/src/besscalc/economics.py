@@ -11,6 +11,7 @@ the headline (low) figure; the unscaled run is the upper bound (high).
 from __future__ import annotations
 
 from .data import load_reference_meta, load_tariffs, load_taxes
+from .meter_data import meter_data_assumptions
 from .models import (
     PackageEconomics,
     PVEconomics,
@@ -222,6 +223,7 @@ def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]
             f"og nutidsværdi beregnes over samme horisont ({request.battery.lifetime_years} år) "
             "og diskonteringsrente som batteriet, uden separat levetid for solcelleanlægget."
         )
+    assumptions = meter_data_assumptions(request, assumptions)  # own meter data, if any
     return assumptions
 
 
