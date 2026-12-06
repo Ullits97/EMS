@@ -56,14 +56,36 @@ def load_defaults() -> dict:
     return _load_yaml("defaults.yaml")
 
 
-def _read_parquet(filename: str, produced_by: str) -> pd.DataFrame:
+def _parquet_path(filename: str, produced_by: str) -> Path:
     path = data_dir() / filename
     if not path.exists():
         raise DataError(
             f"Reference dataset missing: {path}. Runtime never calls the network — "
             f"generate it first with `python ingestion/{produced_by}` (see SPEC.md §6)."
         )
+    return path
+
+
+@lru_cache(maxsize=8)
+def _read_parquet_cached(path: str, mtime_ns: int, size: int) -> pd.DataFrame:
+    # Keyed on (path, mtime, size) so a re-generated file is picked up while
+    # repeated simulate calls skip the Parquet read + tz conversion.
     return pd.read_parquet(path)
+
+
+@lru_cache(maxsize=32)
+def _series_cached(path: str, mtime_ns: int, size: int, value_col: str) -> pd.Series:
+    df = _read_parquet_cached(path, mtime_ns, size)
+    if value_col not in df.columns:
+        raise DataError(f"{Path(path).name} has no column {value_col!r}")
+    return _to_series(df, value_col)
+
+
+def _load_series(filename: str, produced_by: str, value_col: str) -> pd.Series:
+    """Load one value column as a tz-aware series (cached; returns a copy)."""
+    path = _parquet_path(filename, produced_by)
+    st = path.stat()
+    return _series_cached(str(path), st.st_mtime_ns, st.st_size, value_col).copy()
 
 
 def _to_series(df: pd.DataFrame, value_col: str) -> pd.Series:
@@ -81,26 +103,19 @@ def _to_series(df: pd.DataFrame, value_col: str) -> pd.Series:
 def load_spot(price_area: str) -> pd.Series:
     """Spot price [DKK/kWh] on the uniform 15-min reference-year index."""
     fname = f"spot_{price_area.lower()}.parquet"
-    df = _read_parquet(fname, "fetch_spot.py")
-    return _to_series(df, "price_dkk_per_kwh")
+    return _load_series(fname, "fetch_spot.py", "price_dkk_per_kwh")
 
 
 def load_pv_profile(orientation: str) -> pd.Series:
     """Normalized PV production [kWh per kWp per 15-min step] for an orientation preset."""
-    df = _read_parquet("pv_profiles.parquet", "fetch_pv.py")
-    col = f"kwh_per_kwp_{orientation.lower()}"
-    if col not in df.columns:
-        raise DataError(f"pv_profiles.parquet has no column {col!r}")
-    return _to_series(df, col)
+    return _load_series("pv_profiles.parquet", "fetch_pv.py", f"kwh_per_kwp_{orientation.lower()}")
 
 
 def load_consumption_profile(profile: str) -> pd.Series:
     """Normalized consumption profile (sums to 1.0 over the year)."""
-    df = _read_parquet("consumption_profiles.parquet", "build_consumption.py")
-    col = f"share_{profile}"
-    if col not in df.columns:
-        raise DataError(f"consumption_profiles.parquet has no column {col!r}")
-    return _to_series(df, col)
+    return _load_series(
+        "consumption_profiles.parquet", "build_consumption.py", f"share_{profile}"
+    )
 
 
 def load_reference_meta() -> dict:
