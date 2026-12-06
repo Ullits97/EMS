@@ -1,7 +1,8 @@
 """Requests and raw-result fingerprint for the bit-parity regression test.
 
 `parity_reference.json` was produced by the original (pre-optimisation)
-pure-Python simulation loop; `test_parity.py` asserts that the current engine
+pure-Python simulation loop (re-generated from the step-by-step loop of
+claude/improve-dispatch when strategy B's SoC thresholds were merged); `test_parity.py` asserts that the current engine
 reproduces every raw per-year quantity to within 1e-9 relative. Regenerate
 only after an intentional engine change:
 `PYTHONPATH=engine/src python engine/tests/parity_cases.py`.

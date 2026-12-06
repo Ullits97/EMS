@@ -1,0 +1,94 @@
+{
+ "golden_a_no_pv_dk2_radius": {
+  "A": -0.0,
+  "B": 2517.76
+ },
+ "golden_b_pv_battery_dk1_n1": {
+  "A": 1940.82,
+  "B": 2187.61
+ },
+ "golden_c_pv_only_sanity": {
+  "A": 0.32,
+  "B": 0.34
+ },
+ "s00_DK1_low_nopv_base_5kWh": {
+  "A": -0.0,
+  "B": 1135.71
+ },
+ "s01_DK2_nor_nopv_base_15kWh": {
+  "A": 0.0,
+  "B": 3800.59
+ },
+ "s02_DK1_low_pv_base_15kWh": {
+  "A": 3258.73,
+  "B": 4390.55
+ },
+ "s03_DK2_nor_pv_base_13.5kWh": {
+  "A": 5491.51,
+  "B": 6479.45
+ },
+ "s04_DK1_low_nopv_base_ev_15kWh": {
+  "A": -0.0,
+  "B": 2569.33
+ },
+ "s05_DK2_nor_nopv_base_ev_13.5kWh": {
+  "A": -0.0,
+  "B": 1574.61
+ },
+ "s06_DK1_low_pv_base_ev_10kWh": {
+  "A": 2312.38,
+  "B": 3005.59
+ },
+ "s07_DK2_nor_pv_base_ev_15kWh": {
+  "A": 3717.36,
+  "B": 3084.83
+ },
+ "s08_DK2_low_nopv_base_hp_15kWh": {
+  "A": 0.0,
+  "B": 1254.97
+ },
+ "s09_DK1_nor_nopv_base_hp_7.5kWh": {
+  "A": 0.0,
+  "B": 2010.53
+ },
+ "s10_DK2_low_pv_base_hp_15kWh": {
+  "A": 4040.8,
+  "B": 4598.58
+ },
+ "s11_DK1_nor_pv_base_hp_20kWh": {
+  "A": 4015.51,
+  "B": 3966.09
+ },
+ "s12_DK2_low_nopv_base_ev_hp_15kWh": {
+  "A": -0.0,
+  "B": 3541.64
+ },
+ "s13_DK1_nor_nopv_base_ev_hp_7.5kWh": {
+  "A": -0.0,
+  "B": 1077.74
+ },
+ "s14_DK2_low_pv_base_ev_hp_13.5kWh": {
+  "A": 1389.04,
+  "B": 2340.73
+ },
+ "s15_DK1_nor_pv_base_ev_hp_13.5kWh": {
+  "A": 4730.03,
+  "B": 4638.43
+ },
+ "s16_DK1_low_nopv_base_13.5kWh": {
+  "A": 0.0,
+  "B": 3551.1
+ },
+ "s17_DK2_nor_nopv_base_13.5kWh": {
+  "A": -0.0,
+  "B": 2398.15
+ },
+ "s18_DK1_low_pv_base_10kWh": {
+  "A": 2300.23,
+  "B": 2486.33
+ },
+ "s19_DK2_nor_pv_base_15kWh": {
+  "A": 4985.18,
+  "B": 7005.37
+ }
+}

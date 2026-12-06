@@ -75,7 +75,11 @@ def test_energy_balance_invariant_full_year(config_i):
     prices = build_prices(spot, request.site, request.scenario.tax_scenario, 2026)
     day_starts = _day_start_indices(spot.index)
 
-    for strategy in make_strategies(None, request.battery.roundtrip_efficiency):
+    bat = request.battery
+    strategies = make_strategies(
+        None, bat.roundtrip_efficiency, bat.power_kw, bat.capacity_kwh * bat.depth_of_discharge
+    )
+    for strategy in strategies:
         plan = build_year_plan(prices.buy, pv, load, day_starts, strategy)
         battery = Battery(request.battery, 1.0, STEP_HOURS)
         # run_year raises EnergyBalanceError on any per-step violation.

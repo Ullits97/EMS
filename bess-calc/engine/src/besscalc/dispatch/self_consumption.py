@@ -16,7 +16,11 @@ class SelfConsumptionStrategy(DispatchStrategy):
     label_da = "Standardstyring (egetforbrug)"
 
     def plan_day(
-        self, buy_price_day: np.ndarray, pv_day: np.ndarray, load_day: np.ndarray
+        self,
+        buy_price_day: np.ndarray,
+        pv_day: np.ndarray,
+        load_day: np.ndarray,
+        lookahead: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None,
     ) -> DayPlan:
         n = len(buy_price_day)
         ones = np.ones(n, dtype=bool)
