@@ -3,17 +3,25 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { isLang } from "./i18n";
 import "./styles.css";
+import { findMountTargets } from "./mountTargets"; // embed-options
+import { initEmbedBridge } from "./embedBridge"; // embed-options
 
 // Embed contract (SPEC §9):
 //   <div id="bess-calc" data-tenant="demo" data-api="https://..." data-lang="en"></div>
 // data-lang is optional ("da" | "en"); without it the tenant default applies.
 //   <script src=".../widget.js"></script>
 function mount(): void {
-  const host = document.getElementById("bess-calc");
-  if (!host) {
+  // embed-options: also mount on every [data-bess-calc] element (multi-widget).
+  const hosts = findMountTargets();
+  if (hosts.length === 0) {
     console.warn("bess-calc widget: no element with id=\"bess-calc\" found");
     return;
   }
+  hosts.forEach(mountOne);
+}
+
+function mountOne(host: HTMLElement): void {
+  initEmbedBridge(host); // embed-options: iframe auto-resize (opt-in)
   const tenant = host.dataset.tenant ?? "demo";
   const api = (host.dataset.api ?? "").replace(/\/$/, "");
   const lang = isLang(host.dataset.lang) ? host.dataset.lang : undefined;

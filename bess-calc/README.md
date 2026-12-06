@@ -378,3 +378,29 @@ read as status `new`.
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## Optional: embed options (iframe, multiple widgets, WordPress)
+
+Nothing changes for existing embeds; everything below is opt-in. Full
+installer guide (Danish, incl. Wix/Squarespace/Webflow): `docs/embedding.md`.
+
+- **Snippet generator:** `GET /embed-snippet` — pick tenant + method
+  (script / iframe / WordPress) and copy the code.
+- **iframe:** `GET /embed/{tenant}` serves a minimal page hosting the widget
+  (`?bg=transparent`, `?lang=xx` passed through as `data-lang`). Include
+  `GET /embed/iframe-resizer.js` on the host page and mark the iframe with
+  `data-bess-calc-iframe` to auto-size it (postMessage handshake, strict
+  origin/source checks both ways; widget side in `widget/src/embedBridge.ts`,
+  active only on the `/embed` page via `data-bess-embed`). Optional per-tenant
+  `embed.allowed_origins` in the tenant YAML adds a CSP `frame-ancestors`
+  allowlist. Env: `BESSCALC_EMBED_WIDGET_URL`, `BESSCALC_EMBED_API_BASE`.
+- **Multiple widgets / own container:** any element with `data-bess-calc`
+  (plus the classic `#bess-calc`) is mounted; including `widget.js` twice
+  does not double-mount. Known limitation: form element ids (`bc-postcode`
+  etc.) repeat per instance, so label-click focus targets the first widget.
+- **WordPress:** plugin in `integrations/wordpress/bess-calc/` (no build):
+  `[bess_calc tenant="x" method="script|iframe" bg="transparent"]`, settings
+  under *Settings → BESS Beregner*. `api/tests/test_embed.py` runs `php -l` +
+  a stubbed shortcode smoke test when `php` is installed (skipped otherwise).
+- **E2E:** `uvicorn api.main:app --port 8190` then
+  `API=http://localhost:8190 HOST_PORT=8191 node widget/e2e/embed-options.e2e.cjs`.

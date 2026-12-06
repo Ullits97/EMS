@@ -792,6 +792,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 raise ApiError(404, "widget not built — run `npm run build` in widget/")
             return FileResponse(bundle, media_type="application/javascript", headers=no_cache)
 
+    # embed-options hook (opt-in; iframe page, resizer, snippet generator)
+    from .embed import router as embed_router
+
+    app.include_router(embed_router)
+
     return app
 
 

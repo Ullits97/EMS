@@ -137,6 +137,14 @@ class LeadsConfig(BaseModel):
         return hmac.compare_digest(presented_digest, expected)
 
 
+class EmbedConfig(BaseModel):
+    """embed-options: origins allowed to frame /embed/{tenant} (read by api/embed.py)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    allowed_origins: list[str] = []
+
+
 class TenantConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -149,6 +157,8 @@ class TenantConfig(BaseModel):
     # div sets data-lang, and offers a toggle when more than one is allowed.
     default_language: Language = DEFAULT_LANGUAGE
     languages: list[Language] = []
+    # embed-options hook: optional frame-ancestors allowlist for /embed/{tenant}
+    embed: EmbedConfig | None = None
 
     @field_validator("allowed_origins")
     @classmethod
