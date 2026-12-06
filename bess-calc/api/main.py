@@ -27,6 +27,7 @@ from besscalc.data import DataError
 from besscalc.economics import run_simulation
 from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
 
+from .financing_config import FinancingOffer, financing_offer  # financing hook
 from .leads import LeadCreate, LeadSummary, create_lead, list_leads
 from .notifications import send_lead_notification
 
@@ -70,6 +71,8 @@ class TenantCatalog(BaseModel):
     products: list[BatterySpec]
     pv_products: list[PVProduct] = []
     leads_enabled: bool = False
+    # financing hook: omitted from the response unless the tenant offers financing
+    financing: FinancingOffer | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class ApiSimulationRequest(BaseModel):
@@ -99,6 +102,7 @@ def load_tenant(tenant_id: str) -> TenantCatalog:
         products=[BatterySpec(**p) for p in raw["products"]],
         pv_products=[PVProduct(**p) for p in raw.get("pv_products", [])],
         leads_enabled=bool(leads_cfg.get("notify_email") or leads_cfg.get("api_key")),
+        financing=financing_offer(raw),  # financing hook
     )
 
 

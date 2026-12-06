@@ -8,9 +8,10 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from . import ENGINE_VERSION
+from .financing import FinancingResult, FinancingSpec, validate_financing  # financing hook
 
 # Hard requirement (SPEC §10): fixed disclaimer, returned in every result.
 DISCLAIMER = (
@@ -85,6 +86,14 @@ class SimulationRequest(BaseModel):
     consumption: ConsumptionSpec
     site: SiteSpec
     scenario: ScenarioConfig = ScenarioConfig()
+    # --- financing hook (optional; omitted from output when None) ---
+    financing: FinancingSpec | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @model_validator(mode="after")
+    def _financing_checks(self) -> SimulationRequest:
+        validate_financing(self)
+        return self
+    # --- end financing hook ---
 
 
 class SavingsBreakdown(BaseModel):
@@ -165,4 +174,9 @@ class SimulationResult(BaseModel):
     )
     package_economics: PackageEconomics | None = Field(
         default=None, description="Set only when PV is present with a price"
+    )
+    # --- financing hook (optional; omitted from output when None) ---
+    financing: FinancingResult | None = Field(
+        default=None, exclude_if=lambda v: v is None,
+        description="Loan vs. savings view; only set when request.financing is given",
     )

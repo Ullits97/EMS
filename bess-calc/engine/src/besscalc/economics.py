@@ -11,6 +11,7 @@ the headline (low) figure; the unscaled run is the upper bound (high).
 from __future__ import annotations
 
 from .data import load_reference_meta, load_tariffs, load_taxes
+from .financing import compute_financing  # financing hook
 from .models import (
     PackageEconomics,
     PVEconomics,
@@ -259,4 +260,5 @@ def run_simulation(request: SimulationRequest) -> SimulationResult:
         cost_without_pv_dkk_year1=raw.no_pv_years[0],
         pv_economics=_pv_economics(request, raw),
         package_economics=_package_economics(request, raw, b_headline, b_years),
+        financing=compute_financing(request, raw, b_headline, b_years),  # financing hook
     )

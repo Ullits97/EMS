@@ -97,3 +97,29 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## Optional: Financing view
+
+Shows homeowners what the system costs per month on a loan / installer
+financing next to the expected monthly savings. Off unless a tenant opts in;
+without it, catalog and simulate responses are byte-identical to before.
+
+- **Tenant:** add a `financing:` block to `api/tenants/<id>.yaml` (see
+  `demo.yaml`, which has it on, and `api/financing_config.py` for all keys):
+  `offered: true`, `default_interest_rate_pct`, `terms_years`,
+  `default_term_years`, `default_down_payment_pct`, `establishment_fee_dkk`,
+  `partner_name`, `partner_text_da`. Only when `offered: true` is the block
+  returned by `GET /catalog` as `financing`; the widget then shows a
+  "Finansiering" toggle on the result step (udbetaling / løbetid / rente).
+- **API/engine:** add `request.financing = {down_payment_dkk, term_years,
+  annual_interest_rate (fraction), establishment_fee_dkk}` to
+  `POST /api/v1/simulate`; the result gets a `financing` block
+  (`besscalc/financing.py`): monthly annuity payment, ÅOP, total interest /
+  credit cost / repayable, average and year-1 monthly savings (low/high, same
+  realism blend as the headline), year-1 net monthly effect, break-even year
+  and NPV with financing, plus a year-by-year cashflow. The financed price is
+  battery + PV when the PV is priced (package savings), else battery only.
+  Validation: rate ≤ 25 %, ÅOP ≤ 35 % (Danish rate cap), term 1–25 years,
+  down payment < price. Requires pydantic ≥ 2.11 (`exclude_if`).
+- Shown as an *illustrative example, not a credit offer*; have the wording
+  and the partner text legally reviewed before real use.
