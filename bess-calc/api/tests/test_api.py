@@ -103,6 +103,12 @@ def test_simulate_contract():
             + y1["savings_tariff_avoidance_dkk"]
         )
         assert total == pytest.approx(y1["savings_total_dkk"], abs=1.0)
+        assert s["npv_dkk"] <= s["npv_dkk_high"] + 1e-9
+        deg = s["degradation"]
+        assert len(deg["soh_by_year_pct"]) == body["input_echo"]["battery"]["lifetime_years"]
+        assert 0 < deg["soh_end_of_life_pct"] <= 100
+        assert deg["equivalent_full_cycles_year1"] >= 0
+        assert isinstance(deg["reaches_end_of_life"], bool)
 
 
 def test_simulate_unknown_tenant_404():
@@ -181,3 +187,53 @@ def test_simulate_dso_display_name_matching_catalog_is_not_an_approximation():
     body["request"]["site"]["dso_display_name"] = "n1"
     line = _dso_assumption(body)
     assert line.startswith("Netselskab: N1, tarifversion")
+def _short_body(years=3):
+    import copy
+
+    body = copy.deepcopy(VALID_BODY)
+    body["request"]["battery"]["lifetime_years"] = years
+    return body
+
+
+def test_simulate_without_flag_has_no_sensitivity():
+    body = client.post("/api/v1/simulate", json=_short_body()).json()
+    assert body["sensitivity"] is None
+
+
+def test_simulate_with_sensitivity_flag():
+    body = _short_body()
+    body["include_sensitivity"] = True
+    resp = client.post("/api/v1/simulate", json=body)
+    assert resp.status_code == 200
+    result = resp.json()
+    sens = result["sensitivity"]
+    keys = [c["key"] for c in sens["cases"]]
+    assert keys[0] == "base"
+    assert {"spot_low", "spot_high", "tariffs_low", "tariffs_high", "tax_other"} <= set(keys)
+    assert sens["base_npv_dkk"] == pytest.approx(
+        result["strategies"]["price_optimized"]["npv_dkk"], abs=1e-6
+    )
+    assert len(sens["tornado"]) == 4
+    env = sens["price_uncertainty"]
+    assert env["annual_savings_dkk_low"] <= env["annual_savings_dkk_high"]
+    assert env["npv_dkk_low"] <= env["npv_dkk_high"]
+    assert sens["assumptions"]
+    assert sens["max_approximation_error_pct"] > 0
+    assert "vejledende" in result["disclaimer"]
+
+
+def test_sensitivity_endpoint_contract():
+    resp = client.post("/api/v1/sensitivity", json=_short_body())
+    assert resp.status_code == 200
+    body = resp.json()
+    assert set(body) >= {"cases", "tornado", "price_uncertainty", "assumptions"}
+    for case in body["cases"]:
+        assert set(case["strategies"]) == {"self_consumption", "price_optimized"}
+
+
+def test_sensitivity_endpoint_errors():
+    ghost = {**_short_body(), "tenant_id": "ghost"}
+    assert client.post("/api/v1/sensitivity", json=ghost).status_code == 404
+    body = _short_body()
+    body["request"]["scenario"]["spot_escalation_rate"] = 5
+    assert client.post("/api/v1/sensitivity", json=body).status_code == 422

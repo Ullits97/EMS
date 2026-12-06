@@ -1,0 +1,343 @@
+/* Sensitivity, price-uncertainty and battery-life sections (scoped under .bc-root). */
+
+.bc-root {
+  /* Tornado: diverging pair around the main result. */
+  --bc-npv-low: #f47230;
+  --bc-npv-high: #2a78d6;
+  /* State-of-health lines per strategy. */
+  --bc-soh-price-optimized: #2a78d6;
+  --bc-soh-self-consumption: #8a8984;
+  --bc-soh-threshold: #52514e;
+}
+
+.bc-stat-note {
+  font-size: 12px;
+  color: var(--bc-text-2);
+}
+
+.bc-stat-note strong {
+  color: var(--bc-text);
+  font-weight: 600;
+}
+
+.bc-stat-note-link {
+  color: var(--bc-primary);
+  white-space: nowrap;
+}
+
+.bc-insight {
+  border: 1px solid var(--bc-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.bc-insight > summary {
+  font-size: 14px;
+}
+
+.bc-insight-body {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.bc-insight-lead,
+.bc-insight-summary {
+  margin: 0 0 10px;
+  color: var(--bc-text-2);
+}
+
+.bc-insight-summary strong {
+  color: var(--bc-text);
+}
+
+.bc-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--bc-text-2);
+}
+
+.bc-key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bc-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.bc-swatch--low {
+  background: var(--bc-npv-low);
+}
+
+.bc-swatch--high {
+  background: var(--bc-npv-high);
+}
+
+.bc-swatch--threshold {
+  height: 0;
+  border-top: 2px dashed var(--bc-soh-threshold);
+  border-radius: 0;
+}
+
+/* Tornado */
+
+.bc-tornado {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bc-tornado-row {
+  margin: 0 0 12px;
+}
+
+.bc-tornado-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bc-tornado-label {
+  font-weight: 600;
+  color: var(--bc-text);
+}
+
+.bc-tornado-swing {
+  color: var(--bc-text-2);
+  font-size: 12px;
+}
+
+.bc-tornado-track {
+  position: relative;
+  height: 16px;
+  margin: 4px 0;
+  background: #f4f3ef;
+  border-radius: 4px;
+}
+
+.bc-tornado-bar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+}
+
+.bc-tornado-bar--low {
+  background: var(--bc-npv-low);
+  border-radius: 4px 0 0 4px;
+  border-right: 1px solid var(--bc-surface);
+}
+
+.bc-tornado-bar--high {
+  background: var(--bc-npv-high);
+  border-radius: 0 4px 4px 0;
+  border-left: 1px solid var(--bc-surface);
+}
+
+.bc-tornado-base,
+.bc-tornado-zero {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 0;
+  transform: translateX(-1px);
+}
+
+.bc-tornado-base {
+  border-left: 2px solid var(--bc-text);
+}
+
+.bc-tornado-zero {
+  border-left: 2px dashed var(--bc-text-2);
+}
+
+.bc-tornado-values {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--bc-text-2);
+}
+
+.bc-tornado-values span:last-child {
+  text-align: right;
+  margin-left: auto;
+}
+
+.bc-tornado-values strong {
+  color: var(--bc-text);
+  font-weight: 600;
+}
+
+/* Battery life */
+
+.bc-soh-chart {
+  display: block;
+  width: 100%;
+  max-width: 460px;
+  height: auto;
+  margin: 4px 0 8px;
+  overflow: visible;
+}
+
+.bc-soh-grid {
+  stroke: #e6e5e0;
+  stroke-width: 1;
+}
+
+.bc-soh-threshold {
+  stroke: var(--bc-soh-threshold);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.bc-soh-axis {
+  font-size: 11px;
+  fill: var(--bc-text-2);
+}
+
+.bc-soh-endlabel {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--bc-text);
+}
+
+.bc-soh-series polyline {
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.bc-soh-series--price_optimized {
+  --bc-soh-color: var(--bc-soh-price-optimized);
+}
+
+.bc-soh-series--self_consumption {
+  --bc-soh-color: var(--bc-soh-self-consumption);
+}
+
+.bc-soh-series polyline {
+  stroke: var(--bc-soh-color);
+}
+
+.bc-soh-series--self_consumption polyline {
+  stroke-dasharray: 6 3;
+}
+
+.bc-soh-hit {
+  fill: transparent;
+}
+
+.bc-soh-hit:hover {
+  fill: var(--bc-soh-color);
+  fill-opacity: 0.25;
+}
+
+.bc-soh-swatch {
+  background: var(--bc-soh-color);
+  height: 3px;
+  width: 16px;
+  border-radius: 2px;
+}
+
+.bc-life-card--price_optimized {
+  --bc-soh-color: var(--bc-soh-price-optimized);
+}
+
+.bc-life-card--self_consumption {
+  --bc-soh-color: var(--bc-soh-self-consumption);
+}
+
+.bc-life-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.bc-life-card {
+  border: 1px solid var(--bc-border);
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.bc-life-card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.bc-root .bc-life-facts {
+  margin: 0 0 8px;
+  color: var(--bc-text-2);
+}
+
+.bc-root .bc-life-facts dt {
+  font-weight: 600;
+  color: var(--bc-text);
+}
+
+.bc-root .bc-life-facts dd {
+  margin: 0 0 4px;
+}
+
+.bc-life-split-label {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--bc-text-2);
+}
+
+.bc-life-split {
+  display: flex;
+  height: 18px;
+  border-radius: 4px;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 18px;
+  color: #ffffff;
+}
+
+.bc-life-split span {
+  padding: 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.bc-life-split-cal {
+  background: #52514e;
+}
+
+.bc-life-split-cyc {
+  background: var(--bc-soh-color);
+}
+
+.bc-life-split-cal + .bc-life-split-cyc {
+  border-left: 2px solid var(--bc-surface);
+}
+
+.bc-life-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--bc-text-2);
+}
+
+.bc-assumptions-subtitle {
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+
+@media print {
+  .bc-stat-note-link {
+    display: none;
+  }
+}

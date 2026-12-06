@@ -4,8 +4,9 @@ Run from the bess-calc directory:
     uvicorn api.main:app --reload
 
 Endpoints:
-    POST /api/v1/simulate
+    POST /api/v1/simulate          (opt-in sensitivity block: include_sensitivity=true)
     POST /api/v1/simulate/batch
+    POST /api/v1/sensitivity
     GET  /api/v1/tenants/{tenant_id}/catalog
     POST /api/v1/tenants/{tenant_id}/leads
     GET  /api/v1/tenants/{tenant_id}/leads            (X-Leads-Key)
@@ -31,7 +32,13 @@ from typing import Annotated, Any
 from besscalc import ENGINE_VERSION
 from besscalc.data import DataError, data_dir, load_reference_meta
 from besscalc.economics import run_simulation
-from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
+from besscalc.models import (
+    BatterySpec,
+    SensitivityAnalysis,
+    SimulationRequest,
+    SimulationResult,
+)
+from besscalc.sensitivity import run_simulation_with_sensitivity
 from fastapi import (
     BackgroundTasks,
     Body,
@@ -329,6 +336,10 @@ EXAMPLE_REQUEST = {
 class ApiSimulationRequest(BaseModel):
     tenant_id: str = Field(default="demo", min_length=1, max_length=64)
     request: SimulationRequest
+    include_sensitivity: bool = Field(
+        default=False,
+        description="Add the price sensitivity block (roughly doubles runtime)",
+    )
 
     @model_validator(mode="after")
     def _bounds(self) -> ApiSimulationRequest:
@@ -521,14 +532,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             max_age=600,
         )
 
-    def simulate_one(request: SimulationRequest) -> tuple[SimulationResult, bool]:
+    def simulate_one(
+        request: SimulationRequest, sensitivity: bool = False
+    ) -> tuple[SimulationResult, bool]:
         cache: SimulationCache = app.state.sim_cache
-        key = cache_key(request, data_fingerprint())
+        key = cache_key(request, data_fingerprint()) + ("+sensitivity" if sensitivity else "")
         cached = cache.get(key)
         if cached is not None:
             return cached, True
         try:
-            result = run_simulation(request)
+            if sensitivity:
+                result = run_simulation_with_sensitivity(request)
+            else:
+                result = run_simulation(request)
         except DataError as exc:
             logger.error("Reference data unavailable: %s", exc)
             raise ApiError(503, "Beregningsdata er ikke tilgængelige i øjeblikket") from None
@@ -585,9 +601,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response: Response,
     ) -> SimulationResult:
         _tenant(body.tenant_id)
-        result, hit = simulate_one(body.request)
+        result, hit = simulate_one(body.request, sensitivity=body.include_sensitivity)
         response.headers["X-Cache"] = "HIT" if hit else "MISS"
         return result
+
+    @app.post(
+        "/api/v1/sensitivity",
+        response_model=SensitivityAnalysis,
+        responses=_responses(404, 413, 422, 429, 503),
+        dependencies=[_rate_limited("simulate", "simulate_rate")],
+    )
+    def sensitivity(body: ApiSimulationRequest, response: Response) -> SensitivityAnalysis:
+        """Sensitivity block only, e.g. for lazy loading after /simulate.
+        Shares the result cache with `/simulate?include_sensitivity`."""
+        _tenant(body.tenant_id)
+        result, hit = simulate_one(body.request, sensitivity=True)
+        response.headers["X-Cache"] = "HIT" if hit else "MISS"
+        return result.sensitivity
 
     @app.post(
         "/api/v1/simulate/batch",

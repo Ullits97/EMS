@@ -1,10 +1,12 @@
 """Requests and raw-result fingerprint for the bit-parity regression test.
 
-`parity_reference.json` was produced by the original (pre-optimisation)
-pure-Python simulation loop (re-generated from the step-by-step loop of
-claude/improve-dispatch when strategy B's SoC thresholds were merged); `test_parity.py` asserts that the current engine
-reproduces every raw per-year quantity to within 1e-9 relative. Regenerate
-only after an intentional engine change:
+`parity_reference.json` is produced by the straightforward step-by-step
+year loop in `reference_loop.py` (Battery component, no skipping or
+vectorisation), driven through the normal lifetime driver (aging, price
+timeline, plans). `test_parity.py` asserts that the optimised engine
+reproduces every raw per-year quantity and the aging path to within 1e-9
+relative — in practice bit for bit. Regenerate after an intentional engine
+change (dispatch rules, profiles, prices, aging):
 `PYTHONPATH=engine/src python engine/tests/parity_cases.py`.
 """
 
@@ -82,6 +84,14 @@ def _extra_cases() -> dict[str, SimulationRequest]:
             site=SiteSpec(price_area="DK1", dso="n1"),
             scenario=ScenarioConfig(),
         ),
+        # Spot/tariff escalation: every year has its own prices and B plan.
+        "x_escalation_short_cycle_life": SimulationRequest(
+            battery=_battery(cycle_life=2000, lifetime_years=6),
+            pv=PVSpec(kwp=6.0, orientation="S"),
+            consumption=ConsumptionSpec(annual_kwh=7000.0, profile="base_hp"),
+            site=SiteSpec(price_area="DK2", dso="radius"),
+            scenario=ScenarioConfig(spot_escalation_rate=0.03, tariff_escalation_rate=-0.01),
+        ),
     }
 
 
@@ -99,13 +109,32 @@ def raw_fingerprint(raw: LifetimeRaw) -> dict:
         "years": {
             name: [dataclasses.asdict(r) for r in runs] for name, runs in raw.years.items()
         },
+        "aging": {
+            name: {"soh": list(path.soh), "efc": list(path.efc)}
+            for name, path in raw.aging.items()
+        },
     }
 
 
-def main() -> None:
-    from besscalc.simulate import simulate_lifetime
+def reference_simulate_lifetime(request: SimulationRequest) -> LifetimeRaw:
+    """simulate_lifetime with every year run by reference_loop.reference_run_year."""
+    from reference_loop import ReferenceLifetimeContext
 
-    ref = {name: raw_fingerprint(simulate_lifetime(req)) for name, req in parity_cases().items()}
+    from besscalc import simulate
+
+    original = simulate.LifetimeContext
+    simulate.LifetimeContext = ReferenceLifetimeContext
+    try:
+        return simulate.simulate_lifetime(request)
+    finally:
+        simulate.LifetimeContext = original
+
+
+def main() -> None:
+    ref = {
+        name: raw_fingerprint(reference_simulate_lifetime(req))
+        for name, req in parity_cases().items()
+    }
     REFERENCE_PATH.write_text(json.dumps(ref, indent=1) + "\n", encoding="utf-8")
     print(f"wrote {REFERENCE_PATH}")
 

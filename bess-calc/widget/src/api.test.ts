@@ -34,7 +34,18 @@ describe("ApiClient", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("https://api.example/api/v1/simulate");
     expect(init?.method).toBe("POST");
-    expect(JSON.parse(init?.body as string)).toEqual({ tenant_id: "acme el/vvs", request });
+    expect(JSON.parse(init?.body as string)).toEqual({
+      tenant_id: "acme el/vvs",
+      request,
+      include_sensitivity: false,
+    });
+  });
+
+  it("opts into the sensitivity block when asked", async () => {
+    const fetchMock = stubFetch(200, { ok: true });
+    await client.simulate({ site: {} } as unknown as SimulationRequest, true);
+    const [, init] = fetchMock.mock.calls[0];
+    expect(JSON.parse(init?.body as string).include_sensitivity).toBe(true);
   });
 
   it("posts leads to the tenant's leads endpoint", async () => {

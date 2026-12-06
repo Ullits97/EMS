@@ -96,7 +96,7 @@ class BatterySpec:
     roundtrip_efficiency: float    # 0–1, applied as sqrt() on each direction
     depth_of_discharge: float      # usable fraction, e.g. 0.90
     calendar_degradation_pct_yr: float   # e.g. 1.5
-    cycle_life: int                # full equivalent cycles to 80% SoH (informative in MVP)
+    cycle_life: int                # full equivalent cycles to 80% SoH; drives cycle aging (§7.3)
     lifetime_years: int            # economic horizon, e.g. 15
     price_dkk_installed: float     # incl. VAT and installation
 
@@ -129,7 +129,7 @@ class SimulationRequest:
 ```
 
 **Result model** (`SimulationResult`): per-strategy annual figures for year 1 and lifetime aggregate:
-`savings_self_consumption_dkk`, `savings_arbitrage_dkk`, `savings_tariff_avoidance_dkk`, `baseline_cost_dkk`, `cost_with_battery_dkk`, `payback_years_low/high`, `npv_dkk`, plus `assumptions: list[str]` (machine-generated, rendered in UI — see §10) and `engine_version: str`.
+`savings_self_consumption_dkk`, `savings_arbitrage_dkk`, `savings_tariff_avoidance_dkk`, `baseline_cost_dkk`, `cost_with_battery_dkk`, `payback_years_low/high`, `npv_dkk`, a per-strategy `degradation` summary (SoH per year and at end of life, equivalent full cycles year 1/average/total, calendar vs cycle capacity loss, end-of-life year at 80% SoH), plus `assumptions: list[str]` (machine-generated, rendered in UI — see §10) and `engine_version: str`.
 
 ## 6. Data layer
 
@@ -193,7 +193,8 @@ Unit tests must pin this formula with hand-computed fixtures.
 - Strategy B gains relative to A are scaled by `realism_factor` (default 0.90) — report both the scaled value (headline) and unscaled (upper bound) to produce the **interval**.
 
 ### 7.3 Lifetime & degradation
-- Simulate year 1 in full detail. For years 2..N: scale battery capacity by calendar degradation (linear, `calendar_degradation_pct_yr`), re-run the year loop with degraded capacity every year (runtime target §11 allows it), keep prices/taxes per `taxes.yaml` year index.
+- Simulate year 1 in full detail. For years 2..N: re-run the year loop with degraded capacity every year (runtime target §11 allows it), keep prices/taxes per `taxes.yaml` year index.
+- Aging (`degradation.py`) combines calendar and cycle aging, each strategy along its own path: after each year, EFC = storage-side discharged energy / that year's usable capacity; `SoH_next = SoH − calendar_degradation_pct_yr/100 − EFC · 0.20/cycle_life` (absolute fractions of nominal capacity, linear, no knee), floored at 50%. No battery replacement within the horizon. Because the price-optimized strategy cycles more, it ages faster; its headline savings blend the A and B years (realism factor), while its aging follows the simulated B dispatch. Savings/NPV interval endpoints are ordered (low ≤ high), since with cycle aging the unscaled B run is not necessarily the upper bound.
 - Economics (`economics.py`): annual savings = baseline cost (no battery, same PV) − cost with battery. Decompose:
   - *self-consumption value*: reduced import valued at buy price minus lost export revenue,
   - *arbitrage*: strategy-B grid-charged energy value delta at spot component,

@@ -1,6 +1,7 @@
 """Bit-parity regression: the optimised engine must reproduce the raw
-per-year results of the original step-by-step implementation (saved in
-parity_reference.json) to within 1e-9 relative — in practice bit for bit.
+per-year results of the straightforward step-by-step implementation
+(reference_loop.py, saved in parity_reference.json) to within 1e-9
+relative — in practice bit for bit.
 """
 
 import json

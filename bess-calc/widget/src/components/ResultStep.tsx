@@ -26,6 +26,9 @@ import { SystemComparisonTable } from "./SystemComparisonTable";
 import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
+import { PriceUncertaintyNote } from "./PriceUncertaintyNote";
+import { SensitivityAssumptions, SensitivitySection } from "./SensitivitySection";
+import { BatteryLifeSection } from "./BatteryLifeSection";
 
 interface Alternative {
   product: BatterySpec;
@@ -154,6 +157,11 @@ export function ResultStep({
         <div className="bc-stat">
           <span className="bc-stat-label">Tilbagebetalingstid</span>
           <span className="bc-stat-value">{paybackInterval(strategyB, lifetime)}</span>
+          <PriceUncertaintyNote
+            interval={result.sensitivity?.price_uncertainty}
+            kind="payback"
+            lifetime={lifetime}
+          />
         </div>
         <div className="bc-stat">
           <span className="bc-stat-label">
@@ -165,6 +173,11 @@ export function ResultStep({
               ? ` til ${dkk(strategyB.npv_dkk_high)}`
               : ""}
           </span>
+          <PriceUncertaintyNote
+            interval={result.sensitivity?.price_uncertainty}
+            kind="npv"
+            lifetime={lifetime}
+          />
         </div>
       </div>
 
@@ -300,6 +313,11 @@ export function ResultStep({
         </table>
       </div>
 
+      {result.sensitivity ? (
+        <SensitivitySection sensitivity={result.sensitivity} lifetime={lifetime} />
+      ) : null}
+      <BatteryLifeSection strategies={[strategyB, strategyA]} battery={battery} />
+
       <details className="bc-details">
         <summary>Dine indtastninger</summary>
         <dl>
@@ -352,6 +370,7 @@ export function ResultStep({
             );
           })}
         </ul>
+        <SensitivityAssumptions sensitivity={result.sensitivity} />
         <p className="bc-hint">
           Referenceår {result.reference_year} · motor v{result.engine_version}
         </p>

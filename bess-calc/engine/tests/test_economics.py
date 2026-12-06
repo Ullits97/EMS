@@ -49,6 +49,7 @@ def test_result_intervals_and_scaling(request_pv):
     a = result.strategies["self_consumption"]
     # Headline (low) never exceeds upper bound.
     assert b.annual_savings_dkk_low <= b.annual_savings_dkk_high + 1e-9
+    assert b.npv_dkk <= b.npv_dkk_high + 1e-9
     # Strategy A interval collapses.
     assert a.annual_savings_dkk_low == pytest.approx(a.annual_savings_dkk_high)
     # Realism scaling: headline = A + f * (B_raw - A) on year-1 totals.
