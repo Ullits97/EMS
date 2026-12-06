@@ -1,4 +1,5 @@
-export const dkk = (v: number): string => `${Math.round(v).toLocaleString("da-DK")} kr.`;
+// `|| 0` folds -0 (e.g. Math.round(-0.3)) into 0 so it never renders as "-0 kr.".
+export const dkk = (v: number): string => `${(Math.round(v) || 0).toLocaleString("da-DK")} kr.`;
 
 export const years = (v: number): string =>
   v.toLocaleString("da-DK", { maximumFractionDigits: 1 });

@@ -20,6 +20,8 @@ interface Props {
   products: BatterySpec[];
   pvProducts: PVProduct[];
   onSubmit: (values: InputValues) => void;
+  /** Prefill, e.g. restored from a shared link or a previous submit. */
+  initialValues?: InputValues | null;
 }
 
 const HOUSEHOLD_PRESETS = [
@@ -30,20 +32,36 @@ const HOUSEHOLD_PRESETS = [
   { label: "Hus med elbil og varmepumpe (12.500 kWh/år)", kwh: 12500, profile: "base_ev_hp" },
 ];
 
-export function InputStep({ products, pvProducts, onSubmit }: Props) {
-  const catalogPv = pvProducts.length > 0;
+// Maps submitted values back onto the form's own state shape.
+function presetFor(v: InputValues): { index: number; customKwh: string } {
+  const exact = HOUSEHOLD_PRESETS.findIndex(
+    (p) => p.kwh === v.annualKwh && p.profile === v.profile,
+  );
+  if (exact >= 0) return { index: exact, customKwh: "" };
+  const sameProfile = HOUSEHOLD_PRESETS.findIndex((p) => p.profile === v.profile);
+  return { index: sameProfile >= 0 ? sameProfile : 1, customKwh: String(v.annualKwh) };
+}
 
-  const [postcodeText, setPostcodeText] = useState("");
-  const [presetIndex, setPresetIndex] = useState(1);
-  const [customKwh, setCustomKwh] = useState<string>("");
-  const [showCustomKwh, setShowCustomKwh] = useState(false);
-  const [hasPv, setHasPv] = useState(false);
-  const [pvKwp, setPvKwp] = useState("6");
-  const [pvOrientation, setPvOrientation] = useState<"S" | "SE_SW" | "E_W">("S");
-  const [pvPrice, setPvPrice] = useState("");
-  const [pvName, setPvName] = useState(catalogPv ? "auto" : "");
-  const [batteryName, setBatteryName] = useState("auto");
-  const [batteryPrice, setBatteryPrice] = useState("");
+export function InputStep({ products, pvProducts, onSubmit, initialValues: init }: Props) {
+  const catalogPv = pvProducts.length > 0;
+  const initPreset = init ? presetFor(init) : { index: 1, customKwh: "" };
+  const initBattery = init ? products.find((p) => p.name === init.batteryName) : undefined;
+
+  const [postcodeText, setPostcodeText] = useState(init ? String(init.postcode) : "");
+  const [presetIndex, setPresetIndex] = useState(initPreset.index);
+  const [customKwh, setCustomKwh] = useState<string>(initPreset.customKwh);
+  const [showCustomKwh, setShowCustomKwh] = useState(initPreset.customKwh !== "");
+  const [hasPv, setHasPv] = useState(init?.hasPv ?? false);
+  const [pvKwp, setPvKwp] = useState(init ? String(init.pvKwp) : "6");
+  const [pvOrientation, setPvOrientation] = useState<"S" | "SE_SW" | "E_W">(
+    init?.pvOrientation ?? "S",
+  );
+  const [pvPrice, setPvPrice] = useState(init?.pvPriceDkk != null ? String(init.pvPriceDkk) : "");
+  const [pvName, setPvName] = useState(init?.pvName ?? (catalogPv ? "auto" : ""));
+  const [batteryName, setBatteryName] = useState(initBattery ? initBattery.name : "auto");
+  const [batteryPrice, setBatteryPrice] = useState(
+    initBattery ? String(init?.batteryPriceDkk ?? initBattery.price_dkk_installed) : "",
+  );
 
   const postcode = parseInt(postcodeText, 10);
   const site = Number.isFinite(postcode) ? mapPostcode(postcode) : null;

@@ -26,6 +26,8 @@ import { SystemComparisonTable } from "./SystemComparisonTable";
 import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
+import { ResultShareActions } from "./ResultShareActions";
+import type { InputValues } from "./InputStep";
 
 interface Alternative {
   product: BatterySpec;
@@ -43,6 +45,7 @@ interface Props {
   alternatives: Alternative[] | null;
   pvAlternatives: PvAlternative[] | null;
   branding: Branding;
+  inputValues: InputValues | null;
   leadsEnabled: boolean;
   onSubmitLead: (contact: LeadContact) => Promise<void>;
   onBack: () => void;
@@ -90,6 +93,7 @@ export function ResultStep({
   alternatives,
   pvAlternatives,
   branding,
+  inputValues,
   leadsEnabled,
   onSubmitLead,
   onBack,
@@ -115,9 +119,12 @@ export function ResultStep({
         <button className="bc-back" onClick={onBack}>
           ← Ret indtastning
         </button>
-        <button className="bc-print-button" onClick={() => window.print()}>
-          Udskriv resultat
-        </button>
+        <ResultShareActions
+          result={result}
+          battery={battery}
+          branding={branding}
+          inputValues={inputValues}
+        />
       </div>
 
       {syntheticWarning ? (

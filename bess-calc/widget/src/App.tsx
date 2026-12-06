@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiClient } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
 import { mapPostcode } from "./postcode";
+import { decodeShareHash, fitToCatalog } from "./shareLink";
 import type {
   BatterySpec,
   PVProduct,
@@ -122,6 +123,10 @@ export function App({ tenantId, apiBase }: Props) {
   const [catalog, setCatalog] = useState<TenantCatalog | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ step: "input" });
+  // Last submitted inputs: prefill the form on "Ret indtastning" and feed
+  // the share link / report. Never contains contact details.
+  const [lastValues, setLastValues] = useState<InputValues | null>(null);
+  const restoredFromHash = useRef(false);
 
   useEffect(() => {
     client
@@ -130,10 +135,22 @@ export function App({ tenantId, apiBase }: Props) {
       .catch((err: Error) => setCatalogError(err.message));
   }, [client]);
 
+  // Shared link (#bc_v=1&…): restore the inputs once and recalculate.
+  // Bad/old/foreign hashes are ignored silently.
+  useEffect(() => {
+    if (!catalog || restoredFromHash.current) return;
+    restoredFromHash.current = true;
+    const decoded = decodeShareHash(window.location.hash);
+    const values = decoded ? fitToCatalog(decoded, catalog) : null;
+    if (values) void onSubmit(values);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalog]);
+
   const brandColor = catalog?.branding.primary_color ?? "#1d7a5f";
 
   async function onSubmit(values: InputValues): Promise<void> {
     if (!catalog) return;
+    setLastValues(values);
     setPhase({ step: "loading" });
     try {
       const batteries = batteryCandidates(values, catalog);
@@ -205,6 +222,7 @@ export function App({ tenantId, apiBase }: Props) {
         <InputStep
           products={catalog.products}
           pvProducts={catalog.pv_products}
+          initialValues={lastValues}
           onSubmit={onSubmit}
         />
       ) : null}
@@ -232,6 +250,7 @@ export function App({ tenantId, apiBase }: Props) {
           alternatives={phase.alternatives}
           pvAlternatives={phase.pvAlternatives}
           branding={catalog.branding}
+          inputValues={lastValues}
           leadsEnabled={catalog.leads_enabled}
           onSubmitLead={async (contact) => {
             await client.submitLead(contact, phase.result.input_echo, phase.result);

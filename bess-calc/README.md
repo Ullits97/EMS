@@ -55,7 +55,19 @@ After replacing reference data, re-baseline the golden regression tests:
 cd widget
 npm install
 npm run build     # -> dist/widget.js (single IIFE bundle, committed)
+npm test          # vitest: share-link hash encode/decode
 ```
+
+Result sharing (widget only, no backend involved):
+
+- **Gem / print rapport** opens an installer-branded, A4 print-optimised
+  report (`ResultReport.tsx`, `report.css`) and uses the browser's own
+  print-to-PDF; no PDF library. While it is open, the print stylesheet hides
+  the host page so only the report prints.
+- **Kopiér link til resultatet** copies the page URL with the form inputs in
+  the hash (`#bc_v=1&bc_pc=…`, see `shareLink.ts`). Opening it restores the
+  inputs and recalculates. Only inputs are encoded, never results or contact
+  details; malformed, old-version or catalog-mismatched hashes are ignored.
 
 ## Layout
 
