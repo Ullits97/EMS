@@ -26,6 +26,8 @@ import { SystemComparisonTable } from "./SystemComparisonTable";
 import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
+import { DayViewSection } from "./DayViewSection"; // day-view hook
+import { daySamplesOf } from "../dayView/types"; // day-view hook
 
 interface Alternative {
   product: BatterySpec;
@@ -237,6 +239,14 @@ export function ResultStep({
       <p className="bc-chart-caption">
         Bjælken for '{strategyB.label_da}' svarer til tallene ovenfor.
       </p>
+
+      {/* day-view hook: only present when the tenant enabled day_view */}
+      {daySamplesOf(result) ? (
+        <DayViewSection
+          samples={daySamplesOf(result)!}
+          strategyLabels={[strategyA, strategyB].map((s) => [s.strategy, s.label_da])}
+        />
+      ) : null}
 
       {alternatives && alternatives.length > 1 ? (
         <>

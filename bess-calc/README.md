@@ -97,3 +97,24 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## Optional: Et døgn med batteriet (day view)
+
+Shows homeowners what the battery actually does on 2–3 representative days
+from simulation year 1 (sunny summer day, dark winter weekday, day with the
+largest price spread): a collapsible "Se et døgn med batteriet" section with
+day tabs, a strategy toggle, an SVG chart (load/PV, charge/discharge, SoC,
+price on a right-hand axis), an auto-generated Danish caption and an hourly
+data table. Off by default.
+
+- Widget: add `day_view: true` at the top level of `api/tenants/<id>.yaml`.
+  The catalog then returns `day_view: true` and the widget sends
+  `include_day_samples: true` with each simulation.
+- API/engine only: set `"include_day_samples": true` in the simulation
+  request; the result gains `day_samples` (96 quarter-hour values per series,
+  3 decimals, about 20–25 kB). Selection logic: `engine/src/besscalc/day_samples.py`.
+
+Without the flag the request echo and result are byte-identical to before
+(no `day_samples`/`include_day_samples` keys) and goldens are unchanged.
+Price-optimized days show perfect-foresight dispatch (before the realism
+factor); SoC is % of the usable window.

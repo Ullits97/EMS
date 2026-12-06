@@ -3,6 +3,7 @@ import { ApiClient } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
 import { mapPostcode } from "./postcode";
+import { withDaySamples } from "./dayView/types"; // day-view hook
 import type {
   BatterySpec,
   PVProduct,
@@ -142,7 +143,9 @@ export function App({ tenantId, apiBase }: Props) {
 
       if (combos.length === 1) {
         const { battery, pv } = combos[0];
-        const result = await client.simulate(buildRequest(values, battery, pv.spec));
+        const result = await client.simulate(
+          withDaySamples(buildRequest(values, battery, pv.spec), catalog), // day-view hook
+        );
         setPhase({ step: "result", result, battery, alternatives: null, pvAlternatives: null });
         return;
       }
@@ -150,7 +153,9 @@ export function App({ tenantId, apiBase }: Props) {
       const runs = await Promise.all(
         combos.map(async (combo) => ({
           ...combo,
-          result: await client.simulate(buildRequest(values, combo.battery, combo.pv.spec)),
+          result: await client.simulate(
+            withDaySamples(buildRequest(values, combo.battery, combo.pv.spec), catalog), // day-view hook
+          ),
         })),
       );
       const best = runs.reduce((a, b) => (metric(b.result) > metric(a.result) ? b : a));
