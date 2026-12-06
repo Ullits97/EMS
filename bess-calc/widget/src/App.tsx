@@ -142,7 +142,7 @@ export function App({ tenantId, apiBase }: Props) {
 
       if (combos.length === 1) {
         const { battery, pv } = combos[0];
-        const result = await client.simulate(buildRequest(values, battery, pv.spec));
+        const result = await client.simulate(buildRequest(values, battery, pv.spec), true);
         setPhase({ step: "result", result, battery, alternatives: null, pvAlternatives: null });
         return;
       }
@@ -170,9 +170,15 @@ export function App({ tenantId, apiBase }: Props) {
               .map((r) => ({ product: r.pv.product!, result: r.result }))
           : null;
 
+      // Sensitivity roughly doubles runtime, so only the shown combination
+      // gets it (one extra run); fall back to the plain result on failure.
+      const detailed = await client
+        .simulate(buildRequest(values, best.battery, best.pv.spec), true)
+        .catch(() => best.result);
+
       setPhase({
         step: "result",
-        result: best.result,
+        result: detailed,
         battery: best.battery,
         alternatives,
         pvAlternatives,

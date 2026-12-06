@@ -49,6 +49,57 @@ export interface StrategyEconomics {
   payback_years_high: number | null;
   npv_dkk: number;
   npv_dkk_high: number;
+  degradation?: DegradationSummary;
+}
+
+export interface DegradationSummary {
+  soh_by_year_pct: number[];
+  soh_end_of_life_pct: number;
+  equivalent_full_cycles_year1: number;
+  equivalent_full_cycles_avg: number;
+  equivalent_full_cycles_total: number;
+  cycle_life_used_pct: number;
+  capacity_loss_calendar_pct: number;
+  capacity_loss_cycle_pct: number;
+  end_of_life_threshold_pct: number;
+  end_of_life_year: number | null;
+}
+
+export type SensitivityDriver = "base" | "spot" | "tariffs" | "tax" | "discount_rate";
+
+export interface SensitivityCase {
+  key: string;
+  driver: SensitivityDriver;
+  label_da: string;
+  exact: boolean;
+}
+
+export interface TornadoBar {
+  driver: SensitivityDriver;
+  label_da: string;
+  low_case: string | null;
+  high_case: string | null;
+  npv_low_dkk: number;
+  npv_high_dkk: number;
+  swing_dkk: number;
+}
+
+export interface PriceUncertaintyInterval {
+  annual_savings_dkk_low: number;
+  annual_savings_dkk_high: number;
+  payback_years_low: number | null;
+  payback_years_high: number | null;
+  npv_dkk_low: number;
+  npv_dkk_high: number;
+}
+
+export interface SensitivityAnalysis {
+  base_npv_dkk: number;
+  cases: SensitivityCase[];
+  tornado: TornadoBar[];
+  price_uncertainty: PriceUncertaintyInterval;
+  max_approximation_error_pct: number;
+  assumptions: string[];
 }
 
 export interface PVEconomics {
@@ -81,6 +132,7 @@ export interface SimulationResult {
   cost_without_pv_dkk_year1: number;
   pv_economics: PVEconomics | null;
   package_economics: PackageEconomics | null;
+  sensitivity?: SensitivityAnalysis | null;
 }
 
 export interface Branding {
