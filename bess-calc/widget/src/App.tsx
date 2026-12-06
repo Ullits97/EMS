@@ -233,8 +233,9 @@ export function App({ tenantId, apiBase }: Props) {
           pvAlternatives={phase.pvAlternatives}
           branding={catalog.branding}
           leadsEnabled={catalog.leads_enabled}
-          onSubmitLead={async (contact) => {
-            await client.submitLead(contact, phase.result.input_echo, phase.result);
+          gdpr={catalog.gdpr}
+          onSubmitLead={async (contact, consent) => {
+            await client.submitLead(contact, phase.result.input_echo, phase.result, consent);
           }}
           onBack={() => setPhase({ step: "input" })}
         />

@@ -1,4 +1,5 @@
 import type { LeadContact, SimulationRequest, SimulationResult, TenantCatalog } from "./types";
+import type { LeadConsent } from "./gdprTypes"; // GDPR
 
 export class ApiClient {
   constructor(
@@ -28,13 +29,14 @@ export class ApiClient {
     contact: LeadContact,
     request: SimulationRequest,
     result: SimulationResult,
+    consent?: LeadConsent, // GDPR
   ): Promise<{ id: number }> {
     const resp = await fetch(
       `${this.baseUrl}/api/v1/tenants/${encodeURIComponent(this.tenantId)}/leads`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contact, request, result }),
+        body: JSON.stringify({ contact, request, result, ...(consent ? { consent } : {}) }),
       },
     );
     if (!resp.ok) throw new Error(`Kunne ikke sende oplysningerne (${resp.status})`);

@@ -1,12 +1,16 @@
 import { useState } from "react";
 import type { LeadContact } from "../types";
+import type { GdprPublic, LeadConsent } from "../gdprTypes"; // GDPR
+import { ConsentCheckbox, consentPayload } from "./ConsentCheckbox"; // GDPR
 
 interface Props {
   installerName: string;
-  onSubmit: (contact: LeadContact) => Promise<void>;
+  onSubmit: (contact: LeadContact, consent?: LeadConsent) => Promise<void>;
+  gdpr?: GdprPublic; // GDPR: consent checkbox when set
 }
 
-export function LeadCaptureForm({ installerName, onSubmit }: Props) {
+export function LeadCaptureForm({ installerName, onSubmit, gdpr }: Props) {
+  const [consent, setConsent] = useState(false); // GDPR: unticked by default
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -14,7 +18,7 @@ export function LeadCaptureForm({ installerName, onSubmit }: Props) {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const valid = Boolean(name.trim() || phone.trim() || email.trim());
+  const valid = Boolean(name.trim() || phone.trim() || email.trim()) && (!gdpr || consent);
 
   async function handleSubmit(e: React.FormEvent): Promise<void> {
     e.preventDefault();
@@ -26,7 +30,7 @@ export function LeadCaptureForm({ installerName, onSubmit }: Props) {
         name: name.trim() || undefined,
         phone: phone.trim() || undefined,
         email: email.trim() || undefined,
-      });
+      }, consentPayload(gdpr, consent));
       setSubmitted(true);
     } catch (err) {
       setError((err as Error).message);
@@ -84,10 +88,14 @@ export function LeadCaptureForm({ installerName, onSubmit }: Props) {
         />
       </div>
       {error ? <p className="bc-error">{error}</p> : null}
+      {gdpr ? (
+        <ConsentCheckbox installerName={installerName} gdpr={gdpr} checked={consent} onChange={setConsent} />
+      ) : (
       <p className="bc-hint">
         Ved at sende accepterer du at {installerName} kontakter dig baseret på disse
         oplysninger.
       </p>
+      )}
       <button className="bc-button" type="submit" disabled={!valid || submitting}>
         {submitting ? "Sender…" : "Send mine oplysninger"}
       </button>

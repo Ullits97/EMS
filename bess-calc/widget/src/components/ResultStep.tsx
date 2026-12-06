@@ -26,6 +26,7 @@ import { SystemComparisonTable } from "./SystemComparisonTable";
 import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
+import type { GdprPublic, LeadConsent } from "../gdprTypes"; // GDPR
 
 interface Alternative {
   product: BatterySpec;
@@ -44,8 +45,9 @@ interface Props {
   pvAlternatives: PvAlternative[] | null;
   branding: Branding;
   leadsEnabled: boolean;
-  onSubmitLead: (contact: LeadContact) => Promise<void>;
+  onSubmitLead: (contact: LeadContact, consent?: LeadConsent) => Promise<void>;
   onBack: () => void;
+  gdpr?: GdprPublic; // GDPR
 }
 
 // Validated categorical palette (dataviz reference slots 1-3); the widget
@@ -93,6 +95,7 @@ export function ResultStep({
   leadsEnabled,
   onSubmitLead,
   onBack,
+  gdpr,
 }: Props) {
   const strategyB = result.strategies.price_optimized;
   const strategyA = result.strategies.self_consumption;
@@ -357,7 +360,7 @@ export function ResultStep({
       <p className="bc-disclaimer">{result.disclaimer}</p>
 
       {leadsEnabled ? (
-        <LeadCaptureForm installerName={branding.name} onSubmit={onSubmitLead} />
+        <LeadCaptureForm installerName={branding.name} onSubmit={onSubmitLead} gdpr={gdpr} />
       ) : null}
 
       <ContactCta branding={branding} />

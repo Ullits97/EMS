@@ -1,5 +1,7 @@
 // Mirrors the engine's pydantic models (engine/src/besscalc/models.py).
 
+import type { GdprPublic } from "./gdprTypes"; // GDPR
+
 export interface BatterySpec {
   name: string;
   capacity_kwh: number;
@@ -106,6 +108,7 @@ export interface TenantCatalog {
   products: BatterySpec[];
   pv_products: PVProduct[];
   leads_enabled: boolean;
+  gdpr?: GdprPublic; // GDPR: only present when the tenant configures it
 }
 
 export interface LeadContact {
