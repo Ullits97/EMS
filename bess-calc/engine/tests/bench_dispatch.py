@@ -98,6 +98,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--save", type=Path)
     parser.add_argument("--baseline", type=Path)
+    parser.add_argument("--skip-timing", action="store_true")
     args = parser.parse_args()
     base = json.loads(args.baseline.read_text()) if args.baseline else None
 
@@ -126,7 +127,7 @@ def main() -> None:
     print(footer)
     print(f"worst B-A: {worst:.0f} DKK")
 
-    for name, factory in GOLDEN_CASES.items():
+    for name, factory in {} if args.skip_timing else GOLDEN_CASES.items():
         t0 = time.perf_counter()
         simulate_lifetime(factory())
         print(f"lifetime runtime {name}: {time.perf_counter() - t0:.2f} s")

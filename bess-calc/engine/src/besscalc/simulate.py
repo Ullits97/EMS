@@ -70,13 +70,16 @@ def _day_start_indices(index: pd.DatetimeIndex) -> np.ndarray:
 
 @dataclass
 class YearPlan:
-    """Full-year slot permissions plus per-day grid-charge budgets."""
+    """Full-year slot permissions, per-day grid-charge budgets and per-slot
+    SoC thresholds (see DayPlan)."""
 
     pv_charge_ok: list[bool]
     grid_charge_ok: list[bool]
     discharge_ok: list[bool]
     day_starts: list[int]  # slot index where each local day begins
     grid_budgets_kwh: list[float]  # one per day, bus-side
+    discharge_reserve_kwh: list[float]  # storage-side energy kept back per slot
+    grid_charge_target_kwh: list[float]  # storage-side grid-charge ceiling per slot
 
 
 def build_year_plan(
@@ -86,24 +89,36 @@ def build_year_plan(
     day_starts: np.ndarray,
     strategy: DispatchStrategy,
 ) -> YearPlan:
-    """Concatenate per-day slot permissions into full-year lists.
+    """Concatenate per-day slot permissions and SoC thresholds into
+    full-year lists. Each day sees the next day as lookahead.
 
-    Buy-price *rankings* within a day are invariant across simulation years
-    (elafgift shifts the whole year by a constant), so one plan per strategy
-    serves the whole lifetime.
+    The plan is battery-state independent (thresholds are compared with the
+    actual SoC in run_year), so it is reused across degraded lifetime years;
+    it is rebuilt only when elafgift shifts the absolute price level.
     """
     n = len(buy)
     bounds = list(day_starts) + [n]
     pv_ok = np.empty(n, dtype=bool)
     grid_ok = np.empty(n, dtype=bool)
     dis_ok = np.empty(n, dtype=bool)
+    reserve = np.zeros(n)
+    target = np.full(n, np.inf)
     budgets: list[float] = []
+    days = []
     for i in range(len(bounds) - 1):
         lo, hi = bounds[i], bounds[i + 1]
-        plan = strategy.plan_day(buy[lo:hi], pv[lo:hi], load[lo:hi])
+        nxt = bounds[i + 2] if i + 2 < len(bounds) else hi
+        lookahead = (buy[hi:nxt], pv[hi:nxt], load[hi:nxt])
+        days.append((buy[lo:hi], pv[lo:hi], load[lo:hi], lookahead))
+    for i, plan in enumerate(strategy.plan_days(days)):
+        lo, hi = bounds[i], bounds[i + 1]
         pv_ok[lo:hi] = plan.pv_charge_ok
         grid_ok[lo:hi] = plan.grid_charge_ok
         dis_ok[lo:hi] = plan.discharge_ok
+        if plan.discharge_reserve_kwh is not None:
+            reserve[lo:hi] = plan.discharge_reserve_kwh
+        if plan.grid_charge_target_kwh is not None:
+            target[lo:hi] = plan.grid_charge_target_kwh
         budgets.append(plan.grid_charge_budget_kwh)
     return YearPlan(
         pv_charge_ok=pv_ok.tolist(),
@@ -111,6 +126,8 @@ def build_year_plan(
         discharge_ok=dis_ok.tolist(),
         day_starts=[int(s) for s in day_starts],
         grid_budgets_kwh=budgets,
+        discharge_reserve_kwh=reserve.tolist(),
+        grid_charge_target_kwh=target.tolist(),
     )
 
 
@@ -142,12 +159,15 @@ def run_year(
     grid_ok = plan.grid_charge_ok
     dis_ok = plan.discharge_ok
     budgets = plan.grid_budgets_kwh
+    reserve_l = plan.discharge_reserve_kwh
+    target_l = plan.grid_charge_target_kwh
     next_day_starts = plan.day_starts[1:] + [n + 1]
 
     bat_charge = battery.charge
     bat_discharge = battery.discharge
     power_step = battery.power_step_kwh
     eff = battery.efficiency
+    soc_min = battery.soc_min
     loss_c = 1.0 - eff  # bus->storage loss fraction
     loss_d = 1.0 / eff - 1.0  # storage->bus loss per delivered kWh
 
@@ -187,13 +207,18 @@ def run_year(
             if c_pv > 0.0:
                 sc -= c_pv * sell_l[t]  # lost export revenue
         if grid_ok[t] and grid_budget > 0.0:
-            c_g = bat_charge(grid_budget, GRID, power_step - c_pv)
+            want = (target_l[t] - (battery.soc - soc_min)) / eff
+            want = min(want, grid_budget)
+            if want > 0.0:
+                c_g = bat_charge(want, GRID, power_step - c_pv)
             if c_g > 0.0:
                 grid_budget -= c_g
                 arb -= c_g * spot_c[t]
                 tar -= c_g * grid_c[t]
         if res > 0.0 and dis_ok[t] and c_pv == 0.0 and c_g == 0.0:
-            d, pv_frac = bat_discharge(res)
+            spare = battery.soc - soc_min - reserve_l[t]
+            if spare > 0.0:
+                d, pv_frac = bat_discharge(min(res, spare * eff))
             if d > 0.0:
                 spot_value = d * spot_c[t]
                 sc += spot_value * pv_frac
@@ -243,16 +268,20 @@ def run_year(
 
 
 def make_strategies(
-    defaults: dict | None = None, roundtrip_efficiency: float = 0.92
+    defaults: dict | None = None,
+    roundtrip_efficiency: float = 0.92,
+    power_kw: float | None = None,
+    usable_kwh: float | None = None,
 ) -> list[DispatchStrategy]:
     cfg = (defaults or load_defaults()).get("strategy_b", {})
     return [
         SelfConsumptionStrategy(),
         PriceOptimizedStrategy(
-            charge_quantile=cfg.get("charge_quantile", 0.25),
-            discharge_quantile=cfg.get("discharge_quantile", 0.25),
             no_charge_quantile=cfg.get("no_charge_quantile", 0.75),
             roundtrip_efficiency=roundtrip_efficiency,
+            power_kw=power_kw,
+            usable_kwh=usable_kwh,
+            lookahead_hours=cfg.get("lookahead_hours", 12.0),
         ),
     ]
 
@@ -277,10 +306,23 @@ def simulate_lifetime(request: SimulationRequest) -> LifetimeRaw:
     year1_prices = build_prices(spot, request.site, request.scenario.tax_scenario, start_year)
     elafgift_y1 = elafgift_for_year(request.scenario.tax_scenario, start_year)
 
-    strategies = make_strategies(defaults, request.battery.roundtrip_efficiency)
-    plans = {
-        s.name: build_year_plan(year1_prices.buy, pv, load, day_starts, s) for s in strategies
-    }
+    bat = request.battery
+    strategies = make_strategies(
+        defaults,
+        bat.roundtrip_efficiency,
+        bat.power_kw,
+        bat.capacity_kwh * bat.depth_of_discharge,
+    )
+    # Plans depend on absolute price levels (profitability gate), so they are
+    # rebuilt whenever the year-indexed elafgift shifts the buy price.
+    plan_cache: dict[float, dict[str, YearPlan]] = {}
+
+    def plans_for(delta: float, buy: np.ndarray) -> dict[str, YearPlan]:
+        if delta not in plan_cache:
+            plan_cache[delta] = {
+                s.name: build_year_plan(buy, pv, load, day_starts, s) for s in strategies
+            }
+        return plan_cache[delta]
 
     deg_rate = request.battery.calendar_degradation_pct_yr / 100.0
     years: dict[str, list[YearRun]] = {s.name: [] for s in strategies}
@@ -301,6 +343,7 @@ def simulate_lifetime(request: SimulationRequest) -> LifetimeRaw:
             )
         no_pv_years.append(baseline_cost(zeros, load, prices))
         capacity_factor = max(1.0 - deg_rate * year_offset, 0.05)
+        plans = plans_for(delta, prices.buy)
         for strategy in strategies:
             battery = Battery(request.battery, capacity_factor, STEP_HOURS)
             years[strategy.name].append(
