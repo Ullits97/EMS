@@ -25,8 +25,9 @@ from pydantic import BaseModel, Field
 from besscalc import ENGINE_VERSION
 from besscalc.data import DataError
 from besscalc.economics import run_simulation
-from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
+from besscalc.models import BatterySpec, SimulationRequest, SimulationResult, StrategyName
 
+from . import optimal as optimal_c  # opt-in strategy C (api/optimal.py)
 from .leads import LeadCreate, LeadSummary, create_lead, list_leads
 from .notifications import send_lead_notification
 
@@ -75,6 +76,9 @@ class TenantCatalog(BaseModel):
 class ApiSimulationRequest(BaseModel):
     tenant_id: str = Field(default="demo", min_length=1, max_length=64)
     request: SimulationRequest
+    strategies: list[StrategyName] | None = Field(
+        default=None, description='Opt-in extras, e.g. ["optimal"] (tenant must enable it)'
+    )
 
 
 @lru_cache(maxsize=32)
@@ -109,13 +113,15 @@ def health() -> dict:
 
 @app.get("/api/v1/tenants/{tenant_id}/catalog", response_model=TenantCatalog)
 def get_catalog(tenant_id: str) -> TenantCatalog:
-    return load_tenant(tenant_id)
+    return optimal_c.catalog_response(load_tenant(tenant_id), _load_tenant_raw(tenant_id))
 
 
 @app.post("/api/v1/simulate", response_model=SimulationResult)
 def simulate(body: ApiSimulationRequest) -> SimulationResult:
     load_tenant(body.tenant_id)  # 404 on unknown tenant
     try:
+        if optimal_c.wants_optimal(body.strategies):  # opt-in strategy C
+            return optimal_c.simulate_optimal(body.request, _load_tenant_raw(body.tenant_id))
         return run_simulation(body.request)
     except DataError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc

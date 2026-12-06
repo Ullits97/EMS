@@ -97,3 +97,27 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## Optional: optimised dispatch (strategy C)
+
+An opt-in third control strategy, **"Optimeret styring (avanceret)"**: the
+battery is re-planned every day at 13:00 (when next-day spot prices are
+published) with exact dynamic programming over the state of charge, using
+forecast PV/load, and settled on the actual flows with the same accounting
+as A/B. A perfect-foresight reference is reported next to it. Design,
+research notes and benchmark: `docs/dispatch-optimization.md`. Off by default:
+nothing changes for tenants/requests that don't ask for it.
+
+- Enable per tenant: add `optimal_dispatch: true` to `api/tenants/<id>.yaml`.
+  The catalog then carries `"optimal_dispatch": true` and the widget shows C as
+  a third column with a Danish explanation under the A/B comparison.
+- API: `POST /api/v1/simulate` with `"strategies": ["optimal"]` (403 if the
+  tenant has not enabled it). The response adds `strategies.optimal` and an
+  `optimal_dispatch` diagnostics object (perfect-foresight savings, capture
+  share, cycles).
+- Engine: `besscalc.optimal_economics.run_simulation_optimal(request)`.
+  Tuning (realism factor 0.95, wear cost, forecast error, SoC grid) lives in
+  `engine/src/besscalc/config/defaults.yaml` under `optimal_dispatch`.
+- Benchmark: `PYTHONPATH=engine/src python engine/tests/bench_optimal.py`.
+- Cost: adds ~2 s per request on a loaded 4-core machine (4 exact years +
+  perfect-foresight reference; other years interpolated). No new dependencies.

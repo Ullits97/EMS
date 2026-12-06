@@ -26,7 +26,7 @@ ConsumptionProfile = Literal["base", "base_ev", "base_hp", "base_ev_hp"]
 PriceArea = Literal["DK1", "DK2"]
 Dso = Literal["n1", "radius", "cerius"]
 TaxScenario = Literal["low_2026_27", "normalized_post_2027"]
-StrategyName = Literal["self_consumption", "price_optimized"]
+StrategyName = Literal["self_consumption", "price_optimized", "optimal"]  # optimal: opt-in C
 
 
 class BatterySpec(BaseModel):
