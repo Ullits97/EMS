@@ -27,8 +27,10 @@ from besscalc.data import DataError
 from besscalc.economics import run_simulation
 from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
 
-from .leads import LeadCreate, LeadSummary, create_lead, list_leads
+from .leads import LeadSummary, create_lead, list_leads
 from .notifications import send_lead_notification
+from .gdpr import GdprLeadCreate, GdprPublic, check_consent, gdpr_public, record_consent  # GDPR
+from .gdpr_routes import build_gdpr_router  # GDPR
 
 TENANTS_DIR = Path(__file__).parent / "tenants"
 WIDGET_DIST = Path(__file__).parent.parent / "widget" / "dist"
@@ -70,6 +72,7 @@ class TenantCatalog(BaseModel):
     products: list[BatterySpec]
     pv_products: list[PVProduct] = []
     leads_enabled: bool = False
+    gdpr: GdprPublic | None = Field(default=None, exclude_if=lambda v: v is None)  # GDPR
 
 
 class ApiSimulationRequest(BaseModel):
@@ -99,6 +102,7 @@ def load_tenant(tenant_id: str) -> TenantCatalog:
         products=[BatterySpec(**p) for p in raw["products"]],
         pv_products=[PVProduct(**p) for p in raw.get("pv_products", [])],
         leads_enabled=bool(leads_cfg.get("notify_email") or leads_cfg.get("api_key")),
+        gdpr=gdpr_public(raw),  # GDPR
     )
 
 
@@ -122,12 +126,14 @@ def simulate(body: ApiSimulationRequest) -> SimulationResult:
 
 
 @app.post("/api/v1/tenants/{tenant_id}/leads")
-def submit_lead(tenant_id: str, lead: LeadCreate) -> dict:
+def submit_lead(tenant_id: str, lead: GdprLeadCreate) -> dict:
     load_tenant(tenant_id)  # 404 on unknown tenant
     try:
+        check_consent(_load_tenant_raw(tenant_id), lead)  # GDPR
         lead_id, summary = create_lead(tenant_id, lead)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    record_consent(lead_id, lead)  # GDPR
 
     leads_cfg = _load_tenant_raw(tenant_id).get("leads") or {}
     notify_email = leads_cfg.get("notify_email")
@@ -145,6 +151,9 @@ def get_leads(tenant_id: str, x_leads_key: str | None = Header(default=None)) ->
     if not expected_key or x_leads_key != expected_key:
         raise HTTPException(status_code=403, detail="Manglende eller forkert X-Leads-Key")
     return list_leads(tenant_id)
+
+
+app.include_router(build_gdpr_router(_load_tenant_raw))  # GDPR: lead export/erase
 
 
 # --- demo conveniences -------------------------------------------------------
