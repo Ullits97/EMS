@@ -106,6 +106,7 @@ export interface TenantCatalog {
   products: BatterySpec[];
   pv_products: PVProduct[];
   leads_enabled: boolean;
+  size_comparison?: boolean; // optional feature flag; absent = off
 }
 
 export interface LeadContact {

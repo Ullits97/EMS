@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiClient } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
+import { SizeComparison } from "./components/SizeComparison"; // optional size comparison
 import { mapPostcode } from "./postcode";
 import type {
   BatterySpec,
@@ -237,6 +238,19 @@ export function App({ tenantId, apiBase }: Props) {
             await client.submitLead(contact, phase.result.input_echo, phase.result);
           }}
           onBack={() => setPhase({ step: "input" })}
+          sizeComparison={
+            // --- optional: size comparison (tenant catalog size_comparison: true) ---
+            catalog.size_comparison ? (
+              <SizeComparison
+                products={catalog.products}
+                selected={phase.battery}
+                selectedResult={phase.result}
+                known={phase.alternatives}
+                selectedLabel={phase.alternatives ? "Anbefalet" : "Dit valg"}
+                simulate={(battery) => client.simulate({ ...phase.result.input_echo, battery })}
+              />
+            ) : undefined
+          }
         />
       ) : null}
     </div>

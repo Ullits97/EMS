@@ -1,0 +1,178 @@
+/* Optional battery size comparison (SizeComparison.tsx). Scoped under .bc-sc. */
+
+.bc-sc-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.bc-sc-load {
+  margin-top: 8px;
+}
+
+/* Recommended/selected marker: text badge + star + bold + heavy outline,
+   so it never relies on colour alone. */
+.bc-sc-badge {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--bc-text);
+  border: 1.5px solid var(--bc-text);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.bc-sc-name {
+  display: block;
+}
+
+/* --- desktop table ------------------------------------------------------- */
+
+.bc-sc-table-wrap {
+  border: 1px solid var(--bc-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.bc-sc-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+}
+
+.bc-sc-table th,
+.bc-sc-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--bc-border);
+  overflow-wrap: break-word;
+}
+
+.bc-sc-table tbody tr:last-child th,
+.bc-sc-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.bc-sc-table tbody th {
+  color: var(--bc-text-2);
+  font-weight: 600;
+  width: 30%;
+}
+
+.bc-sc-table thead th {
+  font-weight: 700;
+}
+
+.bc-sc-table .bc-sc-selected {
+  font-weight: 700;
+  background: rgba(29, 122, 95, 0.06);
+  border-left: 2px solid var(--bc-text);
+  border-right: 2px solid var(--bc-text);
+}
+
+/* --- mobile cards -------------------------------------------------------- */
+
+.bc-sc-cards {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bc-sc-card {
+  border: 1px solid var(--bc-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+
+.bc-sc-card--selected {
+  border: 2px solid var(--bc-text);
+  background: rgba(29, 122, 95, 0.06);
+}
+
+.bc-sc-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.bc-sc-card-title .bc-sc-name {
+  display: inline;
+}
+
+.bc-sc-card-title .bc-sc-badge {
+  margin-top: 0;
+}
+
+.bc-sc-card dl {
+  margin: 0;
+}
+
+.bc-sc-card-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  font-size: 13px;
+}
+
+.bc-sc-card-row dt {
+  color: var(--bc-text-2);
+}
+
+.bc-sc-card-row dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+}
+
+/* --- marginal value ------------------------------------------------------ */
+
+.bc-sc-subtitle {
+  font-size: 14px;
+  margin: 12px 0 4px;
+}
+
+.bc-sc-marginal {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+.bc-sc-marginal li {
+  margin-bottom: 4px;
+}
+
+.bc-sc-step {
+  font-weight: 600;
+}
+
+@media (max-width: 519.98px) {
+  .bc-sc-table-wrap {
+    display: none;
+  }
+
+  .bc-sc-cards {
+    display: block;
+  }
+}
+
+@media print {
+  .bc-sc-load {
+    display: none;
+  }
+}

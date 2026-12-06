@@ -97,3 +97,25 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## Optional: size comparison
+
+Shows the result's battery side by side with its nearest smaller and larger
+catalog sizes (2–3 packages): capacity/power, price, savings per year,
+payback, NPV, plus the marginal value of each upgrade step ("De ekstra 5 kWh
+koster X kr. og sparer Y–Z kr. over levetiden"). Off by default.
+
+- Enable per tenant with a top-level `size_comparison: true` in
+  `api/tenants/<id>.yaml` (enabled in `demo.yaml`). When false/absent the
+  field is omitted from the catalog response and the widget behaves exactly
+  as before.
+- When enabled it replaces the battery NPV comparison table on the result
+  screen. In "Anbefal størrelse" mode the already-simulated catalog results
+  are reused (no extra requests); when the user picked a specific battery, a
+  "Sammenlign batteristørrelser" button simulates the neighbouring sizes
+  (same household inputs, catalog prices) on demand.
+- Logic lives in `widget/src/sizeComparison.ts` (tests:
+  `cd widget && npm test`), UI in `widget/src/components/SizeComparison.tsx`
+  and `SizeComparison.css` (stacked cards below 520 px).
+- Lifetime savings in the marginal-value sentence are nominal (undiscounted);
+  NPV is shown alongside for the discounted view.

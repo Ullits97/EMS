@@ -26,6 +26,7 @@ import { SystemComparisonTable } from "./SystemComparisonTable";
 import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
+import type { ReactNode } from "react"; // optional size comparison slot
 
 interface Alternative {
   product: BatterySpec;
@@ -46,6 +47,7 @@ interface Props {
   leadsEnabled: boolean;
   onSubmitLead: (contact: LeadContact) => Promise<void>;
   onBack: () => void;
+  sizeComparison?: ReactNode; // optional: replaces the battery NPV table when set
 }
 
 // Validated categorical palette (dataviz reference slots 1-3); the widget
@@ -93,6 +95,7 @@ export function ResultStep({
   leadsEnabled,
   onSubmitLead,
   onBack,
+  sizeComparison,
 }: Props) {
   const strategyB = result.strategies.price_optimized;
   const strategyA = result.strategies.self_consumption;
@@ -238,7 +241,8 @@ export function ResultStep({
         Bjælken for '{strategyB.label_da}' svarer til tallene ovenfor.
       </p>
 
-      {alternatives && alternatives.length > 1 ? (
+      {sizeComparison /* optional size comparison */}
+      {!sizeComparison && alternatives && alternatives.length > 1 ? (
         <>
           <h3 className="bc-section-title">Sammenligning af batteristørrelser (nutidsværdi)</h3>
           <BatteryComparisonTable alternatives={alternatives} selectedName={battery.name} />

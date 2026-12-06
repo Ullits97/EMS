@@ -20,7 +20,7 @@ import yaml
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_serializer
 
 from besscalc import ENGINE_VERSION
 from besscalc.data import DataError
@@ -70,6 +70,18 @@ class TenantCatalog(BaseModel):
     products: list[BatterySpec]
     pv_products: list[PVProduct] = []
     leads_enabled: bool = False
+    # --- optional: size comparison (see README "Optional: size comparison") ---
+    size_comparison: bool = False
+
+    @model_serializer(mode="wrap")
+    def _omit_default_size_comparison(self, handler):
+        # Off by default and then left out of the response entirely, so the
+        # catalog JSON of tenants that don't opt in is unchanged.
+        data = handler(self)
+        if not self.size_comparison:
+            data.pop("size_comparison", None)
+        return data
+    # --- end size comparison ---
 
 
 class ApiSimulationRequest(BaseModel):
@@ -99,6 +111,7 @@ def load_tenant(tenant_id: str) -> TenantCatalog:
         products=[BatterySpec(**p) for p in raw["products"]],
         pv_products=[PVProduct(**p) for p in raw.get("pv_products", [])],
         leads_enabled=bool(leads_cfg.get("notify_email") or leads_cfg.get("api_key")),
+        size_comparison=bool(raw.get("size_comparison", False)),  # optional feature flag
     )
 
 
