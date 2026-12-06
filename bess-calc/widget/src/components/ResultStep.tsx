@@ -1,13 +1,3 @@
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import type {
   BatterySpec,
   Branding,
@@ -16,7 +6,18 @@ import type {
   SimulationResult,
   StrategyEconomics,
 } from "../types";
-import { dkk, dkkInterval, paybackYearsText } from "../format";
+import {
+  dkk,
+  dkkInterval,
+  dkkPerYearInterval,
+  kwh,
+  kwp,
+  num,
+  orientationDa,
+  paybackYearsText,
+  profileDa,
+  taxScenarioDa,
+} from "../format";
 import { assumptionSeverity, hasSyntheticWarning, unverifiedNotes } from "../assumptions";
 import { WorkedExample } from "./WorkedExample";
 import { BatteryComparisonTable } from "./BatteryComparisonTable";
@@ -29,6 +30,7 @@ import { LeadCaptureForm } from "./LeadCaptureForm";
 import { PriceUncertaintyNote } from "./PriceUncertaintyNote";
 import { SensitivityAssumptions, SensitivitySection } from "./SensitivitySection";
 import { BatteryLifeSection } from "./BatteryLifeSection";
+import { SavingsChart } from "./SavingsChart";
 
 interface Alternative {
   product: BatterySpec;
@@ -51,14 +53,6 @@ interface Props {
   onBack: () => void;
 }
 
-// Validated categorical palette (dataviz reference slots 1-3); the widget
-// draws its own light card surface, so light-mode values always apply.
-const COLORS = {
-  self_consumption: "#2a78d6",
-  tariff: "#1baf7a",
-  arbitrage: "#eda100",
-};
-
 const DSO_LABELS: Record<string, string> = {
   n1: "N1",
   radius: "Radius",
@@ -66,10 +60,7 @@ const DSO_LABELS: Record<string, string> = {
 };
 
 function savingsInterval(s: StrategyEconomics): string {
-  const low = Math.round(s.annual_savings_dkk_low);
-  const high = Math.round(s.annual_savings_dkk_high);
-  if (Math.abs(high - low) < 50) return `ca. ${low.toLocaleString("da-DK")} kr./år`;
-  return `${low.toLocaleString("da-DK")}–${high.toLocaleString("da-DK")} kr./år`;
+  return dkkPerYearInterval(s.annual_savings_dkk_low, s.annual_savings_dkk_high);
 }
 
 function year1Interval(s: StrategyEconomics): string {
@@ -101,27 +92,24 @@ export function ResultStep({
   const strategyA = result.strategies.self_consumption;
   const lifetime = battery.lifetime_years;
 
-  const chartData = [strategyA, strategyB].map((s) => ({
-    name: s.label_da,
-    Egetforbrug: Math.max(Math.round(s.year1.savings_self_consumption_dkk), 0),
-    Tarifbesparelse: Math.max(Math.round(s.year1.savings_tariff_avoidance_dkk), 0),
-    Arbitrage: Math.max(Math.round(s.year1.savings_arbitrage_dkk), 0),
-  }));
-
   const syntheticWarning = hasSyntheticWarning(result.assumptions);
   const unverified = unverifiedNotes(result.assumptions);
   const echo = result.input_echo;
 
   return (
-    <div className="bc-result">
+    <section className="bc-result" aria-labelledby="bc-result-heading">
       <div className="bc-result-actions">
-        <button className="bc-back" onClick={onBack}>
-          ← Ret indtastning
+        <button type="button" className="bc-back" onClick={onBack}>
+          <span aria-hidden="true">←</span> Ret indtastning
         </button>
-        <button className="bc-print-button" onClick={() => window.print()}>
+        <button type="button" className="bc-print-button" onClick={() => window.print()}>
           Udskriv resultat
         </button>
       </div>
+
+      <h3 className="bc-result-heading" id="bc-result-heading" tabIndex={-1}>
+        Dit resultat med {battery.name}
+      </h3>
 
       {syntheticWarning ? (
         <div className="bc-callout bc-callout--critical">
@@ -167,11 +155,14 @@ export function ResultStep({
           <span className="bc-stat-label">
             Nutidsværdi efter {lifetime} år ({battery.name})
           </span>
-          <span className="bc-stat-value">
-            {dkk(strategyB.npv_dkk)}
+          <span
+            className={
+              strategyB.npv_dkk < 0 ? "bc-stat-value bc-stat-value--negative" : "bc-stat-value"
+            }
+          >
             {strategyB.npv_dkk_high - strategyB.npv_dkk > 500
-              ? ` til ${dkk(strategyB.npv_dkk_high)}`
-              : ""}
+              ? dkkInterval(strategyB.npv_dkk, strategyB.npv_dkk_high)
+              : dkk(strategyB.npv_dkk)}
           </span>
           <PriceUncertaintyNote
             interval={result.sensitivity?.price_uncertainty}
@@ -206,56 +197,8 @@ export function ResultStep({
         </>
       ) : null}
 
-      <h3 className="bc-section-title">Hvor kommer besparelsen fra? (år 1)</h3>
-      <div className="bc-chart">
-        <ResponsiveContainer width="100%" height={260}>
-          <BarChart data={chartData} margin={{ top: 8, right: 8, bottom: 4, left: 8 }}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e6e5e0" />
-            <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#52514e" }} />
-            <YAxis
-              tickFormatter={(v: number) => v.toLocaleString("da-DK")}
-              tick={{ fontSize: 12, fill: "#52514e" }}
-              width={56}
-              label={{
-                value: "kr./år",
-                angle: -90,
-                position: "insideLeft",
-                style: { fontSize: 12, fill: "#52514e" },
-              }}
-            />
-            <Tooltip
-              formatter={(value: number | string) => dkk(Number(value))}
-              cursor={{ fill: "rgba(0,0,0,0.04)" }}
-            />
-            <Legend wrapperStyle={{ fontSize: 13 }} />
-            <Bar
-              dataKey="Egetforbrug"
-              stackId="savings"
-              isAnimationActive={false}
-              fill={COLORS.self_consumption}
-              stroke="#ffffff"
-              strokeWidth={2}
-            />
-            <Bar
-              dataKey="Tarifbesparelse"
-              stackId="savings"
-              isAnimationActive={false}
-              fill={COLORS.tariff}
-              stroke="#ffffff"
-              strokeWidth={2}
-            />
-            <Bar
-              dataKey="Arbitrage"
-              stackId="savings"
-              isAnimationActive={false}
-              fill={COLORS.arbitrage}
-              stroke="#ffffff"
-              strokeWidth={2}
-              radius={[4, 4, 0, 0]}
-            />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+      <h3 className="bc-section-title">Hvor kommer besparelsen fra? (kr., år 1)</h3>
+      <SavingsChart strategies={[strategyA, strategyB]} />
       <p className="bc-chart-caption">
         Bjælken for '{strategyB.label_da}' svarer til tallene ovenfor.
       </p>
@@ -286,38 +229,39 @@ export function ResultStep({
 
       <h3 className="bc-section-title">Standard vs. prisoptimeret styring</h3>
       <div className="bc-table-wrap">
-        <table className="bc-table">
+        <table className="bc-table bc-table--stack">
+          <caption className="bc-sr-only">Standard vs. prisoptimeret styring</caption>
           <thead>
             <tr>
-              <th></th>
-              <th>{strategyA.label_da}</th>
-              <th>
+              <td></td>
+              <th scope="col">{strategyA.label_da}</th>
+              <th scope="col">
                 {strategyB.label_da}
                 <span className="bc-badge">Anbefalet</span>
               </th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>Besparelse år 1</td>
-              <td>{year1Interval(strategyA)}</td>
-              <td>{year1Interval(strategyB)}</td>
-            </tr>
-            <tr>
-              <td>Gns. årlig besparelse ({lifetime} år)</td>
-              <td>{savingsInterval(strategyA)}</td>
-              <td>{savingsInterval(strategyB)}</td>
-            </tr>
-            <tr>
-              <td>Tilbagebetalingstid</td>
-              <td>{paybackInterval(strategyA, lifetime)}</td>
-              <td>{paybackInterval(strategyB, lifetime)}</td>
-            </tr>
-            <tr>
-              <td>Nutidsværdi (NPV)</td>
-              <td>{dkk(strategyA.npv_dkk)}</td>
-              <td>{dkk(strategyB.npv_dkk)}</td>
-            </tr>
+            {[
+              ["Besparelse år 1", year1Interval(strategyA), year1Interval(strategyB)],
+              [
+                `Gns. årlig besparelse (${lifetime} år)`,
+                savingsInterval(strategyA),
+                savingsInterval(strategyB),
+              ],
+              [
+                "Tilbagebetalingstid",
+                paybackInterval(strategyA, lifetime),
+                paybackInterval(strategyB, lifetime),
+              ],
+              ["Nutidsværdi (NPV)", dkk(strategyA.npv_dkk), dkk(strategyB.npv_dkk)],
+            ].map(([label, a, b]) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                <td data-label={strategyA.label_da}>{a}</td>
+                <td data-label={`${strategyB.label_da} (anbefalet)`}>{b}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
@@ -339,8 +283,7 @@ export function ResultStep({
           </dd>
           <dt>Forbrug</dt>
           <dd>
-            {echo.consumption.annual_kwh.toLocaleString("da-DK")} kWh/år (profil "
-            {echo.consumption.profile}")
+            {num(echo.consumption.annual_kwh)} kWh/år ({profileDa(echo.consumption.profile)})
             {echo.consumption.profile.includes("ev")
               ? echo.consumption.ev_charging === "night"
                 ? " · elbil: smart natladning"
@@ -350,19 +293,19 @@ export function ResultStep({
           <dt>Solceller</dt>
           <dd>
             {echo.pv
-              ? `${echo.pv.kwp} kWp, orientering ${echo.pv.orientation}` +
+              ? `${kwp(echo.pv.kwp)}, orientering ${orientationDa(echo.pv.orientation)}` +
                 (echo.pv.price_dkk_installed
-                  ? ` · ${echo.pv.price_dkk_installed.toLocaleString("da-DK")} kr. installeret`
+                  ? ` · ${dkk(echo.pv.price_dkk_installed)} installeret`
                   : "")
               : "Ingen solceller"}
           </dd>
           <dt>Batteri</dt>
           <dd>
-            {battery.name} — {battery.capacity_kwh} kWh ·{" "}
-            {battery.price_dkk_installed.toLocaleString("da-DK")} kr. installeret
+            {battery.name} — {kwh(battery.capacity_kwh)} · {dkk(battery.price_dkk_installed)}{" "}
+            installeret
           </dd>
           <dt>Afgiftsscenarie</dt>
-          <dd>{echo.scenario.tax_scenario}</dd>
+          <dd>{taxScenarioDa(echo.scenario.tax_scenario)}</dd>
         </dl>
       </details>
 
@@ -390,13 +333,16 @@ export function ResultStep({
         </p>
       </details>
 
-      <p className="bc-disclaimer">{result.disclaimer}</p>
+      <p className="bc-disclaimer" role="note">
+        <strong>Vigtigt: </strong>
+        {result.disclaimer}
+      </p>
 
       {leadsEnabled ? (
         <LeadCaptureForm installerName={branding.name} onSubmit={onSubmitLead} />
       ) : null}
 
       <ContactCta branding={branding} />
-    </div>
+    </section>
   );
 }

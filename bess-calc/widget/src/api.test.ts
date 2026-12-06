@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiClient } from "./api";
+import { ApiClient, ApiError } from "./api";
 import type { LeadContact, SimulationRequest, SimulationResult } from "./types";
 
 function stubFetch(status: number, body: unknown) {
@@ -22,9 +22,10 @@ describe("ApiClient", () => {
   it("fetches the URL-encoded tenant catalog", async () => {
     const fetchMock = stubFetch(200, { tenant_id: "x" });
     await expect(client.catalog()).resolves.toEqual({ tenant_id: "x" });
-    expect(fetchMock).toHaveBeenCalledWith(
+    expect(fetchMock.mock.calls[0][0]).toBe(
       "https://api.example/api/v1/tenants/acme%20el%2Fvvs/catalog",
     );
+    expect(fetchMock.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
   });
 
   it("posts simulations wrapped with the tenant id", async () => {
@@ -60,15 +61,40 @@ describe("ApiClient", () => {
   });
 
   it.each([
-    ["catalog", () => client.catalog(), "Katalog kunne ikke hentes (500)"],
-    ["simulate", () => client.simulate({} as SimulationRequest), "Beregningen fejlede (500)"],
+    ["catalog", () => client.catalog(), "Beregneren kunne ikke indlæses"],
+    ["simulate", () => client.simulate({} as SimulationRequest), "Beregningen fejlede"],
     [
       "submitLead",
       () => client.submitLead({} as LeadContact, {} as SimulationRequest, {} as SimulationResult),
-      "Kunne ikke sende oplysningerne (500)",
+      "Dine oplysninger kunne ikke sendes",
     ],
   ])("%s surfaces a Danish error on HTTP failure", async (_name, call, message) => {
     stubFetch(500, {});
-    await expect(call()).rejects.toThrow(message);
+    const err = await call().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).status).toBe(500);
+    expect((err as ApiError).message).toContain(message);
+    expect((err as ApiError).message).toContain("(fejl 500)");
+  });
+
+  it.each([
+    [404, "ikke sat op"],
+    [422, "Ret indtastningen"],
+    [429, "for mange forespørgsler"],
+  ])("maps HTTP %i to a specific Danish message", async (status, text) => {
+    stubFetch(status, {});
+    await expect(client.simulate({} as SimulationRequest)).rejects.toThrow(text);
+  });
+
+  it("reports a network failure without a status", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("network down");
+      }),
+    );
+    const err = (await client.catalog().catch((e: unknown) => e)) as ApiError;
+    expect(err.status).toBeNull();
+    expect(err.message).toContain("internetforbindelse");
   });
 });

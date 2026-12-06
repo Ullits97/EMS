@@ -22,7 +22,7 @@ export function PackageEconomicsCard({ packageEconomics, lifetimeYears }: Props)
   const npvText = dkkInterval(packageEconomics.npv_dkk, packageEconomics.npv_dkk_high);
 
   return (
-    <div className="bc-headline">
+    <div className="bc-headline bc-headline--four">
       <div className="bc-stat">
         <span className="bc-stat-label">Samlet investering (solceller + batteri)</span>
         <span className="bc-stat-value">{dkk(packageEconomics.price_dkk_installed)}</span>
