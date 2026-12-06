@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from . import ENGINE_VERSION
+from .flex_models import FlexAlternativesResult  # flex-alternatives hook
 
 # Hard requirement (SPEC §10): fixed disclaimer, returned in every result.
 DISCLAIMER = (
@@ -85,6 +86,8 @@ class SimulationRequest(BaseModel):
     consumption: ConsumptionSpec
     site: SiteSpec
     scenario: ScenarioConfig = ScenarioConfig()
+    # --- flex-alternatives hook (optional; omitted from output when False) ---
+    include_flex_alternatives: bool = Field(default=False, exclude_if=lambda v: not v)
 
 
 class SavingsBreakdown(BaseModel):
@@ -165,4 +168,9 @@ class SimulationResult(BaseModel):
     )
     package_economics: PackageEconomics | None = Field(
         default=None, description="Set only when PV is present with a price"
+    )
+    # --- flex-alternatives hook (optional; omitted from output when None) ---
+    flex_alternatives: FlexAlternativesResult | None = Field(
+        default=None, exclude_if=lambda v: v is None,
+        description="Battery vs. price-smart EV/heat pump; only when requested",
     )

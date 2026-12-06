@@ -257,7 +257,9 @@ def make_strategies(
     ]
 
 
-def simulate_lifetime(request: SimulationRequest) -> LifetimeRaw:
+def simulate_lifetime(
+    request: SimulationRequest, load_override: np.ndarray | None = None  # flex-alternatives hook
+) -> LifetimeRaw:
     """Simulate year 1 in full detail and re-run every lifetime year with
     linearly degraded capacity and the year-indexed tax timeline."""
     defaults = load_defaults()
@@ -271,6 +273,8 @@ def simulate_lifetime(request: SimulationRequest) -> LifetimeRaw:
 
     pv = pv_generation(request.pv, n)
     load = consumption_series(request.consumption, n)
+    if load_override is not None:  # flex-alternatives hook: battery on a shifted load
+        load = load_override
     day_starts = _day_start_indices(index)
 
     vat = vat_factor()
