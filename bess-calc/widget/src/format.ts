@@ -7,7 +7,8 @@ function signed(text: string): string {
 export const num = (v: number, maxDecimals = 0): string =>
   signed(v.toLocaleString("da-DK", { maximumFractionDigits: maxDecimals }));
 
-export const dkk = (v: number): string => `${num(Math.round(v))}\u00a0kr.`;
+// `|| 0` folds -0 (e.g. Math.round(-0.3)) into 0 so it never renders as "−0 kr.".
+export const dkk = (v: number): string => `${num(Math.round(v) || 0)}\u00a0kr.`;
 
 export const years = (v: number): string => num(v, 1);
 

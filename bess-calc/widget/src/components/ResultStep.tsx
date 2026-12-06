@@ -31,6 +31,8 @@ import { PriceUncertaintyNote } from "./PriceUncertaintyNote";
 import { SensitivityAssumptions, SensitivitySection } from "./SensitivitySection";
 import { BatteryLifeSection } from "./BatteryLifeSection";
 import { SavingsChart } from "./SavingsChart";
+import { ResultShareActions } from "./ResultShareActions";
+import type { InputValues } from "./InputStep";
 
 interface Alternative {
   product: BatterySpec;
@@ -48,6 +50,7 @@ interface Props {
   alternatives: Alternative[] | null;
   pvAlternatives: PvAlternative[] | null;
   branding: Branding;
+  inputValues: InputValues | null;
   leadsEnabled: boolean;
   onSubmitLead: (contact: LeadContact) => Promise<void>;
   onBack: () => void;
@@ -84,6 +87,7 @@ export function ResultStep({
   alternatives,
   pvAlternatives,
   branding,
+  inputValues,
   leadsEnabled,
   onSubmitLead,
   onBack,
@@ -102,9 +106,12 @@ export function ResultStep({
         <button type="button" className="bc-back" onClick={onBack}>
           <span aria-hidden="true">←</span> Ret indtastning
         </button>
-        <button type="button" className="bc-print-button" onClick={() => window.print()}>
-          Udskriv resultat
-        </button>
+        <ResultShareActions
+          result={result}
+          battery={battery}
+          branding={branding}
+          inputValues={inputValues}
+        />
       </div>
 
       <h3 className="bc-result-heading" id="bc-result-heading" tabIndex={-1}>

@@ -1,0 +1,404 @@
+/* Result sharing: in-widget action buttons (bc-share-*) and the portalled,
+   print-optimised report (bcr-*). The report lives outside .bc-root (it is
+   portalled to <body>), so it defines its own tokens. */
+
+.bc-share {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bc-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.bc-share-status {
+  font-size: 12px;
+  color: var(--bc-text-2);
+  text-align: right;
+  max-width: 100%;
+}
+
+.bc-share-status:empty {
+  display: none;
+}
+
+.bc-share-status label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+
+.bc-share-url {
+  font-size: 12px;
+  width: 280px;
+  max-width: 100%;
+}
+
+@media (max-width: 480px) {
+  .bc-result-actions {
+    flex-wrap: wrap;
+  }
+  .bc-share,
+  .bc-share-actions {
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 100%;
+  }
+  .bc-share-actions .bc-print-button {
+    flex: 1 1 auto;
+    padding: 8px 10px;
+  }
+  .bc-share-status {
+    text-align: left;
+  }
+}
+
+/* ---- report overlay (screen) ------------------------------------------- */
+
+.bcr-overlay {
+  --bcr-primary: #1d7a5f;
+  --bcr-text: #111111;
+  --bcr-text-2: #4a4945;
+  --bcr-rule: #d9d8d2;
+  --bcr-soft: #f5f4f0;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  overflow: auto;
+  background: rgba(40, 40, 38, 0.72);
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: var(--bcr-text);
+  line-height: 1.45;
+  outline: none;
+}
+
+.bcr-overlay *,
+.bcr-overlay *::before,
+.bcr-overlay *::after {
+  box-sizing: border-box;
+}
+
+@media screen {
+  body.bc-report-open {
+    overflow: hidden;
+  }
+}
+
+.bcr-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  background: #ffffff;
+  border-bottom: 1px solid var(--bcr-rule);
+}
+
+.bcr-toolbar-hint {
+  font-size: 13px;
+  color: var(--bcr-text-2);
+}
+
+.bcr-toolbar-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.bcr-btn {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--bcr-rule);
+  background: #ffffff;
+  color: var(--bcr-text);
+  cursor: pointer;
+}
+
+.bcr-btn--primary {
+  background: var(--bcr-primary);
+  border-color: var(--bcr-primary);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* ---- the report page --------------------------------------------------- */
+
+.bcr-page {
+  background: #ffffff;
+  color: var(--bcr-text);
+  width: 100%;
+  max-width: 210mm;
+  margin: 24px auto;
+  padding: 14mm 14mm 12mm;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
+  font-size: 14px;
+  overflow-wrap: break-word;
+}
+
+@media screen and (max-width: 600px) {
+  .bcr-page {
+    margin: 0;
+    padding: 20px 16px 24px;
+    box-shadow: none;
+    font-size: 13px;
+  }
+}
+
+.bcr-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.bcr-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.bcr-logo {
+  height: 40px;
+  width: auto;
+  max-width: 160px;
+  object-fit: contain;
+}
+
+.bcr-installer {
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.bcr-contact,
+.bcr-date {
+  font-size: 12px;
+  color: var(--bcr-text-2);
+}
+
+.bcr-date {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bcr-band {
+  height: 5px;
+  margin: 10px 0 16px;
+  border-radius: 3px;
+  background: var(--bcr-primary);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.bcr-title {
+  margin: 0 0 4px;
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.bcr-lead {
+  margin: 0 0 14px;
+  color: var(--bcr-text-2);
+}
+
+.bcr-warning {
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  border: 1.5px solid #b42318;
+  border-left-width: 5px;
+  border-radius: 4px;
+  font-size: 12.5px;
+}
+
+.bcr-section {
+  margin: 0 0 16px;
+}
+
+.bcr-section h2 {
+  margin: 0 0 8px;
+  padding-bottom: 3px;
+  font-size: 15px;
+  border-bottom: 2px solid var(--bcr-primary);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.bcr-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media screen and (max-width: 420px) {
+  .bcr-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.bcr-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--bcr-rule);
+  border-radius: 6px;
+}
+
+.bcr-kpi-label {
+  font-size: 11.5px;
+  color: var(--bcr-text-2);
+}
+
+.bcr-kpi-value {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.bcr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.bcr-table th,
+.bcr-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--bcr-rule);
+}
+
+.bcr-table tbody th {
+  font-weight: 400;
+  color: var(--bcr-text-2);
+}
+
+.bcr-kv tbody th {
+  width: 42%;
+}
+
+.bcr-compare thead th {
+  font-size: 12px;
+  border-bottom: 1.5px solid var(--bcr-text);
+}
+
+.bcr-compare td {
+  white-space: nowrap;
+}
+
+@media screen and (max-width: 600px) {
+  .bcr-compare td {
+    white-space: normal;
+  }
+}
+
+.bcr-note {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  color: var(--bcr-text-2);
+}
+
+.bcr-assumptions {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+
+.bcr-assumptions li {
+  margin-bottom: 3px;
+}
+
+.bcr-assumption--critical {
+  font-weight: 600;
+}
+
+.bcr-disclaimer {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--bcr-rule);
+  border-radius: 4px;
+  font-size: 11.5px;
+  color: var(--bcr-text-2);
+}
+
+.bcr-foot {
+  margin-top: 14px;
+  padding-top: 6px;
+  border-top: 1px solid var(--bcr-rule);
+  font-size: 10.5px;
+  color: var(--bcr-text-2);
+}
+
+/* ---- print ------------------------------------------------------------- */
+
+@media print {
+  /* While the report is open, print only the report: hide the host page. */
+  body.bc-report-open > *:not(.bc-report-portal) {
+    display: none !important;
+  }
+
+  body.bc-report-open {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .bcr-overlay {
+    position: static;
+    overflow: visible;
+    background: none;
+    --bcr-text-2: #333333;
+  }
+
+  .bcr-toolbar {
+    display: none !important;
+  }
+
+  .bcr-page {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+    font-size: 10.5pt;
+  }
+
+  .bcr-table {
+    font-size: 9.5pt;
+  }
+
+  .bcr-assumptions {
+    font-size: 9pt;
+  }
+
+  .bcr-avoid,
+  .bcr-kpi,
+  .bcr-table tr,
+  .bcr-assumptions li,
+  .bcr-disclaimer,
+  .bcr-warning {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .bcr-section h2 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+}

@@ -4,6 +4,7 @@ import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
 import { dkkPerYearInterval, paybackYearsText } from "./format";
 import { resolveSite } from "./postcode";
+import { decodeShareHash, fitToCatalog } from "./shareLink";
 import type {
   BatterySpec,
   PVProduct,
@@ -148,6 +149,13 @@ export function App({ tenantId, apiBase }: Props) {
   const [announcement, setAnnouncement] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
   const focusPending = useRef(false);
+  // Last submitted inputs: prefill the form on "Ret indtastning" and feed
+  // the share link / report. Never contains contact details.
+  const [lastValues, setLastValues] = useState<InputValues | null>(null);
+  const restoredFromHash = useRef(false);
+  // Bumped when inputs are restored from a share link, so the (kept-mounted)
+  // input form remounts with those values.
+  const [formKey, setFormKey] = useState(0);
 
   const loadCatalog = useCallback(() => {
     setCatalogError(null);
@@ -191,10 +199,26 @@ export function App({ tenantId, apiBase }: Props) {
     setPhase(next);
   }
 
+  // Shared link (#bc_v=1&…): restore the inputs once and recalculate.
+  // Bad/old/foreign hashes are ignored silently.
+  useEffect(() => {
+    if (!catalog || restoredFromHash.current) return;
+    restoredFromHash.current = true;
+    const decoded = decodeShareHash(window.location.hash);
+    const values = decoded ? fitToCatalog(decoded, catalog) : null;
+    if (values) {
+      setLastValues(values);
+      setFormKey((k) => k + 1);
+      void onSubmit(values);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalog]);
+
   const brandColor = catalog?.branding.primary_color ?? "#1d7a5f";
 
   async function onSubmit(values: InputValues): Promise<void> {
     if (!catalog) return;
+    setLastValues(values);
     try {
       const batteries = batteryCandidates(values, catalog);
       const pvs = pvCandidates(values, catalog);
@@ -311,8 +335,10 @@ export function App({ tenantId, apiBase }: Props) {
       {catalog ? (
         <div hidden={phase.step !== "input"}>
           <InputStep
+            key={formKey}
             products={catalog.products}
             pvProducts={catalog.pv_products}
+            initialValues={lastValues}
             onSubmit={onSubmit}
           />
         </div>
@@ -364,6 +390,7 @@ export function App({ tenantId, apiBase }: Props) {
           alternatives={phase.alternatives}
           pvAlternatives={phase.pvAlternatives}
           branding={catalog.branding}
+          inputValues={lastValues}
           leadsEnabled={catalog.leads_enabled}
           onSubmitLead={async (contact) => {
             await client.submitLead(contact, phase.result.input_echo, phase.result);

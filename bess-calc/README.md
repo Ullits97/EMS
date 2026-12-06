@@ -162,6 +162,19 @@ BESS_API_URL=http://localhost:8000 node widget/e2e/smoke.mjs
 Note: the happy path submits the lead form only empty (to check validation),
 so it never writes to the leads DB.
 
+### Result report and share link
+
+Result sharing (widget only, no backend involved):
+
+- **Gem / print rapport** opens an installer-branded, A4 print-optimised
+  report (`ResultReport.tsx`, `report.css`) and uses the browser's own
+  print-to-PDF; no PDF library. While it is open, the print stylesheet hides
+  the host page so only the report prints.
+- **Kopiér link til resultatet** copies the page URL with the form inputs in
+  the hash (`#bc_v=1&bc_pc=…`, see `shareLink.ts`). Opening it restores the
+  inputs and recalculates. Only inputs are encoded, never results or contact
+  details; malformed, old-version or catalog-mismatched hashes are ignored.
+
 ## Layout
 
 ```
