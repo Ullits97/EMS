@@ -1,0 +1,48 @@
+/* Opt-in strategy C card (components/OptimalDispatchCard.tsx). */
+.bc-optimal {
+  margin-top: 18px;
+  padding: 4px 14px 12px;
+  border: 1px dashed var(--bc-border);
+  border-radius: 10px;
+}
+
+.bc-optimal-intro {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--bc-text-2);
+  margin: 0 0 10px;
+}
+
+.bc-optimal .bc-table th,
+.bc-optimal .bc-table td {
+  white-space: normal;
+  vertical-align: top;
+}
+
+.bc-optimal .bc-table td:first-child {
+  color: var(--bc-text-2);
+  width: 26%;
+}
+
+.bc-optimal .bc-table th:last-child,
+.bc-optimal .bc-table td:last-child {
+  background: rgba(29, 122, 95, 0.06);
+}
+
+@media (max-width: 420px) {
+  .bc-optimal {
+    padding: 2px 8px 10px;
+  }
+  .bc-optimal .bc-table {
+    font-size: 12px;
+  }
+  .bc-optimal .bc-table th,
+  .bc-optimal .bc-table td {
+    padding: 6px 4px;
+  }
+  /* Phone: standard control is in the comparison table above; keep B vs C. */
+  .bc-optimal .bc-table th:nth-child(2),
+  .bc-optimal .bc-table td:nth-child(2) {
+    display: none;
+  }
+}

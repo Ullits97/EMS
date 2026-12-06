@@ -3,6 +3,7 @@ import { ApiClient } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
 import { mapPostcode } from "./postcode";
+import { OPTIMAL_STRATEGIES } from "./optimalTypes";
 import type {
   BatterySpec,
   PVProduct,
@@ -142,7 +143,10 @@ export function App({ tenantId, apiBase }: Props) {
 
       if (combos.length === 1) {
         const { battery, pv } = combos[0];
-        const result = await client.simulate(buildRequest(values, battery, pv.spec));
+        const result = await client.simulate(
+          buildRequest(values, battery, pv.spec),
+          catalog.optimal_dispatch ? OPTIMAL_STRATEGIES : undefined, // opt-in strategy C
+        );
         setPhase({ step: "result", result, battery, alternatives: null, pvAlternatives: null });
         return;
       }
@@ -170,9 +174,14 @@ export function App({ tenantId, apiBase }: Props) {
               .map((r) => ({ product: r.pv.product!, result: r.result }))
           : null;
 
+      // Opt-in strategy C: only the winning combination is re-run with it.
+      const bestResult = catalog.optimal_dispatch
+        ? await client.simulate(buildRequest(values, best.battery, best.pv.spec), OPTIMAL_STRATEGIES)
+        : best.result;
+
       setPhase({
         step: "result",
-        result: best.result,
+        result: bestResult,
         battery: best.battery,
         alternatives,
         pvAlternatives,

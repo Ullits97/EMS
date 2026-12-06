@@ -1,5 +1,7 @@
 // Mirrors the engine's pydantic models (engine/src/besscalc/models.py).
 
+import type { OptimalDispatchReport } from "./optimalTypes";
+
 export interface BatterySpec {
   name: string;
   capacity_kwh: number;
@@ -81,6 +83,7 @@ export interface SimulationResult {
   cost_without_pv_dkk_year1: number;
   pv_economics: PVEconomics | null;
   package_economics: PackageEconomics | null;
+  optimal_dispatch?: OptimalDispatchReport; // opt-in strategy C (tenant flag)
 }
 
 export interface Branding {
@@ -106,6 +109,7 @@ export interface TenantCatalog {
   products: BatterySpec[];
   pv_products: PVProduct[];
   leads_enabled: boolean;
+  optimal_dispatch?: boolean; // opt-in strategy C (present only when enabled)
 }
 
 export interface LeadContact {
