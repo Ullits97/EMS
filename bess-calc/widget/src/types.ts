@@ -1,4 +1,5 @@
 // Mirrors the engine's pydantic models (engine/src/besscalc/models.py).
+import type { CapacityTariffRequest, CapacityTariffResult } from "./capacityTariff";
 
 export interface BatterySpec {
   name: string;
@@ -25,6 +26,7 @@ export interface SimulationRequest {
   consumption: { annual_kwh: number; profile: string };
   site: { price_area: "DK1" | "DK2"; dso: string };
   scenario: { tax_scenario: string };
+  capacity_tariff?: CapacityTariffRequest; // optional effektbetaling scenario
 }
 
 export interface SavingsBreakdown {
@@ -81,6 +83,7 @@ export interface SimulationResult {
   cost_without_pv_dkk_year1: number;
   pv_economics: PVEconomics | null;
   package_economics: PackageEconomics | null;
+  capacity_tariff?: CapacityTariffResult; // present only when requested
 }
 
 export interface Branding {
@@ -106,6 +109,8 @@ export interface TenantCatalog {
   products: BatterySpec[];
   pv_products: PVProduct[];
   leads_enabled: boolean;
+  capacity_tariff_scenarios?: boolean; // tenant opt-in, absent when off
+  capacity_tariff_design?: string;
 }
 
 export interface LeadContact {

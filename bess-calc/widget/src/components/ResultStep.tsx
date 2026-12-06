@@ -26,6 +26,7 @@ import { SystemComparisonTable } from "./SystemComparisonTable";
 import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
+import { CapacityTariffNote } from "./CapacityTariffNote";
 
 interface Alternative {
   product: BatterySpec;
@@ -167,6 +168,8 @@ export function ResultStep({
           </span>
         </div>
       </div>
+
+      <CapacityTariffNote scenario={result.capacity_tariff} />
 
       <h3 className="bc-section-title">Sådan hænger tallene sammen (år 1)</h3>
       <WorkedExample strategy={strategyB} />

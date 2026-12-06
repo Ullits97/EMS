@@ -3,6 +3,7 @@ import { ApiClient } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
 import { mapPostcode } from "./postcode";
+import { capacityTariffAvailable, withCapacityTariff } from "./capacityTariff";
 import type {
   BatterySpec,
   PVProduct,
@@ -142,7 +143,9 @@ export function App({ tenantId, apiBase }: Props) {
 
       if (combos.length === 1) {
         const { battery, pv } = combos[0];
-        const result = await client.simulate(buildRequest(values, battery, pv.spec));
+        const result = await client.simulate(
+          withCapacityTariff(buildRequest(values, battery, pv.spec), catalog, values.capacityTariff),
+        );
         setPhase({ step: "result", result, battery, alternatives: null, pvAlternatives: null });
         return;
       }
@@ -169,6 +172,13 @@ export function App({ tenantId, apiBase }: Props) {
               .filter((r) => r.battery === best.battery)
               .map((r) => ({ product: r.pv.product!, result: r.result }))
           : null;
+
+      // Optional effektbetaling scenario: re-run only the winner with it.
+      if (values.capacityTariff && capacityTariffAvailable(catalog)) {
+        best.result = await client.simulate(
+          withCapacityTariff(best.result.input_echo, catalog, true),
+        );
+      }
 
       setPhase({
         step: "result",
@@ -206,6 +216,7 @@ export function App({ tenantId, apiBase }: Props) {
           products={catalog.products}
           pvProducts={catalog.pv_products}
           onSubmit={onSubmit}
+          showCapacityTariff={capacityTariffAvailable(catalog)}
         />
       ) : null}
 
