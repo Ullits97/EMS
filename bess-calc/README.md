@@ -90,6 +90,28 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
   mail server. If `SMTP_HOST` is unset, sending is skipped (logged) rather
   than failing the request, so local dev/demo works without a real mailbox.
 
+### Installer leads inbox (`/admin`)
+
+`GET /admin` serves a self-contained Danish page (`api/static/admin.html`, no
+build step). The installer enters tenant id + leads key (kept in
+`sessionStorage` only, i.e. forgotten when the tab closes) and gets a
+sortable/filterable lead table, counts (this month, per status, average
+expected savings), a detail panel with status workflow
+(Ny/Kontaktet/Tilbud sendt/Vundet/Tabt) + internal note, and CSV export.
+Backing endpoints, all behind the same `X-Leads-Key` check
+(`require_leads_key` in `api/main.py`):
+
+- `PATCH /api/v1/tenants/<id>/leads/<lead_id>` — body `{"status": ..., "note": ...}`
+  (either or both; status ∈ `new|contacted|offer_sent|won|lost`, note ≤ 4000 chars).
+- `GET /api/v1/tenants/<id>/leads.csv` — Danish-Excel CSV (UTF-8 BOM, `;`
+  separator, decimal comma). Text cells starting with `= + - @` (or tab/CR)
+  are prefixed with `'` to block formula injection — so e.g. a phone
+  number entered as `+45…` exports as `'+45…`.
+
+The `status`/`note`/`updated_at` columns are added to existing `leads.db`
+files automatically on first connect (`ALTER TABLE … ADD COLUMN`); old rows
+read as status `new`.
+
 ## Open items for the product owner (SPEC §14)
 
 - Populate real tariff rates (`tariffs.yaml`) and elafgift values (`taxes.yaml`) — all marked `TODO verify`.
