@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { mapPostcode } from "../postcode";
+import { DSOS, lookupPostcode, resolveSite } from "../postcode";
 import type { BatterySpec, PVProduct } from "../types";
 import { InfoTooltip } from "./InfoTooltip";
 
 export interface InputValues {
   postcode: number;
+  dsoOverride?: string; // DSO id from the postcode dataset; undefined = postcode default
   annualKwh: number;
   profile: string;
   hasPv: boolean;
@@ -34,6 +35,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
   const catalogPv = pvProducts.length > 0;
 
   const [postcodeText, setPostcodeText] = useState("");
+  const [dsoOverride, setDsoOverride] = useState("");
   const [presetIndex, setPresetIndex] = useState(1);
   const [customKwh, setCustomKwh] = useState<string>("");
   const [showCustomKwh, setShowCustomKwh] = useState(false);
@@ -46,7 +48,8 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
   const [batteryPrice, setBatteryPrice] = useState("");
 
   const postcode = parseInt(postcodeText, 10);
-  const site = Number.isFinite(postcode) ? mapPostcode(postcode) : null;
+  const site = Number.isFinite(postcode) ? resolveSite(postcode, dsoOverride || null) : null;
+  const defaultDso = site ? lookupPostcode(postcode)?.dso : undefined;
   const postcodeInvalid = postcodeText.length === 4 && !site;
 
   const preset = HOUSEHOLD_PRESETS[presetIndex];
@@ -81,6 +84,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
       batteryName !== "auto" && batteryPrice ? parseFloat(batteryPrice) : undefined;
     onSubmit({
       postcode,
+      dsoOverride: dsoOverride || undefined,
       annualKwh,
       profile: preset.profile,
       hasPv,
@@ -113,11 +117,49 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
             maxLength={4}
             placeholder="fx 8000"
             value={postcodeText}
-            onChange={(e) => setPostcodeText(e.target.value.replace(/\D/g, ""))}
+            onChange={(e) => {
+              setPostcodeText(e.target.value.replace(/\D/g, ""));
+              setDsoOverride("");
+            }}
           />
           {site ? <p className="bc-hint">Netområde: {site.label}</p> : null}
+          {site?.note ? (
+            <p
+              className="bc-hint"
+              role="status"
+              style={{ borderLeft: "2px solid var(--bc-warning)", paddingLeft: 8 }}
+            >
+              {site.note}
+            </p>
+          ) : null}
           {postcodeInvalid ? <p className="bc-error">Ukendt postnummer.</p> : null}
         </div>
+
+        {site && defaultDso ? (
+          <div className="bc-field">
+            <label className="bc-label" htmlFor="bc-dso">
+              Netselskab
+              <InfoTooltip id="bc-tip-dso" label="Forklaring: netselskab">
+                Netselskabet er gættet ud fra postnummeret og kan være forkert nær
+                grænserne mellem netområder. Du finder dit netselskab på elregningen.
+              </InfoTooltip>
+            </label>
+            <select
+              id="bc-dso"
+              className="bc-input"
+              value={dsoOverride}
+              onChange={(e) => setDsoOverride(e.target.value)}
+            >
+              <option value="">Ud fra postnummer ({defaultDso.name})</option>
+              {DSOS.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                  {d.tariff ? "" : " (tilnærmet)"}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
 
         <div className="bc-field">
           <label className="bc-label" htmlFor="bc-household">

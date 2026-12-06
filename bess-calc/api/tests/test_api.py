@@ -120,6 +120,9 @@ def test_simulate_unknown_tenant_404():
         lambda b: b["request"]["consumption"].update(profile="party"),
         lambda b: b["request"].pop("battery"),
         lambda b: b["request"]["scenario"].update(tax_scenario="fantasy"),
+        lambda b: b["request"]["site"].update(dso_display_name=""),
+        lambda b: b["request"]["site"].update(dso_display_name="x" * 61),
+        lambda b: b["request"]["site"].update(dso_display_name="<script>alert(1)</script>"),
     ],
 )
 def test_simulate_validation_422(mutate):
@@ -142,3 +145,39 @@ def test_simulate_no_pv():
     assert resp.status_code == 200
     a = resp.json()["strategies"]["self_consumption"]
     assert a["year1"]["savings_total_dkk"] == pytest.approx(0.0, abs=1.0)
+
+
+def _dso_assumption(body: dict) -> str:
+    resp = client.post("/api/v1/simulate", json=body)
+    assert resp.status_code == 200
+    return next(a for a in resp.json()["assumptions"] if a.startswith("Netselskab:"))
+
+
+def test_simulate_dso_default_assumption_unchanged():
+    line = _dso_assumption(VALID_BODY)
+    assert line.startswith("Netselskab: N1, tarifversion")
+    assert "tilnærmet" not in line
+
+
+def test_simulate_dso_display_name_names_real_dso_and_approximation():
+    import copy
+
+    body = copy.deepcopy(VALID_BODY)
+    body["request"]["site"]["dso_display_name"] = "Trefor El-net"
+    line = _dso_assumption(body)
+    assert "Trefor El-net er ikke med i beregneren endnu" in line
+    assert "tilnærmet med satserne for N1" in line
+    assert "ikke verificeret" in line
+    baseline = client.post("/api/v1/simulate", json=VALID_BODY).json()
+    approx = client.post("/api/v1/simulate", json=body).json()
+    assert approx["strategies"] == baseline["strategies"]
+    assert approx["input_echo"]["site"]["dso_display_name"] == "Trefor El-net"
+
+
+def test_simulate_dso_display_name_matching_catalog_is_not_an_approximation():
+    import copy
+
+    body = copy.deepcopy(VALID_BODY)
+    body["request"]["site"]["dso_display_name"] = "n1"
+    line = _dso_assumption(body)
+    assert line.startswith("Netselskab: N1, tarifversion")

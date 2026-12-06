@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiClient } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
-import { mapPostcode } from "./postcode";
+import { resolveSite } from "./postcode";
 import type {
   BatterySpec,
   PVProduct,
@@ -37,12 +37,16 @@ function buildRequest(
   battery: BatterySpec,
   pv: PVSpec | null,
 ): SimulationRequest {
-  const site = mapPostcode(values.postcode)!;
+  const site = resolveSite(values.postcode, values.dsoOverride)!;
   return {
     battery,
     pv,
     consumption: { annual_kwh: values.annualKwh, profile: values.profile },
-    site: { price_area: site.price_area, dso: site.dso },
+    site: {
+      price_area: site.price_area,
+      dso: site.dso,
+      ...(site.approximated ? { dso_display_name: site.dsoName } : {}),
+    },
     scenario: { tax_scenario: "low_2026_27" },
   };
 }

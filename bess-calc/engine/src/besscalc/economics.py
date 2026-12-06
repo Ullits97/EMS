@@ -190,9 +190,19 @@ def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]
             "ADVARSEL: Referencedata er syntetiske pladsholdere — kør ingestion-scripts "
             "med rigtige data, før resultater vises eksternt."
         )
+    tariff_version = f"tarifversion {tariff_meta.get('version_date', 'ukendt')}" + (
+        " (satser ikke verificeret)." if not tariff_meta.get("verified") else "."
+    )
+    actual_dso = request.site.dso_display_name
+    if actual_dso and actual_dso.strip().casefold() != dso_name.casefold():
+        dso_line = (
+            f"Netselskab: {actual_dso.strip()} er ikke med i beregneren endnu — tarifferne er "
+            f"tilnærmet med satserne for {dso_name}, {tariff_version}"
+        )
+    else:
+        dso_line = f"Netselskab: {dso_name}, {tariff_version}"
     assumptions += [
-        f"Netselskab: {dso_name}, tarifversion {tariff_meta.get('version_date', 'ukendt')}"
-        + (" (satser ikke verificeret)." if not tariff_meta.get("verified") else "."),
+        dso_line,
         f"Afgiftsscenarie: {request.scenario.tax_scenario} med årsindekseret elafgift; "
         f"moms {taxes['vat_rate'] * 100:.0f}% på hele købsprisen (satser ikke verificeret).",
         f"Elaftale: spotpris + {request.site.supplier_markup_dkk_kwh * 100:.1f} øre/kWh "
