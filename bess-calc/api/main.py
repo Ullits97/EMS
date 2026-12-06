@@ -56,7 +56,7 @@ from fastapi import (
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_serializer, model_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -71,6 +71,7 @@ from .leads import (
     update_lead,
 )
 from .notifications import send_lead_notification
+from .observability import install_observability
 from .ratelimit import RateLimiter, retry_after_header
 from .settings import RateLimit, Settings
 from .simcache import SimulationCache, cache_key, data_fingerprint
@@ -379,6 +380,24 @@ class TenantCatalog(BaseModel):
     # embed div sets data-lang, and offers a toggle when `languages` has >1.
     default_language: Language = DEFAULT_LANGUAGE
     languages: list[Language] = [DEFAULT_LANGUAGE]
+    # --- opt-in feature flags: each is serialized only when the tenant turned
+    # it on (None/False is dropped), so the catalog of a tenant with every
+    # feature off is byte-identical to the base response.
+    analytics: bool | None = None  # observability hook
+
+    @model_serializer(mode="wrap")
+    def _omit_features_unless_on(self, handler):
+        data = handler(self)
+        for key in OPTIONAL_CATALOG_FEATURES:
+            if not data.get(key):
+                data.pop(key, None)
+        return data
+
+
+# Catalog keys omitted unless truthy (see TenantCatalog).
+OPTIONAL_CATALOG_FEATURES: tuple[str, ...] = (
+    "analytics",  # observability hook
+)
 
 
 class LeadCreated(BaseModel):
@@ -546,6 +565,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             expose_headers=["Retry-After", "X-Cache"],
             max_age=600,
         )
+    install_observability(app)  # observability hook (opt-in logs/metrics/analytics)
 
     def simulate_one(
         request: SimulationRequest,
@@ -618,6 +638,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             products=cfg.products,
             pv_products=cfg.pv_products,
             leads_enabled=cfg.leads_enabled,
+            analytics=cfg.analytics or None,  # observability hook
             default_language=cfg.default_language,
             languages=cfg.ui_languages,
         )

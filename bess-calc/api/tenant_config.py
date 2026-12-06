@@ -159,6 +159,8 @@ class TenantConfig(BaseModel):
     languages: list[Language] = []
     # embed-options hook: optional frame-ancestors allowlist for /embed/{tenant}
     embed: EmbedConfig | None = None
+    # observability hook: anonymous widget funnel counts (api/observability.py)
+    analytics: bool = False
 
     @field_validator("allowed_origins")
     @classmethod

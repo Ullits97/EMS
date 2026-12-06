@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useFunnelAnalytics } from "./analytics"; // observability hook
 import { ApiClient, errorMessage } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
@@ -159,6 +160,7 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
   // input form remounts with those values.
   const [formKey, setFormKey] = useState(0);
   const [langChoice, setLangChoice] = useState<Lang | undefined>(embedLang);
+  const funnel = useFunnelAnalytics(apiBase, tenantId, catalog, phase.step); // observability hook
 
   // data-lang (or the user's toggle) > tenant default_language > "da".
   const tenantLang = catalog?.default_language;
@@ -314,6 +316,7 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
       ref={rootRef}
       lang={lang}
       style={{ ["--bc-primary" as string]: brandColor }}
+      onFocusCapture={funnel.onFocusCapture} // observability hook
     >
       <header className="bc-header">
         {catalog?.branding.logo_url ? (
@@ -429,6 +432,7 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
           leadsEnabled={catalog.leads_enabled}
           onSubmitLead={async (contact) => {
             await client.submitLead(contact, phase.result.input_echo, phase.result);
+            funnel.track("lead_submitted");
           }}
           onBack={() => {
             setAnnouncement("");

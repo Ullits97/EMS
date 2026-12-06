@@ -5,6 +5,9 @@ data/raw/*
 # Lead-capture DB contains customer PII — local state only, never committed.
 data/leads.db
 
+# Funnel analytics counts (anonymous, but local runtime state).
+data/analytics.db
+
 widget/node_modules/
 
 # Commit the built widget bundle so the demo runs without a Node toolchain;

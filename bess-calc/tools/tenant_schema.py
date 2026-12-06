@@ -92,6 +92,7 @@ KNOWN_TOP_KEYS = {
     "default_language",
     "languages",
     "embed",  # embed-options: frame-ancestors allowlist (api/embed.py)
+    "analytics",  # observability: anonymous funnel counts
 }
 # api_key (plain text) is still accepted by the API for backwards
 # compatibility but flagged: committed config should hold api_key_sha256
