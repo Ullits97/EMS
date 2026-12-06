@@ -69,7 +69,11 @@ def test_disclaimer_unchanged():
 # Danish texts frozen from the engine as it was just before the catalogue took
 # over the degradation, consumption, sizing-hint, DSO-approximation, escalation
 # and sensitivity strings (generated once from that code; never regenerate it
-# from the current engine, or the test becomes a tautology).
+# from the current engine, or the test becomes a tautology). Merging
+# real-data-readiness then applied that branch's intended Danish changes to
+# it: the ADVARSEL line became its consolidated data-quality line (computed
+# with the branch's own pre-catalogue provenance.py) and the per-line
+# "(satser ikke verificeret)" suffixes on DSO/tax lines were dropped.
 LEGACY = json.loads(
     (Path(__file__).parent / "legacy_danish_texts.json").read_text(encoding="utf-8")
 )

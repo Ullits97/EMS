@@ -32,21 +32,30 @@ TEXTS: dict[str, dict[str, str]] = {
         "unknown_source": "ukendt kilde",
         "unknown_version": "ukendt",
         "reference_year": "Referenceår for priser og profiler: {year} ({source}).",
-        "synthetic_warning": (
-            "ADVARSEL: Referencedata er syntetiske pladsholdere — kør ingestion-scripts "
-            "med rigtige data, før resultater vises eksternt."
+        # Consolidated data-quality line (provenance.data_quality_note).
+        "dq_part_synthetic": "referencedata (spotpriser og solprofiler) er syntetiske pladsholdere",
+        "dq_part_unverified": (
+            "{unverified} af {used} anvendte tarif- og afgiftssatser er ikke "
+            "verificeret mod officielle kilder"
         ),
-        "dso": "Netselskab: {dso_name}, tarifversion {version}{verified_suffix}",
-        "dso_suffix_unverified": " (satser ikke verificeret).",
-        "dso_suffix_verified": ".",
+        "dq_part_outside": (
+            "{count} satser er ikke gyldige for simuleringsår {years} og er fremskrevet uændret"
+        ),
+        "dq_synthetic": (
+            "ADVARSEL om datagrundlaget: {details}. Kør ingestion-scripts med rigtige data, "
+            "før resultater vises eksternt."
+        ),
+        "dq_unverified": "Datagrundlag: {details}.",
+        "dq_note": "Bemærk: {details}.",
+        "dso": "Netselskab: {dso_name}, tarifversion {version}.",
         "tax_scenario": (
             "Afgiftsscenarie: {scenario} med årsindekseret elafgift; "
-            "moms {vat_pct:.0f}% på hele købsprisen (satser ikke verificeret)."
+            "moms {vat_pct:.0f}% på hele købsprisen."
         ),
         "contract": "Elaftale: spotpris + {markup_ore:.1f} øre/kWh leverandørtillæg.",
         "dso_approximated": (
             "Netselskab: {actual_dso} er ikke med i beregneren endnu — tarifferne er "
-            "tilnærmet med satserne for {dso_name}, tarifversion {version}{verified_suffix}"
+            "tilnærmet med satserne for {dso_name}, tarifversion {version}."
         ),
         "consumption": (
             "Forbrugsprofil: '{profile}' ({annual_kwh} kWh/år), standardiseret "
@@ -170,21 +179,32 @@ TEXTS: dict[str, dict[str, str]] = {
         "unknown_source": "unknown source",
         "unknown_version": "unknown",
         "reference_year": "Reference year for prices and profiles: {year} ({source}).",
-        "synthetic_warning": (
-            "WARNING: Reference data are synthetic placeholders — run the ingestion scripts "
-            "with real data before showing results externally."
+        "dq_part_synthetic": (
+            "the reference data (spot prices and solar profiles) are synthetic placeholders"
         ),
-        "dso": "Grid company: {dso_name}, tariff version {version}{verified_suffix}",
-        "dso_suffix_unverified": " (rates not verified).",
-        "dso_suffix_verified": ".",
+        "dq_part_unverified": (
+            "{unverified} of {used} tariff and tax rates used are not "
+            "verified against official sources"
+        ),
+        "dq_part_outside": (
+            "{count} rates are not valid for simulation years {years} and are carried "
+            "forward unchanged"
+        ),
+        "dq_synthetic": (
+            "WARNING about the data basis: {details}. Run the ingestion scripts with real data "
+            "before showing results externally."
+        ),
+        "dq_unverified": "Data basis: {details}.",
+        "dq_note": "Note: {details}.",
+        "dso": "Grid company: {dso_name}, tariff version {version}.",
         "tax_scenario": (
             "Tax scenario: {scenario} with year-indexed electricity tax; "
-            "VAT {vat_pct:.0f}% on the full purchase price (rates not verified)."
+            "VAT {vat_pct:.0f}% on the full purchase price."
         ),
         "contract": "Electricity contract: spot price + {markup_ore:.1f} øre/kWh supplier markup.",
         "dso_approximated": (
             "Grid company: {actual_dso} is not yet included in the calculator — tariffs are "
-            "approximated with the rates of {dso_name}, tariff version {version}{verified_suffix}"
+            "approximated with the rates of {dso_name}, tariff version {version}."
         ),
         "consumption": (
             "Consumption profile: '{profile}' ({annual_kwh} kWh/year), standardised "

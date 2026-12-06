@@ -41,14 +41,56 @@ def _load_yaml(name: str) -> dict:
         return yaml.safe_load(fh)
 
 
+# Provenance annotations carried next to config values (see provenance.py).
+PROVENANCE_KEYS = frozenset({"source", "valid_from", "valid_to", "verified", "note"})
+
+
+def strip_provenance(node, *, _top: bool = True):
+    """Value-only view of an annotated config tree.
+
+    - mappings of the form {value: x, source: ..., ...} collapse to x
+    - provenance keys (source/valid_from/valid_to/verified/note) are dropped
+    - top-level keys starting with "_" (YAML anchor holders) are dropped
+    - the top-level `meta` block is kept verbatim (legacy fields)
+
+    Plain legacy numbers pass through unchanged, so old and new schema both
+    load to the exact same numeric structure.
+    """
+    if isinstance(node, dict):
+        if "value" in node and set(node) - {"value"} <= PROVENANCE_KEYS:
+            return node["value"]
+        out = {}
+        for key, val in node.items():
+            if _top and isinstance(key, str) and key.startswith("_"):
+                continue
+            if _top and key == "meta":
+                out[key] = val
+                continue
+            if key in PROVENANCE_KEYS:
+                continue
+            out[key] = strip_provenance(val, _top=False)
+        return out
+    if isinstance(node, list):
+        return [strip_provenance(v, _top=False) for v in node]
+    return node
+
+
+@lru_cache(maxsize=None)
+def load_config_raw(name: str) -> dict:
+    """Annotated config incl. provenance fields (for provenance/check_config)."""
+    return _load_yaml(name)
+
+
 @lru_cache(maxsize=None)
 def load_tariffs() -> dict:
-    return _load_yaml("tariffs.yaml")
+    """Tariffs as plain numbers (provenance stripped)."""
+    return strip_provenance(load_config_raw("tariffs.yaml"))
 
 
 @lru_cache(maxsize=None)
 def load_taxes() -> dict:
-    return _load_yaml("taxes.yaml")
+    """Taxes as plain numbers (provenance stripped)."""
+    return strip_provenance(load_config_raw("taxes.yaml"))
 
 
 @lru_cache(maxsize=None)

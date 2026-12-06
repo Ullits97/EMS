@@ -25,6 +25,7 @@ from .models import (
     SimulationResult,
     StrategyEconomics,
 )
+from .provenance import data_quality_note
 from .simulate import LifetimeRaw, YearRun, make_strategies, simulate_lifetime
 from .texts import DEFAULT_LANGUAGE, format_decimal, format_number, normalize_language, text
 
@@ -332,14 +333,17 @@ def build_assumptions(
 
     source = meta.get("spot_source", t("unknown_source"))
     assumptions = [t("reference_year", year=raw.reference_year, source=source)]
-    if meta.get("synthetic"):
-        assumptions.append(t("synthetic_warning"))
+    # One consolidated line on synthetic data / unverified rates / rates
+    # extrapolated beyond their validity period (None when all is clean).
+    sim_years = range(raw.start_year, raw.start_year + request.battery.lifetime_years)
+    quality = data_quality_note(
+        request.site.dso, request.scenario.tax_scenario, sim_years, meta=meta, language=lang
+    )
+    if quality:
+        assumptions.append(quality)
     tariff = {
         "dso_name": dso_name,
         "version": tariff_meta.get("version_date", t("unknown_version")),
-        "verified_suffix": t(
-            "dso_suffix_verified" if tariff_meta.get("verified") else "dso_suffix_unverified"
-        ),
     }
     actual_dso = (request.site.dso_display_name or "").strip()
     if actual_dso and actual_dso.casefold() != dso_name.casefold():

@@ -2,23 +2,83 @@
 #
 # VALUES MARKED "TODO verify" MUST BE CHECKED AGAINST CURRENT LAW before
 # results are shown externally. (SPEC §6.5)
+#
+# Every value is a mapping {value, source, valid_from, valid_to, verified,
+# note?} — same provenance schema as tariffs.yaml (see the header there).
+# The engine's loader unwraps `value`, so prices.py only ever sees numbers.
+# URLs were written from memory without network access; confirm each one
+# when verifying (run `python tools/check_config.py`).
 
-vat_rate: 0.25 # applied to the full buy-side sum
+vat_rate: # fraction, applied to the full buy-side sum
+  value: 0.25
+  source: >-
+    Momsloven (lov om merværdiafgift) § 33, stk. 1 — 25 % af afgiftsgrundlaget,
+    https://www.retsinformation.dk/ (søg "momsloven"); see also
+    https://skat.dk/erhverv/moms
+  valid_from: "1992-01-01"
+  valid_to: null
+  verified: false
 
 # elafgift per scenario, year-indexed so a mid-horizon change is possible.
 # "default" applies to every simulation year not listed explicitly.
+_elafgift_sources:
+  reduced: &elafgift_reduced_src >-
+    Skatteministeriet: lov om ændring af lov om afgift af elektricitet
+    (midlertidig nedsættelse af elafgiften til EU's minimumssats, 0,8 øre/kWh,
+    i 2026 og 2027; jf. finanslovsaftalen for 2026),
+    https://skm.dk/ — rate table: "Satser og beløbsgrænser i lovgivningen —
+    Elafgiftsloven", https://skm.dk/tal-og-metode/satser/satser-og-beloebsgraenser-i-lovgivningen/elafgiftsloven
+  statutory: &elafgift_statutory_src >-
+    Skatteministeriet: "Satser og beløbsgrænser i lovgivningen — Elafgiftsloven"
+    (almindelig sats, lov om afgift af elektricitet § 6),
+    https://skm.dk/tal-og-metode/satser/satser-og-beloebsgraenser-i-lovgivningen/elafgiftsloven
+
 elafgift_dkk_kwh:
   low_2026_27:
-    2026: 0.0080 # TODO verify: politically reduced rate 2026
-    2027: 0.0080 # TODO verify: politically reduced rate 2027
-    default: 0.7616 # TODO verify: normalized statutory rate from 2028
+    2026:
+      value: 0.0080 # TODO verify: politically reduced rate 2026
+      source: *elafgift_reduced_src
+      valid_from: "2026-01-01"
+      valid_to: "2026-12-31"
+      verified: false
+    2027:
+      value: 0.0080 # TODO verify: politically reduced rate 2027
+      source: *elafgift_reduced_src
+      valid_from: "2027-01-01"
+      valid_to: "2027-12-31"
+      verified: false
+    default:
+      value: 0.7616 # TODO verify: normalized statutory rate from 2028
+      source: *elafgift_statutory_src
+      valid_from: "2028-01-01"
+      valid_to: null
+      verified: false
+      note: >-
+        Placeholder at the 2024 general rate; the rate that applies when the
+        temporary reduction expires (and its indexation) must be confirmed.
   normalized_post_2027:
-    default: 0.7616 # TODO verify: full statutory rate all years
+    default:
+      value: 0.7616 # TODO verify: full statutory rate all years
+      source: *elafgift_statutory_src
+      valid_from: null
+      valid_to: null
+      verified: false
+      note: >-
+        Counterfactual scenario (no temporary reduction): statutory general
+        rate applied to every simulation year.
 
 # Sell side: sell_price = spot - feed_in_fees.
 # No elafgift or VAT on revenue for private prosumers.
 # TODO verify: current prosumer feed-in fee levels and tax treatment.
-feed_in_fees_dkk_kwh: 0.009 # TODO verify (Energinet indfoedningstarif + balancing)
+feed_in_fees_dkk_kwh:
+  value: 0.009 # TODO verify (Energinet indfoedningstarif + balancing)
+  source: >-
+    Energinet: "Aktuelle tariffer" — indfødningstarif og balancetarif for
+    produktion, https://energinet.dk/el/elmarkedet/tariffer/aktuelle-tariffer/
+    (plus the DSO's/supplier's own fees for small producers, if any)
+  valid_from: "2026-01-01"
+  valid_to: "2026-12-31"
+  verified: false
 
 # Informational only — engine does NOT compute income tax (SPEC §6.5).
 sell_side_note_da: >-

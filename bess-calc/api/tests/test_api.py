@@ -35,6 +35,29 @@ def test_health():
     resp = client.get("/health")
     assert resp.status_code == 200
     assert resp.json()["status"] == "ok"
+    data = resp.json()["data"]
+    assert data["synthetic"] is True  # committed reference data is a placeholder
+    assert data["config_unverified"] > 0 and data["config_verified"] == 0
+
+
+def test_data_status():
+    resp = client.get("/api/v1/data-status")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["synthetic"] is True
+    assert body["spot_data_years"] == [body["reference_year"]]
+    assert body["spot"]["DK1"]["rows"] in (35040, 35136)
+    assert body["config"]["total"] == body["config"]["verified"] + body["config"]["unverified"]
+    assert body["config"]["by_file"]["tariffs.yaml"]["total"] > 0
+    assert "spot_source" in body["reference_meta"]
+
+
+def test_data_status_without_reference_data(monkeypatch, tmp_path):
+    monkeypatch.setenv("BESSCALC_DATA_DIR", str(tmp_path))
+    body = client.get("/api/v1/data-status").json()
+    assert body["synthetic"] is True  # unknown provenance is reported pessimistically
+    assert body["spot"]["DK1"]["available"] is False
+    assert body["spot_data_years"] == []
 
 
 def test_catalog_contract():
@@ -194,8 +217,9 @@ def test_simulate_dso_display_name_names_real_dso_and_approximation():
     line = _dso_assumption(body)
     assert "Trefor El-net er ikke med i beregneren endnu" in line
     assert "tilnærmet med satserne for N1" in line
-    assert "ikke verificeret" in line
     baseline = client.post("/api/v1/simulate", json=VALID_BODY).json()
+    # Unverified rates are flagged once, in the consolidated data-quality line.
+    assert any("ikke verificeret" in a for a in baseline["assumptions"])
     approx = client.post("/api/v1/simulate", json=body).json()
     assert approx["strategies"] == baseline["strategies"]
     assert approx["input_echo"]["site"]["dso_display_name"] == "Trefor El-net"

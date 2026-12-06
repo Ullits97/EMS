@@ -9,7 +9,8 @@ end-user UI text is Danish.
 > are **synthetic placeholders** (flagged in `meta.json` and warned about in
 > every result). Run the ingestion scripts below on a machine with network
 > access, and populate the `TODO verify` tariff/tax rates in
-> `engine/src/besscalc/config/`, before showing results to anyone.
+> `engine/src/besscalc/config/`, before showing results to anyone — see
+> "Going live with real data" below.
 
 ## Quickstart
 
@@ -38,16 +39,67 @@ embeds the widget via the script-tag contract:
 <script src="http://localhost:8000/widget.js"></script>
 ```
 
-## Real data (one command each)
+## Going live with real data (one command)
+
+On a machine that can reach `api.energidataservice.dk` and
+`re.jrc.ec.europa.eu`:
 
 ```bash
-python ingestion/fetch_spot.py --year 2025   # Energi Data Service -> spot_dk1/dk2.parquet
-python ingestion/fetch_pv.py                 # PVGIS -> pv_profiles.parquet
-python ingestion/build_consumption.py        # synthetic standard profiles (offline)
+python tools/go_live.py --year 2025
 ```
 
-After replacing reference data, re-baseline the golden regression tests:
-`python engine/tests/update_goldens.py` and review the diff.
+It runs, stopping at the first failure:
+
+1. **fetch** — `ingestion/fetch_spot.py --year 2025` (Energi Data Service:
+   hourly `Elspotprices` + 15-min `DayAheadPrices`, merged, DKK/MWh → DKK/kWh)
+   and `ingestion/fetch_pv.py --year 2025` (PVGIS, UTC hours mapped onto the
+   reference year, hourly kWh split into quarters). Each download is
+   validated **before anything is written** (`ingestion/validation.py`):
+   35,040 / 35,136 15-min rows (8,760 / 8,784 hourly before upsampling), no
+   gaps/duplicates/NaN, DST days with 92/100 slots, DKK/kWh units, plausible
+   price range and PV yield/solar-noon timing. On success `meta.json` gets
+   `synthetic: false` (once *both* spot and PV are real), source URLs and
+   fetch timestamps; raw responses go to `data/raw/` (gitignored).
+2. **validate** — `ingestion/validate_reference.py` re-checks every committed
+   Parquet, their common year, and `meta.json`.
+3. **update goldens** — `engine/tests/update_goldens.py` (real data changes
+   the expected results; review the diff).
+4. **test** — `python -m pytest engine/tests api/tests -q`.
+5. **check config** — `tools/check_config.py --strict` fails until every
+   tariff/tax value is `verified: true` and unexpired.
+
+Consumption profiles are synthetic by design and built offline with
+`python ingestion/build_consumption.py` (base household, EV, heat pump); they
+are not part of `go_live.py`.
+
+`--skip-fetch` starts at step 2 (data fetched elsewhere); `--skip-goldens`,
+`--skip-tests` are also available. Then review
+`git diff engine/tests/golden_expected.json data/reference/` and commit.
+The steps can also be run individually with the commands above.
+
+### Tariff/tax provenance
+
+Every value in `engine/src/besscalc/config/{tariffs,taxes}.yaml` carries
+`source` (official publication + URL), `valid_from`, `valid_to` and
+`verified` (schema in the `tariffs.yaml` header; the engine loader strips
+these, so legacy plain numbers still load). All are `verified: false` and
+the URLs were written without network access. To verify: open the source,
+correct value/dates, set `verified: true` (DSO bands share one YAML anchor
+per price sheet), then
+
+```bash
+python tools/check_config.py            # list unverified / expired / source-less values
+python tools/check_config.py --strict   # exit 1 while anything is open (CI / go-live gate)
+```
+
+The engine adds **one** consolidated line to `assumptions[]` (Danish, or
+English with `language: "en"`; text in `texts.py`) when the reference data is
+synthetic (starts with `ADVARSEL` / `WARNING`), when used rates are
+unverified (`… ikke verificeret …` / `… not verified …`), or when a simulated year lies outside a
+rate's validity (rate extrapolated unchanged). `GET /health` includes a short
+`data` summary; `GET /api/v1/data-status` reports the full provenance
+(synthetic flag, `meta.json`, spot data years/rows per area, config
+verification counts by file).
 
 ## Price sensitivity
 
@@ -220,7 +272,8 @@ python -m http.server 8000 -d standalone/dist   # open http://localhost:8000/
 ```
 engine/      Python simulation engine (besscalc package + tests)
 data/        reference-year Parquets (committed) + raw downloads (ignored) + leads.db (local, ignored)
-ingestion/   one-off data-fetch/build scripts (runtime never calls the network)
+ingestion/   one-off data-fetch/build/validation scripts (runtime never calls the network)
+tools/       operator tools: check_config.py (provenance gate), go_live.py, new_tenant.py, validate_tenants.py
 api/         FastAPI app + per-tenant YAML config (api/tenants/<id>.yaml)
 widget/      React 18 + Vite embeddable widget + embed/demo.html
 standalone/  serverless browser demo: JS engine port, fetch shim, build script
@@ -319,7 +372,7 @@ read as status `new`.
 
 ## Open items for the product owner (SPEC §14)
 
-- Populate real tariff rates (`tariffs.yaml`) and elafgift values (`taxes.yaml`) — all marked `TODO verify`.
+- Populate real tariff rates (`tariffs.yaml`) and elafgift values (`taxes.yaml`) — all marked `TODO verify` / `verified: false`; `tools/check_config.py` lists them.
 - Verify the postcode → DSO mapping (`widget/scripts/build_postcodes.py`) and add tariffs for more DSOs.
 - Verify feed-in fees and prosumer sell-side tax treatment.
 - Replace synthetic reference data with a real reference year.

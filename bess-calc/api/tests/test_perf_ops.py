@@ -159,7 +159,7 @@ def test_health_degraded_when_data_missing(tmp_path, monkeypatch):
     body = client.get("/health").json()
     assert body["status"] == "degraded"
     assert "spot_dk1.parquet" in body["data"]["missing_files"]
-    assert body["data"]["synthetic"] is None
+    assert body["data"]["synthetic"] is True  # unknown provenance: reported pessimistically
 
 
 def test_health_degraded_on_invalid_tenant(tmp_path, monkeypatch):

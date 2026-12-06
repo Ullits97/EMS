@@ -14,6 +14,8 @@ Endpoints:
     GET  /api/v1/tenants/{tenant_id}/leads.csv        (X-Leads-Key)
     GET  /admin   installer leads inbox (static HTML, uses the endpoints above)
     GET  /health
+    GET  /api/v1/data-status   (data provenance: synthetic flag, spot years, config verification)
+    GET  /api/v1/data-status   (data provenance: synthetic flag, spot years, config verification)
 Plus a convenience static mount of the built widget + demo page when
 widget/dist exists (demo mode only).
 
@@ -38,6 +40,7 @@ from besscalc.models import (
     SimulationRequest,
     SimulationResult,
 )
+from besscalc.provenance import config_status, data_status
 from besscalc.sensitivity import run_simulation_with_sensitivity
 from besscalc.texts import DEFAULT_LANGUAGE, Language
 from fastapi import (
@@ -389,6 +392,10 @@ class DataStatus(BaseModel):
     pv_source: str | None = None
     updated_at: str | None = None
     missing_files: list[str] = []
+    # Tariff/tax provenance (config/*.yaml); full report at /api/v1/data-status.
+    config_verified: int = 0
+    config_unverified: int = 0
+    config_expired: int = 0
 
 
 class HealthResponse(BaseModel):
@@ -566,6 +573,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
         meta = load_reference_meta()
+        cfg = config_status()
         missing = [name for name in REFERENCE_FILES if not (data_dir() / name).exists()]
         try:
             tenant_count = len(validate_all_tenants())
@@ -575,17 +583,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             status="degraded" if missing or tenant_count < 0 else "ok",
             engine_version=ENGINE_VERSION,
             data=DataStatus(
-                synthetic=meta.get("synthetic"),
+                # Unknown provenance is reported pessimistically as synthetic.
+                synthetic=bool(meta.get("synthetic", True)),
                 reference_year=meta.get("reference_year"),
                 spot_source=meta.get("spot_source"),
                 pv_source=meta.get("pv_source"),
                 updated_at=meta.get("updated_at"),
                 missing_files=missing,
+                config_verified=cfg["verified"],
+                config_unverified=cfg["unverified"],
+                config_expired=cfg["expired"],
             ),
             demo_mode=settings.demo_mode,
             tenants=tenant_count,
             cache=app.state.sim_cache.stats(),
         )
+
+    @app.get("/api/v1/data-status")
+    def get_data_status() -> dict:
+        """Data provenance: synthetic flag + sources from data/reference/meta.json,
+        spot data years per price area, and tariff/tax verification counts."""
+        return data_status()
 
     @app.get(
         "/api/v1/tenants/{tenant_id}/catalog",
