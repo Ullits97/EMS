@@ -1,0 +1,104 @@
+name: bess-calc
+
+on:
+  push:
+    paths:
+      - "bess-calc/**"
+      - ".github/workflows/bess-calc.yml"
+  pull_request:
+    paths:
+      - "bess-calc/**"
+      - ".github/workflows/bess-calc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bess-calc-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: bess-calc
+
+jobs:
+  python:
+    name: Python (engine + API)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: ${{ github.workspace }}/bess-calc/engine/src
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            bess-calc/requirements.txt
+            bess-calc/requirements-dev.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Lint (ruff)
+        run: ruff check --output-format=github engine api ingestion
+      - name: Test with coverage
+        run: >-
+          python -m pytest engine/tests api/tests -q
+          --cov=besscalc --cov-report=term-missing --cov-fail-under=85
+
+  widget:
+    name: Widget (TypeScript)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: bess-calc/widget
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: bess-calc/widget/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Type-check
+        run: npx tsc --noEmit
+      - name: Unit tests (Vitest)
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Committed bundle is up to date
+        run: |
+          if ! git diff --quiet -- dist/widget.js; then
+            echo "::error file=bess-calc/widget/dist/widget.js::dist/widget.js is stale; run 'npm run build' in bess-calc/widget and commit the result."
+            git diff --stat -- dist/widget.js
+            exit 1
+          fi
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build image
+        run: docker build -t bess-calc:ci .
+      - name: Smoke test
+        run: |
+          docker run -d --name bess-calc -p 8000:8000 bess-calc:ci
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8000/health && break
+            sleep 1
+          done
+          curl -sf http://localhost:8000/health
+          curl -sf -o /dev/null http://localhost:8000/api/v1/tenants/demo/catalog
+          curl -sf -o /dev/null http://localhost:8000/demo
+          curl -sf -o /dev/null http://localhost:8000/widget.js
+          curl -sf -o /dev/null -X POST http://localhost:8000/api/v1/simulate \
+            -H 'Content-Type: application/json' \
+            --data '{"tenant_id":"demo","request":{"battery":{"name":"CI 10 kWh","capacity_kwh":10,"power_kw":5,"roundtrip_efficiency":0.92,"depth_of_discharge":0.9,"price_dkk_installed":52000},"consumption":{"annual_kwh":5500,"profile":"base"},"site":{"price_area":"DK1","dso":"n1"},"scenario":{"tax_scenario":"low_2026_27"}}}'
+      - name: Container logs
+        if: always()
+        run: docker logs bess-calc || true

@@ -1,0 +1,17 @@
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+**/*.egg-info
+.coverage
+htmlcov
+.venv
+widget/node_modules
+widget/dist
+data/raw
+data/leads.db
+engine/tests
+api/tests
+Dockerfile
+.dockerignore
+Makefile

@@ -14,7 +14,7 @@ end-user UI text is Danish.
 ## Quickstart
 
 ```bash
-# 1. Engine (Python 3.11+)
+# 1. Engine (Python 3.11+) — or `make install` for the pinned CI toolchain
 pip install -e engine[dev]
 
 # 2. Reference data (offline synthetic fallback; see "Real data" below)
@@ -53,9 +53,62 @@ After replacing reference data, re-baseline the golden regression tests:
 
 ```bash
 cd widget
-npm install
+npm ci
+npm test          # Vitest unit tests for the pure modules (src/*.test.ts)
 npm run build     # -> dist/widget.js (single IIFE bundle, committed)
 ```
+
+The build is byte-for-byte deterministic, so CI rebuilds the bundle and fails
+if the committed `dist/widget.js` differs: rebuild and commit it whenever you
+change widget source.
+
+## Developer tooling
+
+All commands run from `bess-calc/`. `make` (or `make help`) lists targets:
+
+| Target              | What it does                                                        |
+|---------------------|---------------------------------------------------------------------|
+| `make install`      | `pip install -r requirements-dev.txt` + `npm ci` in `widget/`       |
+| `make test`         | pytest for `engine/tests` and `api/tests`                           |
+| `make lint`         | `ruff check engine api ingestion`                                   |
+| `make cov`          | tests with coverage, fails under 85 % (`COV_MIN=…` to override)     |
+| `make goldens`      | re-baseline golden outputs (`engine/tests/update_goldens.py`)       |
+| `make widget`       | widget type-check + Vitest + build                                  |
+| `make widget-check` | `make widget`, then fail if the committed bundle is stale           |
+| `make demo`         | API + demo page with `--reload` on `PORT` (default 8000)            |
+| `make docker`       | build the `bess-calc` Docker image                                  |
+| `make ci`           | lint + cov + widget-check, i.e. what CI runs (minus Docker)         |
+
+The Makefile sets `PYTHONPATH=engine/src`, so the engine needn't be
+pip-installed; pass `PYTHON=/path/to/python` to use a specific interpreter.
+
+**Dependencies.** `requirements.txt` pins the runtime stack (engine + API,
+used by the Docker image); `requirements-dev.txt` adds pytest, coverage and
+ruff. `engine/pyproject.toml` keeps the looser ranges for the package itself.
+Lint rules are set explicitly in `ruff.toml` (E4/E7/E9/F, line length 100)
+so they don't drift with ruff's changing defaults.
+
+**CI.** `.github/workflows/bess-calc.yml` (repo root) runs on pushes and pull
+requests touching `bess-calc/**` with three jobs:
+
+- *Python 3.11*: ruff, then pytest with `--cov=besscalc --cov-fail-under=85`.
+- *Node 22 widget*: `npm ci`, `tsc --noEmit`, `npm test`, `npm run build`,
+  and a check that `widget/dist/widget.js` matches the fresh build.
+- *Docker*: builds the image and smoke-tests `/health`, the demo catalog,
+  `/demo`, `/widget.js` and one `/api/v1/simulate` call.
+
+**Docker.**
+
+```bash
+docker build -t bess-calc .
+docker run --rm -p 8000:8000 bess-calc     # http://localhost:8000/demo
+```
+
+The image is `python:3.11-slim` running uvicorn on port 8000 as a non-root
+user. It contains the engine, API, tenant configs, `data/reference` and a
+widget bundle built from source in a Node stage. Lead captures go to
+`/app/var/leads.db` (`BESSCALC_LEADS_DB`); mount a volume there to keep them.
+Override the reference data with `BESSCALC_DATA_DIR` plus a mounted volume.
 
 ## Layout
 
