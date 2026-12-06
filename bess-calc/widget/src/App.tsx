@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useFunnelAnalytics } from "./analytics";
 import { ApiClient } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
@@ -122,6 +123,7 @@ export function App({ tenantId, apiBase }: Props) {
   const [catalog, setCatalog] = useState<TenantCatalog | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ step: "input" });
+  const funnel = useFunnelAnalytics(apiBase, tenantId, catalog, phase.step); // opt-in analytics
 
   useEffect(() => {
     client
@@ -183,7 +185,7 @@ export function App({ tenantId, apiBase }: Props) {
   }
 
   return (
-    <div className="bc-root" style={{ ["--bc-primary" as string]: brandColor }}>
+    <div className="bc-root" style={{ ["--bc-primary" as string]: brandColor }} onFocusCapture={funnel.onFocusCapture}>
       <header className="bc-header">
         {catalog?.branding.logo_url ? (
           <img className="bc-logo" src={catalog.branding.logo_url} alt={catalog.branding.name} />
@@ -235,6 +237,7 @@ export function App({ tenantId, apiBase }: Props) {
           leadsEnabled={catalog.leads_enabled}
           onSubmitLead={async (contact) => {
             await client.submitLead(contact, phase.result.input_echo, phase.result);
+            funnel.track("lead_submitted");
           }}
           onBack={() => setPhase({ step: "input" })}
         />
