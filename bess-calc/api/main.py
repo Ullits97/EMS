@@ -8,7 +8,10 @@ Endpoints:
     POST /api/v1/simulate/batch
     GET  /api/v1/tenants/{tenant_id}/catalog
     POST /api/v1/tenants/{tenant_id}/leads
-    GET  /api/v1/tenants/{tenant_id}/leads   (X-Leads-Key)
+    GET  /api/v1/tenants/{tenant_id}/leads            (X-Leads-Key)
+    PATCH /api/v1/tenants/{tenant_id}/leads/{lead_id} (X-Leads-Key)
+    GET  /api/v1/tenants/{tenant_id}/leads.csv        (X-Leads-Key)
+    GET  /admin   installer leads inbox (static HTML, uses the endpoints above)
     GET  /health
 Plus a convenience static mount of the built widget + demo page when
 widget/dist exists (demo mode only).
@@ -21,6 +24,7 @@ from __future__ import annotations
 import logging
 import math
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -46,7 +50,15 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import tenant_config
-from .leads import LeadCreate, LeadSummary, create_lead, list_leads
+from .leads import (
+    LeadCreate,
+    LeadSummary,
+    LeadUpdate,
+    create_lead,
+    leads_to_csv,
+    list_leads,
+    update_lead,
+)
 from .notifications import send_lead_notification
 from .ratelimit import RateLimiter, retry_after_header
 from .settings import RateLimit, Settings
@@ -65,6 +77,7 @@ logger = logging.getLogger("bess-calc.api")
 
 WIDGET_DIST = Path(__file__).parent.parent / "widget" / "dist"
 DEMO_HTML = Path(__file__).parent.parent / "widget" / "embed" / "demo.html"
+ADMIN_HTML = Path(__file__).parent / "static" / "admin.html"
 
 REFERENCE_FILES = (
     "spot_dk1.parquet",
@@ -448,6 +461,32 @@ def _tenant(tenant_id: str) -> TenantConfig:
         raise ApiError(500, "Tenant-konfigurationen er ugyldig", code="tenant_config_error") from None
 
 
+def require_leads_key(request: Request, tenant_id: str, x_leads_key: str | None) -> TenantConfig:
+    """Single auth gate for every installer-facing leads endpoint: 404 on an
+    unknown tenant, 429 while the caller's IP is locked out after too many
+    failed attempts, 403 unless X-Leads-Key matches the tenant's key
+    (env var / SHA-256 digest, compared in constant time by
+    `LeadsConfig.check_key`). Keep all key handling in here so changes to
+    key storage touch one place."""
+    cfg = _tenant(tenant_id)
+    state = request.app.state
+    ip = client_ip(request, state.settings)
+    retry = state.limiter.blocked("leads_auth", ip, LEADS_AUTH_FAILURE_RATE)
+    if retry is not None:
+        raise ApiError(
+            429,
+            "For mange mislykkede forsøg. Prøv igen senere.",
+            headers={"Retry-After": retry_after_header(retry)},
+        )
+    if not (cfg.leads and cfg.leads.check_key(x_leads_key)):
+        state.limiter.hit("leads_auth", ip, LEADS_AUTH_FAILURE_RATE)
+        raise ApiError(403, "Manglende eller forkert X-Leads-Key")
+    return cfg
+
+
+LeadsKeyHeader = Annotated[str | None, Header(max_length=256)]
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
 
@@ -476,7 +515,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=origins,
-            allow_methods=["GET", "POST", "OPTIONS"],
+            allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
             allow_headers=["Content-Type", "X-Leads-Key"],
             expose_headers=["Retry-After", "X-Cache"],
             max_age=600,
@@ -611,22 +650,67 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def get_leads(
         tenant_id: str,
         request: Request,
-        x_leads_key: Annotated[str | None, Header(max_length=256)] = None,
+        x_leads_key: LeadsKeyHeader = None,
         limit: Annotated[int, Query(ge=1, le=5000)] = 500,
     ) -> list[LeadSummary]:
-        cfg = _tenant(tenant_id)
-        ip = client_ip(request, settings)
-        retry = app.state.limiter.blocked("leads_auth", ip, LEADS_AUTH_FAILURE_RATE)
-        if retry is not None:
-            raise ApiError(
-                429,
-                "For mange mislykkede forsøg. Prøv igen senere.",
-                headers={"Retry-After": retry_after_header(retry)},
-            )
-        if not (cfg.leads and cfg.leads.check_key(x_leads_key)):
-            app.state.limiter.hit("leads_auth", ip, LEADS_AUTH_FAILURE_RATE)
-            raise ApiError(403, "Manglende eller forkert X-Leads-Key")
+        require_leads_key(request, tenant_id, x_leads_key)
         return list_leads(tenant_id, limit=limit)
+
+    @app.patch(
+        "/api/v1/tenants/{tenant_id}/leads/{lead_id}",
+        response_model=LeadSummary,
+        responses=_responses(403, 404, 422, 429),
+    )
+    def patch_lead(
+        tenant_id: str,
+        lead_id: int,
+        update: LeadUpdate,
+        request: Request,
+        x_leads_key: LeadsKeyHeader = None,
+    ) -> LeadSummary:
+        require_leads_key(request, tenant_id, x_leads_key)
+        updated = update_lead(tenant_id, lead_id, update)
+        if updated is None:
+            raise ApiError(404, f"Ukendt lead: {lead_id}")
+        return updated
+
+    @app.get(
+        "/api/v1/tenants/{tenant_id}/leads.csv",
+        response_class=Response,
+        responses=_responses(403, 404, 429),
+    )
+    def export_leads_csv(
+        tenant_id: str,
+        request: Request,
+        x_leads_key: LeadsKeyHeader = None,
+        limit: Annotated[int, Query(ge=1, le=5000)] = 5000,
+    ) -> Response:
+        require_leads_key(request, tenant_id, x_leads_key)
+        body = leads_to_csv(list_leads(tenant_id, limit=limit))
+        filename = f"leads-{tenant_id}-{datetime.now(timezone.utc):%Y-%m-%d}.csv"
+        return Response(
+            content=body.encode("utf-8"),
+            media_type="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    @app.get("/admin", include_in_schema=False)
+    def admin_page() -> FileResponse:
+        """Installer leads inbox. Static page; all data goes through the
+        key-guarded endpoints above, so serving it is not itself sensitive."""
+        return FileResponse(
+            ADMIN_HTML,
+            media_type="text/html; charset=utf-8",
+            headers={
+                "Cache-Control": "no-store",
+                "X-Frame-Options": "DENY",
+                "Referrer-Policy": "no-referrer",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     if settings.demo_mode:
         no_cache = {"Cache-Control": "no-store"}
