@@ -23,6 +23,7 @@ DISCLAIMER = (
 
 Orientation = Literal["S", "SE_SW", "E_W"]
 ConsumptionProfile = Literal["base", "base_ev", "base_hp", "base_ev_hp"]
+EvCharging = Literal["evening", "night"]
 PriceArea = Literal["DK1", "DK2"]
 Dso = Literal["n1", "radius", "cerius"]
 TaxScenario = Literal["low_2026_27", "normalized_post_2027"]
@@ -62,6 +63,20 @@ class PVSpec(BaseModel):
 class ConsumptionSpec(BaseModel):
     annual_kwh: float = Field(gt=0, description="Annual household consumption [kWh]")
     profile: ConsumptionProfile = "base"
+    ev_charging: EvCharging = Field(
+        default="evening",
+        description=(
+            "EV charging pattern, used only for profiles with an EV: 'evening' = plug in "
+            "and charge on arrival (~17-22, default); 'night' = smart charging in the "
+            "cheap night hours (~00-06)"
+        ),
+    )
+    ev_km_per_year: float = Field(
+        default=15000.0,
+        gt=0,
+        le=100000,
+        description="EV driving [km/yr]; EV energy = km x 0.18 kWh/km (profiles with an EV)",
+    )
 
 
 class SiteSpec(BaseModel):
@@ -299,4 +314,15 @@ class SimulationResult(BaseModel):
     )
     sensitivity: SensitivityAnalysis | None = Field(
         default=None, description="Price sensitivity block; only set when requested"
+    )
+    evening_peak_kw: float = Field(
+        default=0.0,
+        description=(
+            "Typical high evening peak of the simulated household load [kW]: 90th "
+            "percentile over days of the highest hourly-average load 17-22"
+        ),
+    )
+    sizing_hints: list[str] = Field(
+        default_factory=list,
+        description="Danish sizing sanity hints (e.g. battery power vs evening peak)",
     )

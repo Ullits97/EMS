@@ -13,3 +13,17 @@ strategy_b:
   # Values chosen by engine/tests/bench_dispatch.py.
   no_charge_quantile: 0.75 # never charge (incl. from PV) in the top-priced quartile
   lookahead_hours: 12 # plan with the next day's prices/forecast up to ~noon
+
+consumption:
+  # Runtime composition of the synthetic component profiles (SPEC §6.3,
+  # ingestion/build_consumption.py). The household's stated annual kWh is
+  # split into components, then the combined series is scaled so the year
+  # sums exactly to the stated kWh.
+  ev_kwh_per_km: 0.18 # at the meter incl. charging losses, typical mid-size EV
+  ev_default_km_per_year: 15000
+  hp_nominal_kwh: 4500 # air-to-water HP, ~140 m2 house (~13 MWh heat incl. DHW, SCOP ~3)
+  min_base_share: 0.30 # EV + HP scaled down if they would leave < 30% for the household
+  # Sizing hint: evening peak = 90th percentile over days of the highest
+  # hourly-average load in local hours [start, end).
+  evening_peak_hours: [17, 22]
+  evening_peak_quantile: 0.90

@@ -111,6 +111,25 @@ def test_simulate_contract():
         assert isinstance(deg["reaches_end_of_life"], bool)
 
 
+def test_simulate_ev_charging_option_end_to_end():
+    import copy
+
+    # Omitted -> default "evening" (request stays backward compatible).
+    default = client.post("/api/v1/simulate", json=VALID_BODY).json()
+    assert default["input_echo"]["consumption"]["ev_charging"] == "evening"
+    assert any("ved hjemkomst" in a for a in default["assumptions"])
+    assert default["evening_peak_kw"] > 5.0  # 11 kW charger on arrival
+    assert default["sizing_hints"] and "kW" in default["sizing_hints"][0]
+
+    body = copy.deepcopy(VALID_BODY)
+    body["request"]["consumption"]["ev_charging"] = "night"
+    night = client.post("/api/v1/simulate", json=body).json()
+    assert night["input_echo"]["consumption"]["ev_charging"] == "night"
+    assert any("smart natladning" in a for a in night["assumptions"])
+    assert night["evening_peak_kw"] < default["evening_peak_kw"]
+    assert night["sizing_hints"] == []
+
+
 def test_simulate_unknown_tenant_404():
     body = {**VALID_BODY, "tenant_id": "ghost"}
     assert client.post("/api/v1/simulate", json=body).status_code == 404
@@ -124,6 +143,8 @@ def test_simulate_unknown_tenant_404():
         lambda b: b["request"]["site"].update(dso="unknown_dso"),
         lambda b: b["request"]["site"].update(price_area="SE3"),
         lambda b: b["request"]["consumption"].update(profile="party"),
+        lambda b: b["request"]["consumption"].update(ev_charging="whenever"),
+        lambda b: b["request"]["consumption"].update(ev_km_per_year=-1),
         lambda b: b["request"].pop("battery"),
         lambda b: b["request"]["scenario"].update(tax_scenario="fantasy"),
         lambda b: b["request"]["site"].update(dso_display_name=""),

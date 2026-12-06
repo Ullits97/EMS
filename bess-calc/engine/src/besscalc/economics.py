@@ -13,7 +13,8 @@ than assuming the unscaled run is always the upper bound.
 
 from __future__ import annotations
 
-from .data import load_reference_meta, load_tariffs, load_taxes
+from .components.consumption import has_ev, load_split
+from .data import load_defaults, load_reference_meta, load_tariffs, load_taxes
 from .degradation import EOL_SOH, SOH_FLOOR, AgingPath, end_of_life_year
 from .models import (
     DegradationSummary,
@@ -41,8 +42,13 @@ def _breakdown(run: YearRun) -> SavingsBreakdown:
 def _blend(b_run: YearRun, a_run: YearRun, realism: float) -> YearRun:
     """Headline strategy-B year: A + realism * (B - A), component-wise.
 
-    Linear blending preserves the sum-to-total property exactly.
+    Linear blending preserves the sum-to-total property exactly. The realism
+    factor only haircuts *gains*: in a year where B does worse than A (the
+    rule-based dispatch can, e.g. when grid charging crowds out PV surplus),
+    the headline is B itself, so headline <= upper bound always holds.
     """
+    if b_run.savings_total_dkk < a_run.savings_total_dkk:
+        realism = 1.0
 
     def mix(b: float, a: float) -> float:
         return a + realism * (b - a)
@@ -244,6 +250,68 @@ def _degradation_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> li
             f"({eol_txt})."
         )
     return lines
+EV_CHARGING_LABELS_DA = {
+    "evening": "opladning om aftenen ved hjemkomst, ca. kl. 17–22",
+    "night": "smart natladning i billige nattetimer, ca. kl. 00–06",
+}
+
+
+def _kwh_da(value: float) -> str:
+    """Danish thousands separator, rounded to 10 kWh: 12345 -> '12.350'."""
+    return f"{round(value, -1):,.0f}".replace(",", ".")
+
+
+def _kw_da(value: float) -> str:
+    """One decimal with Danish decimal comma: 7.25 -> '7,3'."""
+    return f"{value:.1f}".replace(".", ",")
+
+
+def consumption_assumption(request: SimulationRequest) -> str:
+    """Danish description of the consumption profile and its kWh split."""
+    spec = request.consumption
+    split = load_split(spec)
+    parts = [f"ca. {_kwh_da(split.base_kwh)} kWh husholdning"]
+    if split.ev_kwh > 0:
+        per_km = str(load_defaults()["consumption"]["ev_kwh_per_km"]).replace(".", ",")
+        parts.append(
+            f"{_kwh_da(split.ev_kwh)} kWh elbil ({_kwh_da(split.ev_km_per_year)} km/år × "
+            f"{per_km} kWh/km, {EV_CHARGING_LABELS_DA[spec.ev_charging]})"
+        )
+    if split.hp_kwh > 0:
+        parts.append(
+            f"{_kwh_da(split.hp_kwh)} kWh varmepumpe (luft/vand, styret af en syntetisk dansk "
+            "udetemperatur med lavere COP i frostvejr; ca. 20% varmt brugsvand)"
+        )
+    text = (
+        f"Forbrugsprofil: '{spec.profile}' ({_kwh_da(spec.annual_kwh)} kWh/år), standardiseret "
+        f"syntetisk profil fordelt som {', '.join(parts)}."
+    )
+    if split.scaled_down:
+        text += (
+            " Elbil/varmepumpe er nedskaleret, så husholdningen udgør mindst 30% af "
+            "årsforbruget — angiv et højere årsforbrug, hvis det ikke passer."
+        )
+    return text
+
+
+def sizing_hints(request: SimulationRequest, raw: LifetimeRaw) -> list[str]:
+    """Danish sizing sanity hints computed from the simulated household load."""
+    hints: list[str] = []
+    peak = raw.evening_peak_kw
+    power = request.battery.power_kw
+    if peak > 0 and power < peak:
+        hint = (
+            f"Batteriets effekt ({_kw_da(power)} kW) er lav i forhold til husstandens "
+            f"aftenspids (ca. {_kw_da(peak)} kW på en travl aften kl. 17–22 i den simulerede "
+            "profil). Batteriet kan derfor kun dække en del af spidsforbruget, når elprisen "
+            "er højest"
+        )
+        if has_ev(request.consumption) and request.consumption.ev_charging == "evening":
+            hint += " — overvej et batteri med højere effekt eller smart natladning af elbilen."
+        else:
+            hint += " — overvej et batteri med højere effekt."
+        hints.append(hint)
+    return hints
 
 
 def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]:
@@ -279,8 +347,7 @@ def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]
         f"moms {taxes['vat_rate'] * 100:.0f}% på hele købsprisen (satser ikke verificeret).",
         f"Elaftale: spotpris + {request.site.supplier_markup_dkk_kwh * 100:.1f} øre/kWh "
         "leverandørtillæg.",
-        f"Forbrugsprofil: '{request.consumption.profile}' "
-        f"({request.consumption.annual_kwh:.0f} kWh/år), standardiseret syntetisk profil.",
+        consumption_assumption(request),
         (
             f"Solceller: {request.pv.kwp:.1f} kWp, orientering {request.pv.orientation}, "
             f"hældning {request.pv.tilt_deg}°."
@@ -355,4 +422,6 @@ def build_result(request: SimulationRequest, raw: LifetimeRaw) -> SimulationResu
         cost_without_pv_dkk_year1=raw.no_pv_years[0],
         pv_economics=_pv_economics(request, raw),
         package_economics=_package_economics(request, raw, b_headline, b_years),
+        evening_peak_kw=raw.evening_peak_kw,
+        sizing_hints=sizing_hints(request, raw),
     )

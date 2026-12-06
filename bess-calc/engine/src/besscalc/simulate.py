@@ -45,7 +45,7 @@ import numpy as np
 import pandas as pd
 
 from .components.battery import Battery
-from .components.consumption import consumption_series
+from .components.consumption import consumption_series, evening_peak_kw
 from .components.pv import pv_generation
 from .data import STEP_HOURS, data_dir, load_defaults, load_spot
 from .degradation import AgingPath, equivalent_full_cycles
@@ -87,6 +87,7 @@ class LifetimeRaw:
     start_year: int
     no_pv_years: list[float]  # grid cost with neither PV nor battery, per year (index 0 = year 1)
     aging: dict[str, AgingPath] = field(default_factory=dict)  # strategy name -> SoH path
+    evening_peak_kw: float = 0.0  # typical high evening peak of the household load [kW]
 
 
 def _day_start_indices(index: pd.DatetimeIndex) -> np.ndarray:
@@ -665,8 +666,25 @@ def _prices_for(price_id: tuple) -> PriceSet:
 @lru_cache(maxsize=32)
 def _pv_load(token: tuple, n: int, pv_key: tuple | None, cons_key: tuple):
     pv_spec = None if pv_key is None else PVSpec(kwp=pv_key[0], orientation=pv_key[1])
-    cons = ConsumptionSpec(annual_kwh=cons_key[0], profile=cons_key[1])
-    return _frozen(pv_generation(pv_spec, n)), _frozen(consumption_series(cons, n))
+    return _frozen(pv_generation(pv_spec, n)), _frozen(consumption_series(_cons_spec(cons_key), n))
+
+
+def _cons_key(spec: ConsumptionSpec) -> tuple:
+    return (float(spec.annual_kwh), spec.profile, spec.ev_charging, float(spec.ev_km_per_year))
+
+
+def _cons_spec(cons_key: tuple) -> ConsumptionSpec:
+    annual, profile, ev_charging, ev_km = cons_key
+    return ConsumptionSpec(
+        annual_kwh=annual, profile=profile, ev_charging=ev_charging, ev_km_per_year=ev_km
+    )
+
+
+@lru_cache(maxsize=32)
+def _evening_peak(price_area: str, token: tuple, cons_key: tuple) -> float:
+    spot, _, _ = _reference_inputs(price_area, token)
+    _, load = _pv_load(token, len(spot), None, cons_key)
+    return evening_peak_kw(load, spot.index, STEP_HOURS)
 
 
 # Each entry holds ~7 MB of per-slot lists; 32 covers a PV x battery sweep
@@ -718,7 +736,7 @@ def _price_independent(strategy: DispatchStrategy) -> bool:
 
 def clear_caches() -> None:
     """Drop all cached reference inputs/plans (e.g. after re-ingesting data)."""
-    for fn in (_reference_inputs, _year_prices, _pv_load, _plan_and_context):
+    for fn in (_reference_inputs, _year_prices, _pv_load, _plan_and_context, _evening_peak):
         fn.cache_clear()
 
 
@@ -765,7 +783,7 @@ class LifetimeContext:
         )
         self._mult_y1 = self.multipliers(0)
         self.pv_key = None if request.pv is None else (float(request.pv.kwp), request.pv.orientation)
-        self.cons_key = (float(request.consumption.annual_kwh), request.consumption.profile)
+        self.cons_key = _cons_key(request.consumption)
 
         self.vat = vat_factor()
         self.elafgift_y1 = self.elafgift(0)
@@ -888,6 +906,10 @@ class LifetimeContext:
         }
         return runs, no_pv_cost
 
+    def evening_peak_kw(self) -> float:
+        """Typical high evening peak of the household load [kW] (cached)."""
+        return _evening_peak(self._site_key[0], self._site_key[1], self.cons_key)
+
     def cycles(self, run: YearRun, soh: float) -> float:
         """Equivalent full cycles of a year run at the given state of health."""
         battery = Battery(self.request.battery, soh, STEP_HOURS)
@@ -923,4 +945,5 @@ def simulate_lifetime(
         start_year=ctx.start_year,
         no_pv_years=no_pv_years,
         aging=aging,
+        evening_peak_kw=ctx.evening_peak_kw(),
     )

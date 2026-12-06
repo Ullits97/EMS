@@ -41,7 +41,11 @@ function buildRequest(
   return {
     battery,
     pv,
-    consumption: { annual_kwh: values.annualKwh, profile: values.profile },
+    consumption: {
+      annual_kwh: values.annualKwh,
+      profile: values.profile,
+      ...(values.profile.includes("ev") ? { ev_charging: values.evCharging } : {}),
+    },
     site: {
       price_area: site.price_area,
       dso: site.dso,

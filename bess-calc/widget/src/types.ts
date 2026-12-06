@@ -19,10 +19,19 @@ export interface PVSpec {
   price_dkk_installed?: number | null;
 }
 
+export type EvCharging = "evening" | "night";
+
+export interface ConsumptionSpec {
+  annual_kwh: number;
+  profile: string;
+  ev_charging?: EvCharging; // engine default "evening"; only used for EV profiles
+  ev_km_per_year?: number;
+}
+
 export interface SimulationRequest {
   battery: BatterySpec;
   pv: PVSpec | null;
-  consumption: { annual_kwh: number; profile: string };
+  consumption: ConsumptionSpec;
   site: { price_area: "DK1" | "DK2"; dso: string; dso_display_name?: string | null };
   scenario: { tax_scenario: string };
 }
@@ -133,6 +142,8 @@ export interface SimulationResult {
   pv_economics: PVEconomics | null;
   package_economics: PackageEconomics | null;
   sensitivity?: SensitivityAnalysis | null;
+  evening_peak_kw: number;
+  sizing_hints: string[];
 }
 
 export interface Branding {

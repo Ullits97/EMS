@@ -135,3 +135,23 @@ def test_result_contract(request_pv):
     for token in ("Referenceår", "tarifversion", "realismefaktor", "degradering", "profil"):
         assert token.lower() in joined.lower(), f"assumption missing: {token}"
     assert result.reference_year >= 2020
+
+
+def test_realism_factor_never_shrinks_a_loss():
+    from besscalc.economics import _blend
+    from besscalc.simulate import YearRun
+
+    def run(cost, sc, arb, tar):
+        return YearRun(
+            cost_dkk=cost, baseline_cost_dkk=1000.0, savings_self_consumption_dkk=sc,
+            savings_arbitrage_dkk=arb, savings_tariff_avoidance_dkk=tar, import_kwh=0.0,
+            export_kwh=0.0, charge_kwh=0.0, discharge_kwh=0.0, losses_kwh=0.0,
+        )
+
+    a = run(600.0, 200.0, 0.0, 200.0)  # saves 400
+    b_better = run(500.0, 200.0, 100.0, 200.0)  # saves 500
+    b_worse = run(700.0, 100.0, 50.0, 150.0)  # saves 300
+    assert _blend(b_better, a, 0.9).savings_total_dkk == pytest.approx(490.0)
+    worse = _blend(b_worse, a, 0.9)
+    assert worse.savings_total_dkk == pytest.approx(300.0)  # = B, not A + 0.9 * (B - A)
+    assert worse.savings_total_dkk <= b_worse.savings_total_dkk + 1e-9
