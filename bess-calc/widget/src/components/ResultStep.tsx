@@ -26,6 +26,8 @@ import { SystemComparisonTable } from "./SystemComparisonTable";
 import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
+import { FinancingSection } from "./FinancingSection"; // financing hook
+import type { FinancingOffer } from "../financingTypes"; // financing hook
 
 interface Alternative {
   product: BatterySpec;
@@ -46,6 +48,8 @@ interface Props {
   leadsEnabled: boolean;
   onSubmitLead: (contact: LeadContact) => Promise<void>;
   onBack: () => void;
+  financingOffer?: FinancingOffer; // financing hook
+  onSimulate?: (request: SimulationResult["input_echo"]) => Promise<SimulationResult>; // financing hook
 }
 
 // Validated categorical palette (dataviz reference slots 1-3); the widget
@@ -93,6 +97,8 @@ export function ResultStep({
   leadsEnabled,
   onSubmitLead,
   onBack,
+  financingOffer, // financing hook
+  onSimulate, // financing hook
 }: Props) {
   const strategyB = result.strategies.price_optimized;
   const strategyA = result.strategies.self_consumption;
@@ -260,6 +266,10 @@ export function ResultStep({
             lifetimeYears={lifetime}
           />
         </>
+      ) : null}
+
+      {financingOffer && onSimulate ? (
+        <FinancingSection offer={financingOffer} result={result} simulate={onSimulate} />
       ) : null}
 
       <h3 className="bc-section-title">Standard vs. prisoptimeret styring</h3>

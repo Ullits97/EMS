@@ -237,6 +237,8 @@ export function App({ tenantId, apiBase }: Props) {
             await client.submitLead(contact, phase.result.input_echo, phase.result);
           }}
           onBack={() => setPhase({ step: "input" })}
+          financingOffer={catalog.financing} // financing hook
+          onSimulate={(request) => client.simulate(request)} // financing hook
         />
       ) : null}
     </div>

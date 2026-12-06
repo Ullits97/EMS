@@ -1,4 +1,5 @@
 // Mirrors the engine's pydantic models (engine/src/besscalc/models.py).
+import type { FinancingOffer, FinancingResult, FinancingSpec } from "./financingTypes"; // financing hook
 
 export interface BatterySpec {
   name: string;
@@ -25,6 +26,7 @@ export interface SimulationRequest {
   consumption: { annual_kwh: number; profile: string };
   site: { price_area: "DK1" | "DK2"; dso: string };
   scenario: { tax_scenario: string };
+  financing?: FinancingSpec; // financing hook (optional)
 }
 
 export interface SavingsBreakdown {
@@ -81,6 +83,7 @@ export interface SimulationResult {
   cost_without_pv_dkk_year1: number;
   pv_economics: PVEconomics | null;
   package_economics: PackageEconomics | null;
+  financing?: FinancingResult; // financing hook (only when requested)
 }
 
 export interface Branding {
@@ -106,6 +109,7 @@ export interface TenantCatalog {
   products: BatterySpec[];
   pv_products: PVProduct[];
   leads_enabled: boolean;
+  financing?: FinancingOffer; // financing hook (only when the tenant offers it)
 }
 
 export interface LeadContact {
