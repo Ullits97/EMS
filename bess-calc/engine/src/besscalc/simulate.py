@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 from .components.battery import GRID, PV, Battery
-from .components.consumption import consumption_series
+from .components.consumption import consumption_series, evening_peak_kw
 from .components.pv import pv_generation
 from .data import STEP_HOURS, load_defaults, load_spot
 from .dispatch import DispatchStrategy, PriceOptimizedStrategy, SelfConsumptionStrategy
@@ -60,6 +60,7 @@ class LifetimeRaw:
     reference_year: int
     start_year: int
     no_pv_years: list[float]  # grid cost with neither PV nor battery, per year (index 0 = year 1)
+    evening_peak_kw: float = 0.0  # typical high evening peak of the household load [kW]
 
 
 def _day_start_indices(index: pd.DatetimeIndex) -> np.ndarray:
@@ -308,5 +309,9 @@ def simulate_lifetime(request: SimulationRequest) -> LifetimeRaw:
             )
 
     return LifetimeRaw(
-        years=years, reference_year=reference_year, start_year=start_year, no_pv_years=no_pv_years
+        years=years,
+        reference_year=reference_year,
+        start_year=start_year,
+        no_pv_years=no_pv_years,
+        evening_peak_kw=evening_peak_kw(load, index, STEP_HOURS),
     )

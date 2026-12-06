@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { mapPostcode } from "../postcode";
-import type { BatterySpec, PVProduct } from "../types";
+import type { BatterySpec, EvCharging, PVProduct } from "../types";
 import { InfoTooltip } from "./InfoTooltip";
 
 export interface InputValues {
   postcode: number;
   annualKwh: number;
   profile: string;
+  evCharging: EvCharging;
   hasPv: boolean;
   pvKwp: number;
   pvOrientation: "S" | "SE_SW" | "E_W";
@@ -37,6 +38,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
   const [presetIndex, setPresetIndex] = useState(1);
   const [customKwh, setCustomKwh] = useState<string>("");
   const [showCustomKwh, setShowCustomKwh] = useState(false);
+  const [evCharging, setEvCharging] = useState<EvCharging>("evening");
   const [hasPv, setHasPv] = useState(false);
   const [pvKwp, setPvKwp] = useState("6");
   const [pvOrientation, setPvOrientation] = useState<"S" | "SE_SW" | "E_W">("S");
@@ -50,6 +52,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
   const postcodeInvalid = postcodeText.length === 4 && !site;
 
   const preset = HOUSEHOLD_PRESETS[presetIndex];
+  const presetHasEv = preset.profile.includes("ev");
   const annualKwh = customKwh ? parseFloat(customKwh) : preset.kwh;
   const kwp = parseFloat(pvKwp);
 
@@ -83,6 +86,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
       postcode,
       annualKwh,
       profile: preset.profile,
+      evCharging,
       hasPv,
       pvKwp: kwp,
       pvOrientation,
@@ -139,6 +143,28 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
             ))}
           </select>
         </div>
+
+        {presetHasEv ? (
+          <div className="bc-field">
+            <label className="bc-label" htmlFor="bc-ev-charging">
+              Opladning af elbil
+              <InfoTooltip id="bc-tip-ev-charging" label="Forklaring: opladning af elbil">
+                Hvornår lader elbilen typisk? Lader den, når du kommer hjem, falder
+                forbruget i de dyre aftentimer, hvor batteriet skal dække mest. Med smart
+                natladning flyttes opladningen til de billige nattetimer.
+              </InfoTooltip>
+            </label>
+            <select
+              id="bc-ev-charging"
+              className="bc-input"
+              value={evCharging}
+              onChange={(e) => setEvCharging(e.target.value as EvCharging)}
+            >
+              <option value="evening">Om aftenen ved hjemkomst (ca. kl. 17–22)</option>
+              <option value="night">Smart natladning (billige nattetimer)</option>
+            </select>
+          </div>
+        ) : null}
 
         <div className="bc-field">
           {showCustomKwh ? (

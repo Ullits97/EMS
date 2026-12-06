@@ -168,6 +168,15 @@ export function ResultStep({
         </div>
       </div>
 
+      {result.sizing_hints?.map((hint) => (
+        <div key={hint} className="bc-callout bc-callout--warning" role="note">
+          <span className="bc-callout-icon" aria-hidden="true">
+            ⚡
+          </span>
+          <span>{hint}</span>
+        </div>
+      ))}
+
       <h3 className="bc-section-title">Sådan hænger tallene sammen (år 1)</h3>
       <WorkedExample strategy={strategyB} />
 
@@ -311,6 +320,11 @@ export function ResultStep({
           <dd>
             {echo.consumption.annual_kwh.toLocaleString("da-DK")} kWh/år (profil "
             {echo.consumption.profile}")
+            {echo.consumption.profile.includes("ev")
+              ? echo.consumption.ev_charging === "night"
+                ? " · elbil: smart natladning"
+                : " · elbil: opladning ved hjemkomst"
+              : ""}
           </dd>
           <dt>Solceller</dt>
           <dd>

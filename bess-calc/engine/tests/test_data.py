@@ -24,8 +24,8 @@ def test_reference_datasets_are_aligned():
 
 
 def test_consumption_profiles_normalized():
-    for profile in ("base", "base_ev", "base_hp", "base_ev_hp"):
-        series = data.load_consumption_profile(profile)
+    for component in ("base", "ev_evening", "ev_night", "hp"):
+        series = data.load_consumption_profile(component)
         assert series.sum() == pytest.approx(1.0, abs=1e-9)
         assert (series >= 0).all()
 

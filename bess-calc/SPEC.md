@@ -108,6 +108,8 @@ class PVSpec:
 class ConsumptionSpec:
     annual_kwh: float
     profile: Literal["base", "base_ev", "base_hp", "base_ev_hp"]
+    ev_charging: Literal["evening", "night"] = "evening"   # EV profiles only
+    ev_km_per_year: float = 15000                          # EV kWh = km x 0.18
 
 class SiteSpec:
     price_area: Literal["DK1", "DK2"]
@@ -142,12 +144,12 @@ class SimulationRequest:
 - Engine scales by `kwp`.
 
 ### 6.3 Consumption profiles
-- Synthetic but realistic normalized profiles built in `build_consumption.py` (deterministic, seeded):
-  - `base`: morning/evening peaks, weekday/weekend variation, seasonal lighting/appliance factor.
-  - `base_ev`: adds ~3,500 kWh/yr night-weighted charging block (23–06).
-  - `base_hp`: adds heating-season load correlated with a simple degree-day curve.
-  - `base_ev_hp`: both.
-- Each profile normalized to sum = 1 over the year; engine scales by `annual_kwh`.
+- Synthetic, physically motivated **component** shapes built in `build_consumption.py` (deterministic, seeded; documented in its docstring), each normalized to sum = 1 over the year:
+  - `share_base`: morning/evening peaks, weekday/weekend variation, seasonal lighting/appliance factor.
+  - `share_ev_evening` / `share_ev_night`: EV sessions at 11 kW from simulated daily driving (weekday commute > weekend), plugged in on arrival (weekdays ~17:30, weekends spread) or shifted to smart night charging (start 00–03).
+  - `share_hp`: air-to-water heat pump: heating degree hours (base 17 °C, 12 h building inertia) of a synthetic DK outdoor temperature series (`outdoor_temp_c`: monthly normals + diurnal swing + AR(1) weather) divided by COP(T) = clip(3.0 + 0.1·(T−2), 1.8, 5.0), plus 20 % domestic hot water at COP 2.5; night setback/morning recovery.
+- The engine composes the profile at runtime (`components/consumption.py`): EV kWh = `ev_km_per_year` × 0.18 kWh/km, HP = 4,500 kWh nominal, the rest is base load (EV/HP scaled down if base would fall below 30 %); the sum is scaled to exactly `annual_kwh`. Constants in `defaults.yaml` → `consumption`. The split and the EV charging pattern are stated in `assumptions[]`.
+- Sizing sanity: `SimulationResult.evening_peak_kw` (90th percentile over days of the highest hourly-average load 17–22) and `sizing_hints[]` (Danish) when `battery.power_kw` is below it.
 - **TODO(product):** replace with empirical category profiles in Phase 2.
 
 ### 6.4 Tariffs (`tariffs.yaml`)
@@ -190,7 +192,7 @@ Unit tests must pin this formula with hand-computed fixtures.
   2. Charge (from PV surplus first, then grid) during the cheapest slots up to available headroom; never charge during the top-priced quartile.
   3. Discharge to cover load during the most expensive slots (captures the 17–21 peak band) subject to SoC.
   4. Grid export from battery **disallowed** in MVP (only PV surplus exports) — keeps tax treatment simple; note as assumption.
-- Strategy B gains relative to A are scaled by `realism_factor` (default 0.90) — report both the scaled value (headline) and unscaled (upper bound) to produce the **interval**.
+- Strategy B gains relative to A are scaled by `realism_factor` (default 0.90; it only haircuts gains — in a year where B does worse than A the headline is B unscaled) — report both the scaled value (headline) and unscaled (upper bound) to produce the **interval**.
 
 ### 7.3 Lifetime & degradation
 - Simulate year 1 in full detail. For years 2..N: scale battery capacity by calendar degradation (linear, `calendar_degradation_pct_yr`), re-run the year loop with degraded capacity every year (runtime target §11 allows it), keep prices/taxes per `taxes.yaml` year index.
