@@ -1,4 +1,5 @@
 // Mirrors the engine's pydantic models (engine/src/besscalc/models.py).
+import type { FlexAlternativesResult } from "./flexAlternativesTypes"; // flex-alternatives hook
 
 export interface BatterySpec {
   name: string;
@@ -25,6 +26,7 @@ export interface SimulationRequest {
   consumption: { annual_kwh: number; profile: string };
   site: { price_area: "DK1" | "DK2"; dso: string };
   scenario: { tax_scenario: string };
+  include_flex_alternatives?: boolean; // flex-alternatives hook
 }
 
 export interface SavingsBreakdown {
@@ -81,6 +83,7 @@ export interface SimulationResult {
   cost_without_pv_dkk_year1: number;
   pv_economics: PVEconomics | null;
   package_economics: PackageEconomics | null;
+  flex_alternatives?: FlexAlternativesResult; // flex-alternatives hook
 }
 
 export interface Branding {
@@ -106,6 +109,7 @@ export interface TenantCatalog {
   products: BatterySpec[];
   pv_products: PVProduct[];
   leads_enabled: boolean;
+  flex_alternatives?: boolean; // flex-alternatives hook
 }
 
 export interface LeadContact {

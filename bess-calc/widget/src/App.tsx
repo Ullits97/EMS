@@ -139,10 +139,15 @@ export function App({ tenantId, apiBase }: Props) {
       const batteries = batteryCandidates(values, catalog);
       const pvs = pvCandidates(values, catalog);
       const combos = batteries.flatMap((battery) => pvs.map((pv) => ({ battery, pv })));
+      // flex-alternatives hook: ask for the comparison only when the tenant enables it
+      const req = (b: BatterySpec, pv: PVSpec | null): SimulationRequest =>
+        catalog!.flex_alternatives
+          ? { ...buildRequest(values, b, pv), include_flex_alternatives: true }
+          : buildRequest(values, b, pv);
 
       if (combos.length === 1) {
         const { battery, pv } = combos[0];
-        const result = await client.simulate(buildRequest(values, battery, pv.spec));
+        const result = await client.simulate(req(battery, pv.spec));
         setPhase({ step: "result", result, battery, alternatives: null, pvAlternatives: null });
         return;
       }
@@ -150,7 +155,7 @@ export function App({ tenantId, apiBase }: Props) {
       const runs = await Promise.all(
         combos.map(async (combo) => ({
           ...combo,
-          result: await client.simulate(buildRequest(values, combo.battery, combo.pv.spec)),
+          result: await client.simulate(req(combo.battery, combo.pv.spec)),
         })),
       );
       const best = runs.reduce((a, b) => (metric(b.result) > metric(a.result) ? b : a));

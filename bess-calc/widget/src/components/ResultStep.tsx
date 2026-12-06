@@ -26,6 +26,7 @@ import { SystemComparisonTable } from "./SystemComparisonTable";
 import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
+import { FlexAlternativesSection } from "./FlexAlternativesSection"; // flex-alternatives hook
 
 interface Alternative {
   product: BatterySpec;
@@ -260,6 +261,10 @@ export function ResultStep({
             lifetimeYears={lifetime}
           />
         </>
+      ) : null}
+
+      {result.flex_alternatives ? ( // flex-alternatives hook
+        <FlexAlternativesSection flex={result.flex_alternatives} lifetimeYears={lifetime} />
       ) : null}
 
       <h3 className="bc-section-title">Standard vs. prisoptimeret styring</h3>
