@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Batteriberegner demo</title>
+<style>
+:root{color-scheme:light;--bg:#f2efe9;--ink:#2b2b2b;--soft:#5a5750;--band:#123f31;--note:#e7e2d6;--card:#fff;--line:#d9d3c4}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#121a17;--ink:#e8e6e0;--soft:#b5b1a6;--note:#1d2925;--card:#18221e;--line:#2c3a34}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#121a17;--ink:#e8e6e0;--soft:#b5b1a6;--note:#1d2925;--card:#18221e;--line:#2c3a34}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Georgia,"Times New Roman",serif;overflow-x:clip}
+.gut{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.site{background:var(--band);color:#fff;padding-top:26px;padding-bottom:24px}
+.site .in{max-width:900px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 24px}
+.site h1{margin:0;font-size:26px;line-height:1.15;font-weight:700}
+.site p{margin:0;font-size:15px;opacity:.85}
+main{max-width:900px;margin:0 auto;padding-block:28px 56px}
+.prose{max-width:640px;margin-bottom:22px}
+.prose h2{font-size:clamp(24px,3.2vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 10px}
+.prose p{margin:0}
+.note,.demo-note{max-width:640px;margin:0 0 18px;padding:10px 14px;background:var(--note);border-radius:6px;font:13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--soft)}
+.demo-note{margin:10px 0}
+#boot{font:14px/1.5 system-ui,sans-serif;color:var(--soft);max-width:640px}
+#bess-calc{max-width:640px}
+#inbox{max-width:640px;margin-top:28px;padding:16px 18px;background:var(--card);border:1px solid var(--line);border-radius:8px;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+#inbox h3{margin:0 0 4px;font:600 15px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif}
+#inbox p{margin:0 0 10px;color:var(--soft)}
+#inbox ol{margin:0;padding-left:20px}
+#inbox li{margin:6px 0}
+#inbox button{font:inherit;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<header class="site gut">
+  <div class="in">
+    <h1>Demo Energi ApS</h1>
+    <p>Solceller · Batterier · Varmepumper</p>
+  </div>
+</header>
+
+<main class="gut">
+  <div class="prose">
+    <h2>Kan et hjemmebatteri betale sig for dig?</h2>
+    <p>Prøv vores beregner. Den simulerer et helt år kvarter for kvarter med historiske elpriser, dit netselskabs tariffer og de danske elafgifter.</p>
+  </div>
+  <p class="note">Demo: beregningsmotoren kører direkte i din browser, og referencedata, tariffer og afgifter er pladsholdere. Tallene er derfor kun til at prøve programmet. Intet du indtaster, bliver sendt nogen steder hen.</p>
+  <p id="boot">Indlæser beregningsmotoren…</p>
+  <div id="bess-calc" data-tenant="demo" data-api="https://bess-engine.local"></div>
+  <section id="inbox" hidden aria-live="polite">
+    <h3>Demo-indbakke</h3>
+    <p>Sådan ville installatøren modtage henvendelsen. I demoen bliver den kun gemt i denne browserfane og forsvinder, når siden lukkes eller genindlæses. Intet er sendt.</p>
+    <ol id="inbox-list"></ol>
+    <p style="margin:10px 0 0"><button type="button" id="inbox-clear">Glem henvendelserne</button></p>
+  </section>
+</main>
+
+<script src="engine.js"></script>
+<script src="shim.js"></script>
+<script>
+{
+  const API = document.getElementById("bess-calc").dataset.api.replace(/\/$/, "");
+  const boot = document.getElementById("boot");
+  const LOGO = "data:image/svg+xml," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="132" height="40" viewBox="0 0 132 40">' +
+    '<rect width="40" height="40" rx="8" fill="#1d7a5f"/>' +
+    '<path d="M22 6 11 23h9l-3 11 12-18h-9z" fill="#fff"/>' +
+    '<text x="48" y="17" font-family="Georgia,serif" font-size="13" font-weight="700" fill="#123f31">Demo</text>' +
+    '<text x="48" y="33" font-family="Georgia,serif" font-size="13" font-weight="700" fill="#123f31">Energi</text></svg>');
+
+  const getJson = (name) => fetch(name).then((r) => {
+    if (!r.ok) throw new Error(name + " " + r.status);
+    return r.json();
+  });
+  const engine = Promise.all([getJson("reference.json"), getJson("reference-data.json")])
+    .then(([manifest, packed]) => {
+      const bin = atob(packed.data);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      boot.hidden = true;
+      return BessEngine.createEngine(manifest, bytes.buffer);
+    })
+    .catch((err) => {
+      boot.textContent = "Beregningsmotoren kunne ikke indlæses (" + err.message + ").";
+      throw err;
+    });
+
+  const inbox = document.getElementById("inbox");
+  const list = document.getElementById("inbox-list");
+  const kr = (v) => Math.round(v).toLocaleString("da-DK") + " kr.";
+  const api = BessShim.createApiHandler(engine, {
+    logoUrl: LOGO,
+    onLead(summary) {
+      const li = document.createElement("li");
+      const who = [summary.name, summary.phone, summary.email].filter(Boolean).join(" · ");
+      li.textContent = `${who} — ${summary.battery_name}` +
+        (summary.pv_kwp ? `, ${summary.pv_kwp.toLocaleString("da-DK")} kWp solceller` : "") +
+        `, ${Math.round(summary.annual_kwh).toLocaleString("da-DK")} kWh/år, ` +
+        `besparelse ${kr(summary.annual_savings_dkk_low)}–${kr(summary.annual_savings_dkk_high)} pr. år`;
+      list.prepend(li);
+      inbox.hidden = false;
+    },
+  });
+  BessShim.installFetchShim(API, api, window);
+
+  document.getElementById("inbox-clear").addEventListener("click", () => {
+    api.clear();
+    list.replaceChildren();
+    inbox.hidden = true;
+  });
+
+  // The widget bundle is used unchanged, so the demo labels its lead form and
+  // contact button from the outside.
+  const LEAD_NOTE = "Demo: intet bliver sendt. Oplysningerne bliver kun i denne browserfane, " +
+    "og ingen vil kontakte dig.";
+  const LEAD_DONE_NOTE = "Demo: sådan ser kvitteringen ud. Intet er sendt, og ingen vil kontakte dig.";
+  const CTA_NOTE = "Demo: knappen åbner normalt en mail til installatøren. I demoen sker der intet.";
+  const addNote = (parent, text, before) => {
+    if (parent.querySelector(":scope > .demo-note")) return;
+    const p = document.createElement("p");
+    p.className = "demo-note";
+    p.textContent = text;
+    parent.insertBefore(p, before || null);
+  };
+  new MutationObserver(() => {
+    document.querySelectorAll("#bess-calc .bc-lead-form").forEach((form) =>
+      addNote(form, form.tagName === "FORM" ? LEAD_NOTE : LEAD_DONE_NOTE, form.firstChild));
+    document.querySelectorAll("#bess-calc .bc-contact-cta").forEach((cta) => addNote(cta, CTA_NOTE));
+  }).observe(document.getElementById("bess-calc"), { childList: true, subtree: true });
+  document.addEventListener("click", (e) => {
+    const cta = e.target.closest && e.target.closest("#bess-calc .bc-cta-button");
+    if (cta) e.preventDefault();
+  });
+}
+</script>
+<script src="widget.js"></script>
+</body>
+</html>
