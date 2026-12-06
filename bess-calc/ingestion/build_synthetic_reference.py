@@ -103,6 +103,8 @@ def main() -> None:
         spot_source=f"SYNTHETIC placeholder (seed {SEED}) — run fetch_spot.py for real data",
         pv_source=f"SYNTHETIC placeholder (seed {SEED}) — run fetch_pv.py for real data",
         synthetic=True,
+        spot_synthetic=True,
+        pv_synthetic=True,
     )
 
 

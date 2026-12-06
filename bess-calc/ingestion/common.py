@@ -25,6 +25,23 @@ def reference_index(year: int) -> pd.DatetimeIndex:
     )
 
 
+def merge_meta(meta: dict, fields: dict) -> dict:
+    """Merge provenance fields; derive the overall `synthetic` flag.
+
+    Each fetch script sets its own `spot_synthetic` / `pv_synthetic`. The
+    overall `synthetic` (read by the engine and API) is false only when
+    neither dataset is synthetic; a dataset without its own flag inherits
+    the previous overall value (pessimistic for old meta.json files).
+    """
+    prior = bool(meta.get("synthetic", True))
+    out = {**meta, **fields}
+    if "synthetic" not in fields:
+        out["synthetic"] = bool(out.get("spot_synthetic", prior)) or bool(
+            out.get("pv_synthetic", prior)
+        )
+    return out
+
+
 def update_meta(**fields) -> None:
     """Merge provenance fields into data/reference/meta.json."""
     REFERENCE_DIR.mkdir(parents=True, exist_ok=True)
@@ -32,7 +49,7 @@ def update_meta(**fields) -> None:
     meta = {}
     if path.exists():
         meta = json.loads(path.read_text(encoding="utf-8"))
-    meta.update(fields)
+    meta = merge_meta(meta, fields)
     meta["updated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 

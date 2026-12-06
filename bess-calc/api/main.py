@@ -7,6 +7,7 @@ Endpoints:
     POST /api/v1/simulate
     GET  /api/v1/tenants/{tenant_id}/catalog
     GET  /health
+    GET  /api/v1/data-status   (data provenance: synthetic flag, spot years, config verification)
 Plus a convenience static mount of the built widget + demo page when
 widget/dist exists (demo mode only).
 """
@@ -23,8 +24,9 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from besscalc import ENGINE_VERSION
-from besscalc.data import DataError
+from besscalc.data import DataError, load_reference_meta
 from besscalc.economics import run_simulation
+from besscalc.provenance import config_status, data_status
 from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
 
 from .leads import LeadCreate, LeadSummary, create_lead, list_leads
@@ -104,7 +106,28 @@ def load_tenant(tenant_id: str) -> TenantCatalog:
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "engine_version": ENGINE_VERSION}
+    # Short provenance summary (no Parquet reads, cheap enough for probes);
+    # full report incl. spot data years at /api/v1/data-status.
+    meta = load_reference_meta()
+    cfg = config_status()
+    return {
+        "status": "ok",
+        "engine_version": ENGINE_VERSION,
+        "data": {
+            "synthetic": bool(meta.get("synthetic", True)),
+            "reference_year": meta.get("reference_year"),
+            "config_verified": cfg["verified"],
+            "config_unverified": cfg["unverified"],
+            "config_expired": cfg["expired"],
+        },
+    }
+
+
+@app.get("/api/v1/data-status")
+def get_data_status() -> dict:
+    """Data provenance: synthetic flag + sources from data/reference/meta.json,
+    spot data years per price area, and tariff/tax verification counts."""
+    return data_status()
 
 
 @app.get("/api/v1/tenants/{tenant_id}/catalog", response_model=TenantCatalog)

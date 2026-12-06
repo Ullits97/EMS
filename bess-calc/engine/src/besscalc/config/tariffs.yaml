@@ -7,41 +7,101 @@
 #
 # Season convention: winter = Oct-Mar, summer = Apr-Sep (Danish DSO standard).
 # Hours are local time (Europe/Copenhagen), half-open ranges "HH-HH".
+#
+# PROVENANCE SCHEMA (see besscalc/provenance.py, tools/check_config.py):
+# every rate carries
+#   source:     official publication (document name + URL) the value comes from
+#   valid_from: first day the rate applies (YYYY-MM-DD), null = open
+#   valid_to:   last day the rate applies (YYYY-MM-DD), null = open-ended
+#   verified:   true only after a human checked the value against `source`
+#   note:       optional free text
+# A rate is written either as a plain number (legacy, = no provenance) or as
+# a mapping {value: <number>, source: ..., ...}; tariff bands keep
+# `rate_dkk_kwh` and carry the provenance keys next to it. Provenance keys
+# on a mapping are inherited by the values beneath it (nearest wins). The
+# YAML anchors below give each DSO's bands one shared provenance block — set
+# `verified: true` there once the whole price sheet has been checked, or
+# override a single band inline. The engine's loader strips all provenance
+# keys, so prices.py only ever sees numbers.
+#
+# URLs were written from memory without network access; confirm each one
+# when verifying (run `python tools/check_config.py`).
 
 meta:
   version_date: "2026-01-01" # TODO verify: set to the DSO price-sheet date actually used
-  verified: false
+  verified: false # legacy flag; per-value `verified` below is authoritative
 
 energinet:
   # Flat adders applied to all consumption, DKK/kWh ex VAT.
-  system_tariff_dkk_kwh: 0.051 # TODO verify
-  transmission_tariff_dkk_kwh: 0.074 # TODO verify
+  system_tariff_dkk_kwh:
+    value: 0.051 # TODO verify
+    source: &energinet_src >-
+      Energinet: "Aktuelle tariffer" (systemtarif / nettarif for forbrug),
+      https://energinet.dk/el/elmarkedet/tariffer/aktuelle-tariffer/ —
+      cross-check: Energi Data Service DatahubPricelist, ChargeOwner
+      Energinet Systemansvar A/S, https://www.energidataservice.dk/tso-electricity/DatahubPricelist
+    valid_from: "2026-01-01"
+    valid_to: "2026-12-31"
+    verified: false
+  transmission_tariff_dkk_kwh:
+    value: 0.074 # TODO verify
+    source: *energinet_src
+    valid_from: "2026-01-01"
+    valid_to: "2026-12-31"
+    verified: false
+
+# Shared provenance per DSO price sheet (merged into every band via `<<:`).
+_provenance:
+  radius: &radius_prov
+    source: >-
+      Radius Elnet: "Priser og tariffer" — tidsdifferentieret nettarif for
+      C-kunder (lav/høj/spids), https://radiuselnet.dk/elnetkunder/tariffer-og-netabonnement/ —
+      or DatahubPricelist export, ChargeOwner Radius Elnet A/S
+    valid_from: "2026-01-01"
+    valid_to: "2026-12-31"
+    verified: false
+  n1: &n1_prov
+    source: >-
+      N1: "Priser og tariffer" — tidsdifferentieret nettarif for C-kunder,
+      https://n1.dk/priser-og-vilkaar — or DatahubPricelist export,
+      ChargeOwner N1 A/S
+    valid_from: "2026-01-01"
+    valid_to: "2026-12-31"
+    verified: false
+  cerius: &cerius_prov
+    source: >-
+      Cerius: "Priser" — tidsdifferentieret nettarif for C-kunder,
+      https://cerius.dk/kundeservice/priser/ — or DatahubPricelist export,
+      ChargeOwner Cerius A/S
+    valid_from: "2026-01-01"
+    valid_to: "2026-12-31"
+    verified: false
 
 dsos:
   radius:
     display_name: "Radius Elnet"
     bands:
-      - { season: winter, name: low, hours: "00-06", rate_dkk_kwh: 0.1101 } # TODO verify
-      - { season: winter, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.3302 } # TODO verify
-      - { season: winter, name: peak, hours: "17-21", rate_dkk_kwh: 0.9907 } # TODO verify
-      - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.1101 } # TODO verify
-      - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.1651 } # TODO verify
-      - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.4295 } # TODO verify
+      - { season: winter, name: low, hours: "00-06", rate_dkk_kwh: 0.1101, <<: *radius_prov } # TODO verify
+      - { season: winter, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.3302, <<: *radius_prov } # TODO verify
+      - { season: winter, name: peak, hours: "17-21", rate_dkk_kwh: 0.9907, <<: *radius_prov } # TODO verify
+      - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.1101, <<: *radius_prov } # TODO verify
+      - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.1651, <<: *radius_prov } # TODO verify
+      - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.4295, <<: *radius_prov } # TODO verify
   n1:
     display_name: "N1"
     bands:
-      - { season: winter, name: low, hours: "00-06", rate_dkk_kwh: 0.0842 } # TODO verify
-      - { season: winter, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.2526 } # TODO verify
-      - { season: winter, name: peak, hours: "17-21", rate_dkk_kwh: 0.7578 } # TODO verify
-      - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.0842 } # TODO verify
-      - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.1263 } # TODO verify
-      - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.3284 } # TODO verify
+      - { season: winter, name: low, hours: "00-06", rate_dkk_kwh: 0.0842, <<: *n1_prov } # TODO verify
+      - { season: winter, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.2526, <<: *n1_prov } # TODO verify
+      - { season: winter, name: peak, hours: "17-21", rate_dkk_kwh: 0.7578, <<: *n1_prov } # TODO verify
+      - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.0842, <<: *n1_prov } # TODO verify
+      - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.1263, <<: *n1_prov } # TODO verify
+      - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.3284, <<: *n1_prov } # TODO verify
   cerius:
     display_name: "Cerius"
     bands:
-      - { season: winter, name: low, hours: "00-06", rate_dkk_kwh: 0.1156 } # TODO verify
-      - { season: winter, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.3467 } # TODO verify
-      - { season: winter, name: peak, hours: "17-21", rate_dkk_kwh: 1.0401 } # TODO verify
-      - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.1156 } # TODO verify
-      - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.1734 } # TODO verify
-      - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.4507 } # TODO verify
+      - { season: winter, name: low, hours: "00-06", rate_dkk_kwh: 0.1156, <<: *cerius_prov } # TODO verify
+      - { season: winter, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.3467, <<: *cerius_prov } # TODO verify
+      - { season: winter, name: peak, hours: "17-21", rate_dkk_kwh: 1.0401, <<: *cerius_prov } # TODO verify
+      - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.1156, <<: *cerius_prov } # TODO verify
+      - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.1734, <<: *cerius_prov } # TODO verify
+      - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.4507, <<: *cerius_prov } # TODO verify

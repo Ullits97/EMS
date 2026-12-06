@@ -19,6 +19,7 @@ from .models import (
     SimulationResult,
     StrategyEconomics,
 )
+from .provenance import data_quality_note
 from .simulate import LifetimeRaw, YearRun, make_strategies, simulate_lifetime
 
 
@@ -185,16 +186,18 @@ def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]
     assumptions = [
         f"Referenceår for priser og profiler: {raw.reference_year} ({source}).",
     ]
-    if meta.get("synthetic"):
-        assumptions.append(
-            "ADVARSEL: Referencedata er syntetiske pladsholdere — kør ingestion-scripts "
-            "med rigtige data, før resultater vises eksternt."
-        )
+    # One consolidated line on synthetic data / unverified rates / rates
+    # extrapolated beyond their validity period (None when all is clean).
+    sim_years = range(raw.start_year, raw.start_year + request.battery.lifetime_years)
+    quality = data_quality_note(
+        request.site.dso, request.scenario.tax_scenario, sim_years, meta=meta
+    )
+    if quality:
+        assumptions.append(quality)
     assumptions += [
-        f"Netselskab: {dso_name}, tarifversion {tariff_meta.get('version_date', 'ukendt')}"
-        + (" (satser ikke verificeret)." if not tariff_meta.get("verified") else "."),
+        f"Netselskab: {dso_name}, tarifversion {tariff_meta.get('version_date', 'ukendt')}.",
         f"Afgiftsscenarie: {request.scenario.tax_scenario} med årsindekseret elafgift; "
-        f"moms {taxes['vat_rate'] * 100:.0f}% på hele købsprisen (satser ikke verificeret).",
+        f"moms {taxes['vat_rate'] * 100:.0f}% på hele købsprisen.",
         f"Elaftale: spotpris + {request.site.supplier_markup_dkk_kwh * 100:.1f} øre/kWh "
         "leverandørtillæg.",
         f"Forbrugsprofil: '{request.consumption.profile}' "
