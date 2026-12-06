@@ -783,6 +783,7 @@
 .bc-lang-toggle {
   margin-left: auto;
   align-self: flex-start;
+  flex-shrink: 0;
   display: inline-flex;
   border: 1px solid var(--bc-border);
   border-radius: 6px;
