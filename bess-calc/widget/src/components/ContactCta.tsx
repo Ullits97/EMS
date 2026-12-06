@@ -1,3 +1,4 @@
+import { useT } from "../i18n";
 import type { Branding } from "../types";
 
 interface Props {
@@ -5,6 +6,7 @@ interface Props {
 }
 
 export function ContactCta({ branding }: Props) {
+  const t = useT();
   const { contact_phone, contact_email, cta_text, cta_url } = branding;
   const hasContact = Boolean(contact_phone || contact_email);
   const hasCta = Boolean(cta_text && cta_url);
@@ -14,7 +16,7 @@ export function ContactCta({ branding }: Props) {
     <div className="bc-contact-cta">
       {hasContact ? (
         <p className="bc-hint">
-          Kontakt {branding.name}
+          {t.contact(branding.name)}
           {contact_phone ? ` · ${contact_phone}` : ""}
           {contact_email ? ` · ${contact_email}` : ""}
         </p>

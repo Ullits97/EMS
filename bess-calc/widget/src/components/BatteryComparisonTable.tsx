@@ -1,5 +1,6 @@
 import type { BatterySpec, SimulationResult } from "../types";
 import { dkk } from "../format";
+import { useT } from "../i18n";
 
 interface Alternative {
   product: BatterySpec;
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function BatteryComparisonTable({ alternatives, selectedName }: Props) {
+  const t = useT();
   const rows = [...alternatives].sort(
     (a, b) =>
       b.result.strategies.price_optimized.npv_dkk - a.result.strategies.price_optimized.npv_dkk,
@@ -26,10 +28,10 @@ export function BatteryComparisonTable({ alternatives, selectedName }: Props) {
       <table className="bc-table">
         <thead>
           <tr>
-            <th>Batteri</th>
-            <th>Kapacitet</th>
-            <th>Pris installeret</th>
-            <th>Nutidsværdi (NPV)</th>
+            <th>{t.battery}</th>
+            <th>{t.capacity}</th>
+            <th>{t.priceInstalled}</th>
+            <th>{t.npv}</th>
           </tr>
         </thead>
         <tbody>
@@ -40,7 +42,7 @@ export function BatteryComparisonTable({ alternatives, selectedName }: Props) {
               <tr key={product.name} className={isSelected ? "bc-row-recommended" : undefined}>
                 <td>
                   {product.name}
-                  {isSelected ? <span className="bc-badge">Valgt</span> : null}
+                  {isSelected ? <span className="bc-badge">{t.selected}</span> : null}
                 </td>
                 <td>{product.capacity_kwh} kWh</td>
                 <td>{dkk(product.price_dkk_installed)}</td>

@@ -24,3 +24,7 @@ feed_in_fees_dkk_kwh: 0.009 # TODO verify (Energinet indfoedningstarif + balanci
 sell_side_note_da: >-
   Salg af el over det skattefrie bundfradrag kan være skattepligtigt;
   beregningen medregner ikke indkomstskat af salg.
+# English translation of the note above (used when the request asks for language "en").
+sell_side_note_en: >-
+  Sales of electricity above the tax-free basic allowance may be taxable;
+  the calculation does not include income tax on sales.

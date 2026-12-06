@@ -11,6 +11,11 @@ branding:
   cta_text: "Få et gratis tilbud"
   cta_url: "mailto:kontakt@demoenergi.dk?subject=Tilbud%20på%20batteri%20og%20solceller"
 
+# End-user language: default_language is used unless the embed div sets
+# data-lang; listing more than one in `languages` shows a language toggle.
+default_language: da
+languages: [da, en]
+
 # Internal — never exposed via GET /catalog (only a derived leads_enabled
 # boolean is). notify_email is where new-lead emails are sent; api_key
 # gates GET /api/v1/tenants/{id}/leads (header X-Leads-Key).

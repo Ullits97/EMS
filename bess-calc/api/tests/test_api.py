@@ -145,3 +145,35 @@ def test_simulate_no_pv():
     assert resp.status_code == 200
     a = resp.json()["strategies"]["self_consumption"]
     assert a["year1"]["savings_total_dkk"] == pytest.approx(0.0, abs=1.0)
+
+
+def test_catalog_languages():
+    body = client.get("/api/v1/tenants/demo/catalog").json()
+    assert body["default_language"] == "da"
+    assert body["languages"] == ["da", "en"]
+
+
+def test_simulate_language_en_only_changes_texts():
+    import copy
+
+    default = client.post("/api/v1/simulate", json=VALID_BODY).json()
+    body = copy.deepcopy(VALID_BODY)
+    body["language"] = "en"
+    resp = client.post("/api/v1/simulate", json=body)
+    assert resp.status_code == 200
+    english = resp.json()
+
+    assert default["disclaimer"].startswith("Beregningen er vejledende")
+    assert default["assumptions"][0].startswith("Referenceår")
+    assert english["disclaimer"].startswith("The calculation is indicative")
+    assert english["assumptions"][0].startswith("Reference year")
+    assert len(english["assumptions"]) == len(default["assumptions"])
+    for key in ("assumptions", "disclaimer"):
+        default.pop(key)
+        english.pop(key)
+    assert english == default  # numbers, labels and input_echo unaffected
+
+
+def test_simulate_unknown_language_422():
+    body = {**VALID_BODY, "language": "fr"}
+    assert client.post("/api/v1/simulate", json=body).status_code == 422

@@ -1,5 +1,6 @@
 import type { PVEconomics } from "../types";
 import { dkk, years } from "../format";
+import { useT } from "../i18n";
 
 interface Props {
   pvEconomics: PVEconomics | null;
@@ -11,6 +12,7 @@ interface Props {
 // realism-factor uncertainty band to express as an interval — see
 // WorkedExample for the same reasoning applied to baseline_cost_dkk.
 export function PVEconomicsCard({ pvEconomics, lifetimeYears }: Props) {
+  const t = useT();
   if (!pvEconomics) {
     return (
       <div className="bc-callout bc-callout--warning">
@@ -18,8 +20,7 @@ export function PVEconomicsCard({ pvEconomics, lifetimeYears }: Props) {
           i
         </span>
         <span>
-          Angiv installeret pris for solcelleanlægget i formularen for at se, om solceller
-          alene betaler sig, uafhængigt af batteriet.
+          {t.pvPriceMissing}
         </span>
       </div>
     );
@@ -27,33 +28,33 @@ export function PVEconomicsCard({ pvEconomics, lifetimeYears }: Props) {
 
   const paybackText =
     pvEconomics.payback_years != null
-      ? `${years(pvEconomics.payback_years)} år`
-      : `over ${lifetimeYears} år (eller aldrig)`;
+      ? `${years(pvEconomics.payback_years)} ${t.yearsUnit}`
+      : t.paybackOrNever(lifetimeYears);
 
   return (
     <div className="bc-worked-example">
       <div className="bc-worked-row">
-        <span>Elregning uden anlæg (år 1)</span>
+        <span>{t.billNoSystem}</span>
         <span>{dkk(pvEconomics.cost_without_pv_dkk_year1)}</span>
       </div>
       <div className="bc-worked-row">
-        <span>Elregning med kun solceller (år 1)</span>
+        <span>{t.billPvOnly}</span>
         <span>{dkk(pvEconomics.cost_with_pv_only_dkk_year1)}</span>
       </div>
       <div className="bc-worked-row bc-worked-row--total">
-        <span>= Besparelse år 1</span>
+        <span>{t.savingsYear1Total}</span>
         <span>{dkk(pvEconomics.savings_dkk_year1)}</span>
       </div>
       <div className="bc-worked-row">
-        <span>Gns. årlig besparelse ({lifetimeYears} år)</span>
+        <span>{t.avgSavings(lifetimeYears)}</span>
         <span>{dkk(pvEconomics.savings_dkk_avg)}</span>
       </div>
       <div className="bc-worked-row">
-        <span>Tilbagebetalingstid</span>
+        <span>{t.payback}</span>
         <span>{paybackText}</span>
       </div>
       <div className="bc-worked-row">
-        <span>Nutidsværdi (NPV)</span>
+        <span>{t.npv}</span>
         <span>{dkk(pvEconomics.npv_dkk)}</span>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import type { StrategyEconomics } from "../types";
 import { dkk } from "../format";
+import { strategyLabel, useT } from "../i18n";
 
 interface Props {
   strategy: StrategyEconomics;
@@ -12,6 +13,7 @@ interface Props {
 // it) — a single point here is a factual input, not one of the intervals
 // SPEC §10.2 requires for results.
 export function WorkedExample({ strategy }: Props) {
+  const t = useT();
   const baseline = strategy.year1.baseline_cost_dkk;
   const withBattery = strategy.year1.cost_with_battery_dkk;
   const withBatteryUpper = strategy.year1_upper.cost_with_battery_dkk;
@@ -32,15 +34,15 @@ export function WorkedExample({ strategy }: Props) {
   return (
     <div className="bc-worked-example">
       <div className="bc-worked-row">
-        <span>Din elregning uden batteri (år 1)</span>
+        <span>{t.billWithoutBattery}</span>
         <span>{dkk(baseline)}</span>
       </div>
       <div className="bc-worked-row">
-        <span>Din elregning med batteri ({strategy.label_da}, år 1)</span>
+        <span>{t.billWithBattery(strategyLabel(t, strategy))}</span>
         <span>{withBatteryText}</span>
       </div>
       <div className="bc-worked-row bc-worked-row--total">
-        <span>= Besparelse år 1</span>
+        <span>{t.savingsYear1Total}</span>
         <span>{savingsText}</span>
       </div>
     </div>

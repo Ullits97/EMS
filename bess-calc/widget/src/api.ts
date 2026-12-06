@@ -1,4 +1,20 @@
+import type { Dict, Lang } from "./i18n";
 import type { LeadContact, SimulationRequest, SimulationResult, TenantCatalog } from "./types";
+
+/** HTTP failure; rendered in the active language via `errorMessage`. */
+export class ApiError extends Error {
+  constructor(
+    public kind: keyof Dict["apiErrors"],
+    public status: number,
+  ) {
+    super(`${kind} failed (${status})`);
+  }
+}
+
+export function errorMessage(err: unknown, t: Dict): string {
+  if (err instanceof ApiError) return t.apiErrors[err.kind](err.status);
+  return (err as Error).message;
+}
 
 export class ApiClient {
   constructor(
@@ -10,17 +26,17 @@ export class ApiClient {
     const resp = await fetch(
       `${this.baseUrl}/api/v1/tenants/${encodeURIComponent(this.tenantId)}/catalog`,
     );
-    if (!resp.ok) throw new Error(`Katalog kunne ikke hentes (${resp.status})`);
+    if (!resp.ok) throw new ApiError("catalog", resp.status);
     return resp.json();
   }
 
-  async simulate(request: SimulationRequest): Promise<SimulationResult> {
+  async simulate(request: SimulationRequest, language: Lang = "da"): Promise<SimulationResult> {
     const resp = await fetch(`${this.baseUrl}/api/v1/simulate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tenant_id: this.tenantId, request }),
+      body: JSON.stringify({ tenant_id: this.tenantId, request, language }),
     });
-    if (!resp.ok) throw new Error(`Beregningen fejlede (${resp.status})`);
+    if (!resp.ok) throw new ApiError("simulate", resp.status);
     return resp.json();
   }
 
@@ -37,7 +53,7 @@ export class ApiClient {
         body: JSON.stringify({ contact, request, result }),
       },
     );
-    if (!resp.ok) throw new Error(`Kunne ikke sende oplysningerne (${resp.status})`);
+    if (!resp.ok) throw new ApiError("lead", resp.status);
     return resp.json();
   }
 }

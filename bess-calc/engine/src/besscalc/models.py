@@ -11,15 +11,11 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from . import ENGINE_VERSION
+from .texts import TEXTS
 
 # Hard requirement (SPEC §10): fixed disclaimer, returned in every result.
-DISCLAIMER = (
-    "Beregningen er vejledende og baseret på historiske priser og "
-    "standardforudsætninger. Den udgør ikke finansiel, teknisk eller "
-    "skattemæssig rådgivning. Faktiske besparelser afhænger af fremtidige "
-    "elpriser, afgifter, tariffer, forbrugsmønster og batteriets faktiske "
-    "ydelse og kan afvige væsentligt."
-)
+# Text lives in the `texts` catalogue (Danish default; English translation).
+DISCLAIMER = TEXTS["da"]["disclaimer"]
 
 Orientation = Literal["S", "SE_SW", "E_W"]
 ConsumptionProfile = Literal["base", "base_ev", "base_hp", "base_ev_hp"]
@@ -153,7 +149,7 @@ class PackageEconomics(BaseModel):
 class SimulationResult(BaseModel):
     strategies: dict[StrategyName, StrategyEconomics]
     reference_year: int
-    assumptions: list[str] = Field(description="Machine-generated, rendered in UI (Danish)")
+    assumptions: list[str] = Field(description="Machine-generated, rendered in UI (Danish unless language=en)")
     disclaimer: str = DISCLAIMER
     engine_version: str = ENGINE_VERSION
     input_echo: SimulationRequest = Field(description="Exact input, so results are reproducible")

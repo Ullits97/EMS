@@ -106,6 +106,8 @@ export interface TenantCatalog {
   products: BatterySpec[];
   pv_products: PVProduct[];
   leads_enabled: boolean;
+  default_language?: string; // "da" | "en"; older APIs omit it
+  languages?: string[]; // >1 entry: widget shows a language toggle
 }
 
 export interface LeadContact {

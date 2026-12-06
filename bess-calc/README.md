@@ -72,6 +72,17 @@ widget/      React 18 + Vite embeddable widget + embed/demo.html
 One YAML per tenant in `api/tenants/` (branding + battery product catalog).
 No auth/admin UI in the MVP; copy `demo.yaml` to onboard a tenant.
 
+## Languages (da default, en)
+
+End-user text is Danish by default; English is available. The widget picks
+`data-lang="da|en"` on the embed div, else the tenant's `default_language`,
+else `da`; listing `languages: [da, en]` in the tenant YAML shows a DA/EN
+toggle. Widget strings live in `widget/src/i18n.ts` (the `en` dict is typed
+from `da`, so `npm run typecheck` fails on a missing key). Engine texts
+(assumptions, disclaimer) live in `engine/src/besscalc/texts.py`; pass
+`"language": "en"` on `POST /api/v1/simulate` (default `da`, byte-identical
+to before). Lead notification emails stay Danish (installer-facing).
+
 ## Lead capture (proof of concept)
 
 A deliberate exception to the "no database" MVP stance (SPEC §13/§40), scoped

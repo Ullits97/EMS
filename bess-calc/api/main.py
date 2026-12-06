@@ -26,6 +26,7 @@ from besscalc import ENGINE_VERSION
 from besscalc.data import DataError
 from besscalc.economics import run_simulation
 from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
+from besscalc.texts import DEFAULT_LANGUAGE, LANGUAGES, Language
 
 from .leads import LeadCreate, LeadSummary, create_lead, list_leads
 from .notifications import send_lead_notification
@@ -70,11 +71,17 @@ class TenantCatalog(BaseModel):
     products: list[BatterySpec]
     pv_products: list[PVProduct] = []
     leads_enabled: bool = False
+    # End-user UI language: the widget uses `default_language` unless the
+    # embed div sets data-lang, and offers a toggle when `languages` has >1.
+    default_language: Language = DEFAULT_LANGUAGE
+    languages: list[Language] = [DEFAULT_LANGUAGE]
 
 
 class ApiSimulationRequest(BaseModel):
     tenant_id: str = Field(default="demo", min_length=1, max_length=64)
     request: SimulationRequest
+    # Language of assumptions/disclaimer in the result; numbers are unaffected.
+    language: Language = DEFAULT_LANGUAGE
 
 
 @lru_cache(maxsize=32)
@@ -93,12 +100,20 @@ def _load_tenant_raw(tenant_id: str) -> dict:
 def load_tenant(tenant_id: str) -> TenantCatalog:
     raw = _load_tenant_raw(tenant_id)
     leads_cfg = raw.get("leads") or {}
+    languages = [lang for lang in raw.get("languages") or [] if lang in LANGUAGES]
+    default_language = raw.get("default_language", DEFAULT_LANGUAGE)
+    if default_language not in LANGUAGES:
+        default_language = DEFAULT_LANGUAGE
+    if default_language not in languages:
+        languages.insert(0, default_language)
     return TenantCatalog(
         tenant_id=tenant_id,
         branding=Branding(**raw["branding"]),
         products=[BatterySpec(**p) for p in raw["products"]],
         pv_products=[PVProduct(**p) for p in raw.get("pv_products", [])],
         leads_enabled=bool(leads_cfg.get("notify_email") or leads_cfg.get("api_key")),
+        default_language=default_language,
+        languages=languages,
     )
 
 
@@ -116,7 +131,7 @@ def get_catalog(tenant_id: str) -> TenantCatalog:
 def simulate(body: ApiSimulationRequest) -> SimulationResult:
     load_tenant(body.tenant_id)  # 404 on unknown tenant
     try:
-        return run_simulation(body.request)
+        return run_simulation(body.request, body.language)
     except DataError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

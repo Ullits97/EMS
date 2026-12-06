@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { errorMessage } from "../api";
+import { useT } from "../i18n";
 import type { LeadContact } from "../types";
 
 interface Props {
@@ -7,12 +9,13 @@ interface Props {
 }
 
 export function LeadCaptureForm({ installerName, onSubmit }: Props) {
+  const t = useT();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const valid = Boolean(name.trim() || phone.trim() || email.trim());
 
@@ -29,7 +32,7 @@ export function LeadCaptureForm({ installerName, onSubmit }: Props) {
       });
       setSubmitted(true);
     } catch (err) {
-      setError((err as Error).message);
+      setError(err);
     } finally {
       setSubmitting(false);
     }
@@ -38,18 +41,18 @@ export function LeadCaptureForm({ installerName, onSubmit }: Props) {
   if (submitted) {
     return (
       <div className="bc-lead-form">
-        <p className="bc-hint">Tak! {installerName} kontakter dig snart.</p>
+        <p className="bc-hint">{t.leadThanks(installerName)}</p>
       </div>
     );
   }
 
   return (
     <form className="bc-lead-form" onSubmit={handleSubmit}>
-      <h4 className="bc-section-title">Vil du kontaktes om et tilbud?</h4>
+      <h4 className="bc-section-title">{t.leadTitle}</h4>
       <div className="bc-row">
         <div className="bc-field">
           <label className="bc-label" htmlFor="bc-lead-name">
-            Navn
+            {t.leadName}
           </label>
           <input
             id="bc-lead-name"
@@ -60,7 +63,7 @@ export function LeadCaptureForm({ installerName, onSubmit }: Props) {
         </div>
         <div className="bc-field">
           <label className="bc-label" htmlFor="bc-lead-phone">
-            Telefon
+            {t.leadPhone}
           </label>
           <input
             id="bc-lead-phone"
@@ -73,7 +76,7 @@ export function LeadCaptureForm({ installerName, onSubmit }: Props) {
       </div>
       <div className="bc-field">
         <label className="bc-label" htmlFor="bc-lead-email">
-          Email
+          {t.leadEmail}
         </label>
         <input
           id="bc-lead-email"
@@ -83,13 +86,12 @@ export function LeadCaptureForm({ installerName, onSubmit }: Props) {
           onChange={(e) => setEmail(e.target.value)}
         />
       </div>
-      {error ? <p className="bc-error">{error}</p> : null}
+      {error ? <p className="bc-error">{errorMessage(error, t)}</p> : null}
       <p className="bc-hint">
-        Ved at sende accepterer du at {installerName} kontakter dig baseret på disse
-        oplysninger.
+        {t.leadConsent(installerName)}
       </p>
       <button className="bc-button" type="submit" disabled={!valid || submitting}>
-        {submitting ? "Sender…" : "Send mine oplysninger"}
+        {submitting ? t.leadSending : t.leadSubmit}
       </button>
     </form>
   );

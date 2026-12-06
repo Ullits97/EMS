@@ -1,5 +1,6 @@
 import type { PVProduct, SimulationResult } from "../types";
 import { dkk } from "../format";
+import { useT } from "../i18n";
 
 interface Alternative {
   product: PVProduct;
@@ -17,6 +18,7 @@ interface Props {
 // second perspective, per the user's explicit ask to show both figures
 // rather than picking just one.
 export function PVComparisonTable({ alternatives, selectedKwp }: Props) {
+  const t = useT();
   const packageNpv = (r: SimulationResult) => r.package_economics?.npv_dkk ?? 0;
 
   const rows = [...alternatives].sort((a, b) => packageNpv(b.result) - packageNpv(a.result));
@@ -30,11 +32,11 @@ export function PVComparisonTable({ alternatives, selectedKwp }: Props) {
       <table className="bc-table">
         <thead>
           <tr>
-            <th>Solcelleanlæg</th>
-            <th>Kapacitet</th>
-            <th>Pris installeret</th>
-            <th>Nutidsværdi (samlet pakke)</th>
-            <th>Nutidsværdi (solceller alene)</th>
+            <th>{t.pvSystem}</th>
+            <th>{t.capacity}</th>
+            <th>{t.priceInstalled}</th>
+            <th>{t.npvPackage}</th>
+            <th>{t.npvPvAlone}</th>
           </tr>
         </thead>
         <tbody>
@@ -45,7 +47,7 @@ export function PVComparisonTable({ alternatives, selectedKwp }: Props) {
               <tr key={product.name} className={isSelected ? "bc-row-recommended" : undefined}>
                 <td>
                   {product.name}
-                  {isSelected ? <span className="bc-badge">Valgt</span> : null}
+                  {isSelected ? <span className="bc-badge">{t.selected}</span> : null}
                 </td>
                 <td>{product.kwp} kWp</td>
                 <td>{dkk(product.price_dkk_installed)}</td>

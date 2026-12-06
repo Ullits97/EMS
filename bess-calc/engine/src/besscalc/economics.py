@@ -20,6 +20,7 @@ from .models import (
     StrategyEconomics,
 )
 from .simulate import LifetimeRaw, YearRun, make_strategies, simulate_lifetime
+from .texts import DEFAULT_LANGUAGE, normalize_language, text
 
 
 def _breakdown(run: YearRun) -> SavingsBreakdown:
@@ -174,59 +175,76 @@ def _package_economics(
     )
 
 
-def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]:
-    """Machine-generated assumption list (Danish), SPEC §10 item 3."""
+def build_assumptions(
+    request: SimulationRequest, raw: LifetimeRaw, language: str = DEFAULT_LANGUAGE
+) -> list[str]:
+    """Machine-generated assumption list, SPEC §10 item 3. Texts come from the
+    `texts` catalogue (Danish by default; `language="en"` for English)."""
     meta = load_reference_meta()
     tariff_meta = load_tariffs().get("meta", {})
     taxes = load_taxes()
     dso_name = load_tariffs()["dsos"][request.site.dso].get("display_name", request.site.dso)
+    lang = normalize_language(language)
 
-    source = meta.get("spot_source", "ukendt kilde")
-    assumptions = [
-        f"Referenceår for priser og profiler: {raw.reference_year} ({source}).",
-    ]
+    def t(key: str, **values: object) -> str:
+        return text(lang, key, **values)
+
+    source = meta.get("spot_source", t("unknown_source"))
+    assumptions = [t("reference_year", year=raw.reference_year, source=source)]
     if meta.get("synthetic"):
-        assumptions.append(
-            "ADVARSEL: Referencedata er syntetiske pladsholdere — kør ingestion-scripts "
-            "med rigtige data, før resultater vises eksternt."
-        )
+        assumptions.append(t("synthetic_warning"))
     assumptions += [
-        f"Netselskab: {dso_name}, tarifversion {tariff_meta.get('version_date', 'ukendt')}"
-        + (" (satser ikke verificeret)." if not tariff_meta.get("verified") else "."),
-        f"Afgiftsscenarie: {request.scenario.tax_scenario} med årsindekseret elafgift; "
-        f"moms {taxes['vat_rate'] * 100:.0f}% på hele købsprisen (satser ikke verificeret).",
-        f"Elaftale: spotpris + {request.site.supplier_markup_dkk_kwh * 100:.1f} øre/kWh "
-        "leverandørtillæg.",
-        f"Forbrugsprofil: '{request.consumption.profile}' "
-        f"({request.consumption.annual_kwh:.0f} kWh/år), standardiseret syntetisk profil.",
-        (
-            f"Solceller: {request.pv.kwp:.1f} kWp, orientering {request.pv.orientation}, "
-            f"hældning {request.pv.tilt_deg}°."
-            if request.pv
-            else "Ingen solceller medregnet."
+        t(
+            "dso",
+            dso_name=dso_name,
+            version=tariff_meta.get("version_date", t("unknown_version")),
+            verified_suffix=t(
+                "dso_suffix_verified" if tariff_meta.get("verified") else "dso_suffix_unverified"
+            ),
         ),
-        f"Batteridegradering: lineær {request.battery.calendar_degradation_pct_yr:.1f}%/år "
-        f"over {request.battery.lifetime_years} år; hvert år simuleres med reduceret kapacitet.",
-        f"Prisoptimeret styring antager kendte day-ahead-priser; gevinsten er skaleret med "
-        f"realismefaktor {request.scenario.realism_factor:.2f} (interval viser begge).",
-        "Batteriet eksporterer ikke til nettet (kun solcelleoverskud sælges) — det holder "
-        "afgiftsbehandlingen simpel.",
-        "Salg afregnes som spot minus indfødningsgebyr; ingen elafgift eller moms på salg for "
-        "private (regler ikke verificeret). " + taxes.get("sell_side_note_da", ""),
-        f"Nutidsværdi (NPV) beregnet med {request.scenario.discount_rate * 100:.1f}% "
-        "diskonteringsrente.",
+        t(
+            "tax_scenario",
+            scenario=request.scenario.tax_scenario,
+            vat_pct=taxes["vat_rate"] * 100,
+        ),
+        t("contract", markup_ore=request.site.supplier_markup_dkk_kwh * 100),
+        t(
+            "consumption",
+            profile=request.consumption.profile,
+            annual_kwh=request.consumption.annual_kwh,
+        ),
+        (
+            t(
+                "pv",
+                kwp=request.pv.kwp,
+                orientation=request.pv.orientation,
+                tilt=request.pv.tilt_deg,
+            )
+            if request.pv
+            else t("no_pv")
+        ),
+        t(
+            "degradation",
+            pct=request.battery.calendar_degradation_pct_yr,
+            years=request.battery.lifetime_years,
+        ),
+        t("realism", factor=request.scenario.realism_factor),
+        t("no_export"),
+        t("sell_side", note=taxes.get(f"sell_side_note_{lang}", "")),
+        t("npv", rate_pct=request.scenario.discount_rate * 100),
     ]
     if request.pv and request.pv.price_dkk_installed:
-        assumptions.append(
-            "Solceller alene og den samlede pakke (solceller + batteri): tilbagebetalingstid "
-            f"og nutidsværdi beregnes over samme horisont ({request.battery.lifetime_years} år) "
-            "og diskonteringsrente som batteriet, uden separat levetid for solcelleanlægget."
-        )
+        assumptions.append(t("pv_package_horizon", years=request.battery.lifetime_years))
     return assumptions
 
 
-def run_simulation(request: SimulationRequest) -> SimulationResult:
-    """Full pipeline: simulate lifetime, apply realism scaling, build result."""
+def run_simulation(
+    request: SimulationRequest, language: str = DEFAULT_LANGUAGE
+) -> SimulationResult:
+    """Full pipeline: simulate lifetime, apply realism scaling, build result.
+
+    `language` only affects the end-user texts (assumptions, disclaimer);
+    numbers and `input_echo` are identical for every language."""
     raw = simulate_lifetime(request)
     realism = request.scenario.realism_factor
     strategies = {s.name: s for s in make_strategies()}
@@ -254,7 +272,8 @@ def run_simulation(request: SimulationRequest) -> SimulationResult:
     return SimulationResult(
         strategies=result_strategies,
         reference_year=raw.reference_year,
-        assumptions=build_assumptions(request, raw),
+        assumptions=build_assumptions(request, raw, language),
+        disclaimer=text(language, "disclaimer"),
         input_echo=request,
         cost_without_pv_dkk_year1=raw.no_pv_years[0],
         pv_economics=_pv_economics(request, raw),
