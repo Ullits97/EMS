@@ -97,3 +97,37 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## Optional: Lead notifications
+
+Off by default. When enabled for a tenant, every new lead triggers a signed
+webhook (Zapier/Make-friendly JSON) and/or a Danish email to the installer,
+sent in a background task after the lead response (never blocks or fails the
+submission). With no config file nothing changes: the legacy
+`leads.notify_email` email above keeps working exactly as before; when a
+tenant opts in, this feature replaces that email for that tenant.
+
+1. Copy `api/notify_config/example.yaml.sample` to
+   `api/notify_config/<tenant_id>.yaml` (or point `BESSCALC_LEAD_NOTIFY_DIR`
+   at another directory) and keep the `webhook:` and/or `email:` block.
+   No secrets go in this file.
+2. Webhook: set the env var named by `webhook.secret_env` to the signing
+   secret. Requests carry `X-BessCalc-Signature: sha256=<HMAC-SHA256 of
+   "<timestamp>.<body>">`; retries with exponential backoff on network
+   errors/5xx/429, per-attempt `timeout_s`. URL must be https (http only for
+   localhost). Payload schema, verification code and delivery semantics:
+   `api/lead_notify/PAYLOAD.md` / `payload.schema.json`.
+3. Email: set `SMTP_HOST` (plus optional `SMTP_PORT`, `SMTP_USER`,
+   `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_SSL=1`, `SMTP_STARTTLS=0`,
+   `SMTP_TIMEOUT_S`). Recipients: `email.to`, else the tenant's
+   `leads.notify_email`.
+4. Send a test notification (fictitious lead, `"test": true`, subject
+   prefixed `[TEST]`):
+
+   ```bash
+   PYTHONPATH=engine/src python -m api.lead_notify test --tenant demo --dry-run   # print only
+   PYTHONPATH=engine/src python -m api.lead_notify test --tenant demo             # send
+   PYTHONPATH=engine/src python -m api.lead_notify test --tenant demo --only webhook
+   ```
+
+Set `enabled: false` in the file to pause without deleting it.

@@ -17,7 +17,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import yaml
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -27,6 +27,7 @@ from besscalc.data import DataError
 from besscalc.economics import run_simulation
 from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
 
+from .lead_notify import schedule_lead_notifications  # opt-in lead notifications
 from .leads import LeadCreate, LeadSummary, create_lead, list_leads
 from .notifications import send_lead_notification
 
@@ -122,13 +123,17 @@ def simulate(body: ApiSimulationRequest) -> SimulationResult:
 
 
 @app.post("/api/v1/tenants/{tenant_id}/leads")
-def submit_lead(tenant_id: str, lead: LeadCreate) -> dict:
+def submit_lead(tenant_id: str, lead: LeadCreate, background: BackgroundTasks) -> dict:
     load_tenant(tenant_id)  # 404 on unknown tenant
     try:
         lead_id, summary = create_lead(tenant_id, lead)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    # --- opt-in lead notifications (api/lead_notify); supersedes legacy email when configured
+    if schedule_lead_notifications(background, tenant_id, lead_id, lead.contact, summary):
+        return {"id": lead_id}
+    # --- end lead notifications hook
     leads_cfg = _load_tenant_raw(tenant_id).get("leads") or {}
     notify_email = leads_cfg.get("notify_email")
     if notify_email:

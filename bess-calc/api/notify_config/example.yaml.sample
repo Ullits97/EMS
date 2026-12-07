@@ -1,0 +1,19 @@
+# Lead-notification config for one tenant (opt-in).
+# Copy to api/notify_config/<tenant_id>.yaml (e.g. demo.yaml) to enable.
+# No secrets here: the webhook secret is read from the env var named in
+# `secret_env`, SMTP credentials from SMTP_* env vars.
+
+enabled: true            # set false to pause without deleting the file
+include_contact: true    # include name/phone/email in the webhook payload
+
+webhook:                 # omit to disable the webhook
+  url: "https://hooks.zapier.com/hooks/catch/000000/abcdef/"
+  secret_env: "BESSCALC_WEBHOOK_SECRET_DEMO"
+  timeout_s: 5           # per attempt
+  max_attempts: 4        # 1 = no retries
+  backoff_s: 1           # 1 s, 2 s, 4 s, ... (capped at 60 s)
+
+email:                   # omit to disable email
+  to: ["salg@demoenergi.dk"]   # empty/omitted = tenant's leads.notify_email
+  max_attempts: 3
+  backoff_s: 2

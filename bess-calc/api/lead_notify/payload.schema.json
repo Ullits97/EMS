@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bess-calc.local/schemas/lead-notification-v1.json",
+  "title": "BESS calculator lead notification (webhook payload) v1",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema_version", "event", "delivery_id", "sent_at", "test", "tenant_id",
+    "lead_id", "lead_created_at", "contact_name", "contact_phone", "contact_email",
+    "annual_kwh", "battery_name", "pv_kwp", "annual_savings_dkk_low",
+    "annual_savings_dkk_high", "npv_dkk", "payback_years_low", "payback_years_high",
+    "summary_da"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "event": {"const": "lead.created"},
+    "delivery_id": {"type": "string", "description": "UUID, identical across retries of one delivery. Use for de-duplication."},
+    "sent_at": {"type": "string", "format": "date-time"},
+    "test": {"type": "boolean", "description": "true when sent by the test CLI (fictitious lead)."},
+    "tenant_id": {"type": "string"},
+    "lead_id": {"type": "integer"},
+    "lead_created_at": {"type": "string", "format": "date-time"},
+    "contact_name": {"type": ["string", "null"]},
+    "contact_phone": {"type": ["string", "null"]},
+    "contact_email": {"type": ["string", "null"]},
+    "annual_kwh": {"type": "number"},
+    "battery_name": {"type": "string"},
+    "pv_kwp": {"type": ["number", "null"]},
+    "annual_savings_dkk_low": {"type": "number"},
+    "annual_savings_dkk_high": {"type": "number"},
+    "npv_dkk": {"type": "number"},
+    "payback_years_low": {"type": ["number", "null"]},
+    "payback_years_high": {"type": ["number", "null"]},
+    "summary_da": {"type": "string", "description": "Human-readable Danish summary, multi-line."}
+  }
+}
