@@ -30,6 +30,15 @@ leads:
 # BESSCALC_CORS_ORIGINS env var is set; empty + demo mode = allow all.
 allowed_origins: []
 
+# Optional GDPR (see docs/gdpr.md). Off for the demo tenant: with
+# require_consent: true, lead submissions without consent get 422, which the
+# existing lead tests (and older widget bundles) don't send. Uncomment to
+# show the consent checkbox in the widget and enforce it in the API.
+# privacy_policy_url: "https://demoenergi.dk/privatlivspolitik"
+# gdpr:
+#   require_consent: true
+#   retention_days: 365
+
 products:
   - name: "Kompakt 5 kWh"
     capacity_kwh: 5.0

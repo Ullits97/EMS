@@ -430,8 +430,9 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
           branding={catalog.branding}
           inputValues={lastValues}
           leadsEnabled={catalog.leads_enabled}
-          onSubmitLead={async (contact) => {
-            await client.submitLead(contact, phase.result.input_echo, phase.result);
+          gdpr={catalog.gdpr} // GDPR
+          onSubmitLead={async (contact, consent) => {
+            await client.submitLead(contact, phase.result.input_echo, phase.result, consent);
             funnel.track("lead_submitted");
           }}
           onBack={() => {

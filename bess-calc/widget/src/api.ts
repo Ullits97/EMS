@@ -1,6 +1,7 @@
 import { formatLanguage } from "./format";
 import { DICTS, type Dict, type Lang } from "./i18n";
 import type { LeadContact, SimulationRequest, SimulationResult, TenantCatalog } from "./types";
+import type { LeadConsent } from "./gdprTypes"; // GDPR
 
 const TIMEOUT_MS = 60_000;
 
@@ -92,6 +93,7 @@ export class ApiClient {
     contact: LeadContact,
     req: SimulationRequest,
     result: SimulationResult,
+    consent?: LeadConsent, // GDPR
   ): Promise<{ id: number }> {
     return request(
       "lead",
@@ -99,7 +101,7 @@ export class ApiClient {
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contact, request: req, result }),
+        body: JSON.stringify({ contact, request: req, result, ...(consent ? { consent } : {}) }),
       },
     );
   }

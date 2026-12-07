@@ -353,6 +353,17 @@ const da = {
     footer: (name: string, date: string, year: number, version: string) =>
       `${name} · udarbejdet ${date} · referenceår ${year} · motor v${version}`,
   },
+
+  // GDPR (opt-in per tenant: consent checkbox on the lead form)
+  gdpr: {
+    consent: (name: string) =>
+      `Jeg giver samtykke til, at ${name} som dataansvarlig behandler mit navn, mine kontaktoplysninger og min beregning for at kontakte mig om et tilbud.`,
+    readMoreIn: "Læs mere i",
+    privacyPolicy: "privatlivspolitikken",
+    withdrawNote: (name: string) =>
+      `Samtykket er frivilligt og kan til enhver tid trækkes tilbage ved at kontakte ${name}.`,
+    consentRequired: "Sæt flueben for at give samtykke, før du sender.",
+  },
 };
 
 export type Dict = typeof da;
@@ -669,6 +680,16 @@ const en: Dict = {
     pvAlone: "Solar PV alone",
     footer: (name, date, year, version) =>
       `${name} · prepared ${date} · reference year ${year} · engine v${version}`,
+  },
+
+  gdpr: {
+    consent: (name) =>
+      `I consent to ${name}, as data controller, processing my name, my contact details and my calculation in order to contact me about a quote.`,
+    readMoreIn: "Read more in the",
+    privacyPolicy: "privacy policy",
+    withdrawNote: (name) =>
+      `Consent is voluntary and can be withdrawn at any time by contacting ${name}.`,
+    consentRequired: "Tick the box to give your consent before sending.",
   },
 };
 

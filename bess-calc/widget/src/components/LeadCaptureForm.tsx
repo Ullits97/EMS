@@ -1,14 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { errorMessage } from "../api";
-import { type Dict, useT } from "../i18n";
+import { type Dict, LangContext, useT } from "../i18n";
 import type { LeadContact } from "../types";
+import type { GdprPublic, LeadConsent } from "../gdprTypes"; // GDPR
+import { ConsentCheckbox, consentPayload } from "./ConsentCheckbox"; // GDPR
 
 interface Props {
   installerName: string;
-  onSubmit: (contact: LeadContact) => Promise<void>;
+  onSubmit: (contact: LeadContact, consent?: LeadConsent) => Promise<void>;
+  gdpr?: GdprPublic; // GDPR: consent checkbox when set
 }
 
 type LeadField = "phone" | "email";
+type LeadErrors = Partial<Record<LeadField | "form" | "consent", string>>;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -16,18 +20,23 @@ function validate(
   phone: string,
   email: string,
   t: Dict,
-): Partial<Record<LeadField | "form", string>> {
-  const errors: Partial<Record<LeadField | "form", string>> = {};
+  consentMissing = false, // GDPR
+): LeadErrors {
+  const errors: LeadErrors = {};
   const p = phone.trim();
   const m = email.trim();
   if (!p && !m) errors.form = t.leadNeedContact;
   if (p && p.replace(/\D/g, "").length < 8) errors.phone = t.leadPhoneInvalid;
   if (m && !EMAIL_RE.test(m)) errors.email = t.leadEmailInvalid;
+  if (consentMissing) errors.consent = t.gdpr.consentRequired; // GDPR
   return errors;
 }
 
-export function LeadCaptureForm({ installerName, onSubmit }: Props) {
+export function LeadCaptureForm({ installerName, onSubmit, gdpr }: Props) {
   const t = useT();
+  const lang = useContext(LangContext);
+  const [consent, setConsent] = useState(false); // GDPR: unticked by default
+  const consentMissing = Boolean(gdpr) && !consent; // GDPR
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -38,7 +47,7 @@ export function LeadCaptureForm({ installerName, onSubmit }: Props) {
   const formRef = useRef<HTMLFormElement>(null);
   const thanksRef = useRef<HTMLParagraphElement>(null);
 
-  const errors = attempted ? validate(phone, email, t) : {};
+  const errors = attempted ? validate(phone, email, t, consentMissing) : {};
 
   useEffect(() => {
     if (submitted) thanksRef.current?.focus();
@@ -48,8 +57,16 @@ export function LeadCaptureForm({ installerName, onSubmit }: Props) {
     e.preventDefault();
     if (submitting) return;
     setAttempted(true);
-    const current = validate(phone, email, t);
-    const first = current.phone ? "phone" : current.email ? "email" : current.form ? "phone" : null;
+    const current = validate(phone, email, t, consentMissing);
+    const first = current.phone
+      ? "phone"
+      : current.email
+        ? "email"
+        : current.form
+          ? "phone"
+          : current.consent
+            ? "consent"
+            : null;
     if (first) {
       formRef.current?.querySelector<HTMLElement>(`#bc-lead-${first}`)?.focus();
       return;
@@ -61,7 +78,7 @@ export function LeadCaptureForm({ installerName, onSubmit }: Props) {
         name: name.trim() || undefined,
         phone: phone.trim() || undefined,
         email: email.trim() || undefined,
-      });
+      }, consentPayload(gdpr, consent, lang));
       setSubmitted(true);
     } catch (err) {
       setError(err);
@@ -162,7 +179,17 @@ export function LeadCaptureForm({ installerName, onSubmit }: Props) {
           {errorMessage(error, t)}
         </p>
       ) : null}
-      <p className="bc-hint">{t.leadConsent(installerName)}</p>
+      {gdpr ? (
+        <ConsentCheckbox
+          installerName={installerName}
+          gdpr={gdpr}
+          checked={consent}
+          onChange={setConsent}
+          error={errors.consent}
+        />
+      ) : (
+        <p className="bc-hint">{t.leadConsent(installerName)}</p>
+      )}
       <button className="bc-button" type="submit" disabled={submitting} aria-busy={submitting}>
         {submitting ? t.leadSending : t.leadSubmit}
       </button>

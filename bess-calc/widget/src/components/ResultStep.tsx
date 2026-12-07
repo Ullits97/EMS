@@ -34,6 +34,7 @@ import { BatteryLifeSection } from "./BatteryLifeSection";
 import { SavingsChart } from "./SavingsChart";
 import { ResultShareActions } from "./ResultShareActions";
 import type { InputValues } from "./InputStep";
+import type { GdprPublic, LeadConsent } from "../gdprTypes"; // GDPR
 
 interface Alternative {
   product: BatterySpec;
@@ -53,8 +54,9 @@ interface Props {
   branding: Branding;
   inputValues: InputValues | null;
   leadsEnabled: boolean;
-  onSubmitLead: (contact: LeadContact) => Promise<void>;
+  onSubmitLead: (contact: LeadContact, consent?: LeadConsent) => Promise<void>;
   onBack: () => void;
+  gdpr?: GdprPublic; // GDPR
 }
 
 const DSO_LABELS: Record<string, string> = {
@@ -88,6 +90,7 @@ export function ResultStep({
   leadsEnabled,
   onSubmitLead,
   onBack,
+  gdpr,
 }: Props) {
   const t = useT();
   const strategyB = result.strategies.price_optimized;
@@ -343,7 +346,7 @@ export function ResultStep({
       </p>
 
       {leadsEnabled ? (
-        <LeadCaptureForm installerName={branding.name} onSubmit={onSubmitLead} />
+        <LeadCaptureForm installerName={branding.name} onSubmit={onSubmitLead} gdpr={gdpr} />
       ) : null}
 
       <ContactCta branding={branding} />

@@ -1,0 +1,31 @@
+/* GDPR consent checkbox in the lead form (only rendered when the tenant
+   configures `gdpr:` / `privacy_policy_url`). */
+
+.bc-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--bc-text);
+  cursor: pointer;
+}
+
+.bc-consent input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--bc-primary);
+  cursor: pointer;
+}
+
+.bc-consent a {
+  color: var(--bc-primary);
+  text-decoration: underline;
+}
+
+.bc-consent-note {
+  margin: 0 0 10px 26px;
+}

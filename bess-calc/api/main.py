@@ -62,7 +62,6 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import tenant_config
 from .leads import (
-    LeadCreate,
     LeadSummary,
     LeadUpdate,
     create_lead,
@@ -70,6 +69,8 @@ from .leads import (
     list_leads,
     update_lead,
 )
+from .gdpr import GdprLeadCreate, GdprPublic, check_consent, gdpr_public, record_consent  # GDPR
+from .gdpr_routes import build_gdpr_router  # GDPR
 from .notifications import send_lead_notification
 from .observability import install_observability
 from .ratelimit import RateLimiter, retry_after_header
@@ -384,6 +385,7 @@ class TenantCatalog(BaseModel):
     # it on (None/False is dropped), so the catalog of a tenant with every
     # feature off is byte-identical to the base response.
     analytics: bool | None = None  # observability hook
+    gdpr: GdprPublic | None = None  # GDPR hook: consent checkbox settings
 
     @model_serializer(mode="wrap")
     def _omit_features_unless_on(self, handler):
@@ -397,6 +399,7 @@ class TenantCatalog(BaseModel):
 # Catalog keys omitted unless truthy (see TenantCatalog).
 OPTIONAL_CATALOG_FEATURES: tuple[str, ...] = (
     "analytics",  # observability hook
+    "gdpr",  # GDPR hook
 )
 
 
@@ -639,6 +642,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             pv_products=cfg.pv_products,
             leads_enabled=cfg.leads_enabled,
             analytics=cfg.analytics or None,  # observability hook
+            gdpr=gdpr_public(cfg),  # GDPR hook
             default_language=cfg.default_language,
             languages=cfg.ui_languages,
         )
@@ -710,7 +714,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     def submit_lead(
         tenant_id: str,
-        lead: Annotated[LeadCreate, Body(openapi_examples=LEAD_EXAMPLES)],
+        lead: Annotated[GdprLeadCreate, Body(openapi_examples=LEAD_EXAMPLES)],  # GDPR
         background: BackgroundTasks,
     ) -> LeadCreated:
         cfg = _tenant(tenant_id)
@@ -718,9 +722,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise ApiError(403, "Denne installatør modtager ikke henvendelser via beregneren")
         if not lead.contact.has_any():
             raise ApiError(422, "Angiv mindst navn, telefon eller email")
+        try:
+            check_consent(cfg, lead)  # GDPR
+        except ValueError as exc:
+            raise ApiError(422, str(exc)) from None
         check_request_bounds(lead.request)
         result, _ = simulate_one(lead.request)
         lead_id, summary = create_lead(tenant_id, lead, result=result)
+        record_consent(lead_id, lead)  # GDPR
 
         notify_email = cfg.leads.notify_email if cfg.leads else None
         if notify_email:
@@ -812,6 +821,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if not bundle.exists():
                 raise ApiError(404, "widget not built — run `npm run build` in widget/")
             return FileResponse(bundle, media_type="application/javascript", headers=no_cache)
+
+    # GDPR hook: lead export / erasure (same X-Leads-Key guard)
+    app.include_router(build_gdpr_router(require_leads_key))
 
     # embed-options hook (opt-in; iframe page, resizer, snippet generator)
     from .embed import router as embed_router

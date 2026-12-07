@@ -145,6 +145,15 @@ class EmbedConfig(BaseModel):
     allowed_origins: list[str] = []
 
 
+class GdprConfig(BaseModel):
+    """GDPR hook: internal per-tenant settings (`gdpr:` block, see api/gdpr.py)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    require_consent: bool = False
+    retention_days: int | None = Field(default=None, ge=1)
+
+
 class TenantConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -161,6 +170,9 @@ class TenantConfig(BaseModel):
     embed: EmbedConfig | None = None
     # observability hook: anonymous widget funnel counts (api/observability.py)
     analytics: bool = False
+    # GDPR hook: consent checkbox / retention (api/gdpr.py) + policy link
+    gdpr: GdprConfig | None = None
+    privacy_policy_url: str | None = Field(default=None, max_length=2048)
 
     @field_validator("allowed_origins")
     @classmethod
@@ -172,6 +184,13 @@ class TenantConfig(BaseModel):
                 raise ValueError(f"invalid origin {origin!r} (expected scheme://host[:port])")
             cleaned.append(origin)
         return cleaned
+
+    @field_validator("privacy_policy_url")
+    @classmethod
+    def _safe_policy_url(cls, value: str | None) -> str | None:
+        if value and not value.lower().startswith(("https://", "http://")):
+            raise ValueError("privacy_policy_url must be an http(s):// URL")
+        return value or None
 
     @property
     def ui_languages(self) -> list[Language]:
