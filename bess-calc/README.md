@@ -97,3 +97,24 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## Optional: advanced installer mode
+
+Off unless configured. A tenant opts in with an `advanced_mode` block in
+`api/tenants/<id>.yaml` (`enabled: true` plus `key_sha256` or `key_env`), and
+the server needs `BESSCALC_INSTALLER_SECRET` (HMAC secret for short-lived
+installer tokens; unset = installer mode disabled). The widget then shows a
+discreet "Installatør" link (or use `?installer=1` / `data-mode="installer"`)
+that unlocks an "Avanceret" tab with many more battery/PV/EV/heat-pump/grid/
+economics parameters and a quote builder. `/api/v1/simulate` accepts the
+optional `request.advanced` block only with a valid `X-Installer-Token`
+(403 otherwise); without the block, outputs are byte-identical. Local demo:
+
+```bash
+export BESSCALC_INSTALLER_SECRET=local-demo-secret BESSCALC_DEMO_INSTALLER_KEY=demo-installer-1234
+uvicorn api.main:app --port 8000   # http://localhost:8000/demo?installer=1
+```
+
+Installer guide (Danish): `docs/advanced-mode.md`. Engine: `besscalc/advanced.py`,
+`besscalc/advanced_sim.py`; API: `api/installer.py`; widget: `src/advanced/`.
+Widget unit tests: `cd widget && npm test`.
