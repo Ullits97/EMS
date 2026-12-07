@@ -3,27 +3,27 @@
   "reference_year": 2025,
   "start_year": 2026,
   "no_pv_years": [
-   7789.113957564834,
-   7789.113957564834,
-   12028.113957564836,
-   12028.113957564836,
-   12028.113957564836,
-   12028.113957564836,
-   12028.113957564836,
-   12028.113957564836,
-   12028.113957564836,
-   12028.113957564836,
-   12028.113957564836,
-   12028.113957564836,
-   12028.113957564836,
-   12028.113957564836,
-   12028.113957564836
+   7732.863957564834,
+   7676.613957564834,
+   11915.613957564836,
+   11915.613957564836,
+   11915.613957564836,
+   11915.613957564836,
+   11915.613957564836,
+   11915.613957564836,
+   11915.613957564836,
+   11915.613957564836,
+   11915.613957564836,
+   11915.613957564836,
+   11915.613957564836,
+   11915.613957564836,
+   11915.613957564836
   ],
   "years": {
    "self_consumption": [
     {
-     "cost_dkk": 7789.113957564843,
-     "baseline_cost_dkk": 7789.113957564834,
+     "cost_dkk": 7732.863957564859,
+     "baseline_cost_dkk": 7732.863957564834,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -34,8 +34,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 7789.113957564843,
-     "baseline_cost_dkk": 7789.113957564834,
+     "cost_dkk": 7676.6139575647585,
+     "baseline_cost_dkk": 7676.613957564834,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -46,8 +46,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 12028.11395756486,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 11915.613957564856,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -58,8 +58,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 12028.11395756486,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 11915.613957564856,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -70,8 +70,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 12028.11395756486,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 11915.613957564856,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -82,8 +82,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 12028.11395756486,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 11915.613957564856,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -94,8 +94,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 12028.11395756486,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 11915.613957564856,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -106,8 +106,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 12028.11395756486,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 11915.613957564856,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -118,8 +118,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 12028.11395756486,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 11915.613957564856,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -130,8 +130,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 12028.11395756486,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 11915.613957564856,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -142,8 +142,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 12028.11395756486,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 11915.613957564856,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -154,8 +154,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 12028.11395756486,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 11915.613957564856,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -166,8 +166,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 12028.11395756486,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 11915.613957564856,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -178,8 +178,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 12028.11395756486,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 11915.613957564856,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -190,8 +190,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 12028.11395756486,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 11915.613957564856,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -204,11 +204,11 @@
    ],
    "price_optimized": [
     {
-     "cost_dkk": 5271.351329149835,
-     "baseline_cost_dkk": 7789.113957564834,
+     "cost_dkk": 5210.974599317751,
+     "baseline_cost_dkk": 7732.863957564834,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 1255.837422652783,
-     "savings_tariff_avoidance_dkk": 1261.9252057622675,
+     "savings_tariff_avoidance_dkk": 1266.05193559436,
      "import_kwh": 4830.138386567154,
      "export_kwh": 0.0,
      "charge_kwh": 4126.729832089544,
@@ -216,11 +216,11 @@
      "losses_kwh": 330.1383865671755
     },
     {
-     "cost_dkk": 5273.066315654833,
-     "baseline_cost_dkk": 7789.113957564834,
+     "cost_dkk": 5152.327855245633,
+     "baseline_cost_dkk": 7676.613957564834,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 1260.8329133286047,
-     "savings_tariff_avoidance_dkk": 1255.2147285814372,
+     "savings_tariff_avoidance_dkk": 1263.4531889906452,
      "import_kwh": 4829.538416368273,
      "export_kwh": 0.0,
      "charge_kwh": 4119.2302046035,
@@ -228,11 +228,11 @@
      "losses_kwh": 329.53841636829185
     },
     {
-     "cost_dkk": 9823.96862812955,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 9703.249829391014,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 1265.1434063414556,
-     "savings_tariff_avoidance_dkk": 939.0019230938431,
+     "savings_tariff_avoidance_dkk": 947.2207218324281,
      "import_kwh": 4828.751949543252,
      "export_kwh": 0.0,
      "charge_kwh": 4109.399369290713,
@@ -240,11 +240,11 @@
      "losses_kwh": 328.7519495432686
     },
     {
-     "cost_dkk": 9825.948516396378,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 9705.252840927082,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 1268.07614390115,
-     "savings_tariff_avoidance_dkk": 934.0892972673406,
+     "savings_tariff_avoidance_dkk": 942.2849727366576,
      "import_kwh": 4827.827018772505,
      "export_kwh": 0.0,
      "charge_kwh": 4097.837734656422,
@@ -252,11 +252,11 @@
      "losses_kwh": 327.82701877252555
     },
     {
-     "cost_dkk": 9828.590882595316,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 9707.921958883018,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 1270.5101331813153,
-     "savings_tariff_avoidance_dkk": 929.0129417882291,
+     "savings_tariff_avoidance_dkk": 937.1818655005704,
      "import_kwh": 4826.756948493417,
      "export_kwh": 0.0,
      "charge_kwh": 4084.4618561677803,
@@ -264,11 +264,11 @@
      "losses_kwh": 326.7569484934333
     },
     {
-     "cost_dkk": 9831.788861178273,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 9711.148864186236,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 1272.6582840984079,
-     "savings_tariff_avoidance_dkk": 923.6668122881739,
+     "savings_tariff_avoidance_dkk": 931.8068092802553,
      "import_kwh": 4825.599879683013,
      "export_kwh": 0.0,
      "charge_kwh": 4069.9984960378274,
@@ -276,11 +276,11 @@
      "losses_kwh": 325.5998796830378
     },
     {
-     "cost_dkk": 9835.405368923133,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 9714.796938257577,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 1274.1528215793091,
-     "savings_tariff_avoidance_dkk": 918.555767062415,
+     "savings_tariff_avoidance_dkk": 926.6641977280153,
      "import_kwh": 4824.337226623767,
      "export_kwh": 0.0,
      "charge_kwh": 4054.215332797236,
@@ -288,11 +288,11 @@
      "losses_kwh": 324.33722662379046
     },
     {
-     "cost_dkk": 9840.110618727169,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 9719.537539972327,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 1275.391594595302,
-     "savings_tariff_avoidance_dkk": 912.6117442423792,
+     "savings_tariff_avoidance_dkk": 920.6848229972928,
      "import_kwh": 4822.923150196323,
      "export_kwh": 0.0,
      "charge_kwh": 4036.5393774542213,
@@ -300,11 +300,11 @@
      "losses_kwh": 322.9231501963495
     },
     {
-     "cost_dkk": 9845.751793950221,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 9725.216348264945,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 1276.1867138464688,
-     "savings_tariff_avoidance_dkk": 906.1754497681715,
+     "savings_tariff_avoidance_dkk": 914.2108954534928,
      "import_kwh": 4821.417827412641,
      "export_kwh": 0.0,
      "charge_kwh": 4017.722842658153,
@@ -312,11 +312,11 @@
      "losses_kwh": 321.41782741266326
     },
     {
-     "cost_dkk": 9852.85010617444,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 9732.35439532308,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 1275.984430257518,
-     "savings_tariff_avoidance_dkk": 899.2794211329008,
+     "savings_tariff_avoidance_dkk": 907.2751319843172,
      "import_kwh": 4819.828434056401,
      "export_kwh": 0.0,
      "charge_kwh": 3997.8554257051737,
@@ -324,11 +324,11 @@
      "losses_kwh": 319.82843405642575
     },
     {
-     "cost_dkk": 9861.823558280348,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 9741.370272784425,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 1274.7562941145231,
-     "savings_tariff_avoidance_dkk": 891.5341051699793,
+     "savings_tariff_avoidance_dkk": 899.4873906659664,
      "import_kwh": 4818.131419839128,
      "export_kwh": 0.0,
      "charge_kwh": 3976.6427479893177,
@@ -336,11 +336,11 @@
      "losses_kwh": 318.1314198391568
     },
     {
-     "cost_dkk": 9873.072909035525,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 9752.663766796859,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 1273.0164123452703,
-     "savings_tariff_avoidance_dkk": 882.0246361840619,
+     "savings_tariff_avoidance_dkk": 889.933778422787,
      "import_kwh": 4816.365689548741,
      "export_kwh": 0.0,
      "charge_kwh": 3954.571119359425,
@@ -348,11 +348,11 @@
      "losses_kwh": 316.365689548766
     },
     {
-     "cost_dkk": 9886.437746761902,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 9766.074108453146,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 1270.8444211035003,
-     "savings_tariff_avoidance_dkk": 870.8317896994625,
+     "savings_tariff_avoidance_dkk": 878.6954280082771,
      "import_kwh": 4814.545532352254,
      "export_kwh": 0.0,
      "charge_kwh": 3931.819154403379,
@@ -360,11 +360,11 @@
      "losses_kwh": 314.5455323522823
     },
     {
-     "cost_dkk": 9902.698867812627,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 9782.382531840065,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 1267.5932783236522,
-     "savings_tariff_avoidance_dkk": 857.8218114285881,
+     "savings_tariff_avoidance_dkk": 865.638147401192,
      "import_kwh": 4812.653438903885,
      "export_kwh": 0.0,
      "charge_kwh": 3908.1679862987608,
@@ -372,11 +372,11 @@
      "losses_kwh": 312.65343890391205
     },
     {
-     "cost_dkk": 9921.534691072302,
-     "baseline_cost_dkk": 12028.113957564836,
+     "cost_dkk": 9801.267815963267,
+     "baseline_cost_dkk": 11915.613957564836,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 1263.6492583059612,
-     "savings_tariff_avoidance_dkk": 842.9300081866023,
+     "savings_tariff_avoidance_dkk": 850.6968832956798,
      "import_kwh": 4810.675004362833,
      "export_kwh": 0.0,
      "charge_kwh": 3883.43755453552,
@@ -390,30 +390,30 @@
   "reference_year": 2025,
   "start_year": 2026,
   "no_pv_years": [
-   7250.407277779924,
-   7250.407277779924,
-   12431.407277779925,
-   12431.407277779925,
-   12431.407277779925,
-   12431.407277779925,
-   12431.407277779925,
-   12431.407277779925,
-   12431.407277779925,
-   12431.407277779925,
-   12431.407277779925,
-   12431.407277779925,
-   12431.407277779925,
-   12431.407277779925,
-   12431.407277779925
+   7181.657277779925,
+   7112.907277779924,
+   12293.907277779923,
+   12293.907277779923,
+   12293.907277779923,
+   12293.907277779923,
+   12293.907277779923,
+   12293.907277779923,
+   12293.907277779923,
+   12293.907277779923,
+   12293.907277779923,
+   12293.907277779923,
+   12293.907277779923,
+   12293.907277779923,
+   12293.907277779923
   ],
   "years": {
    "self_consumption": [
     {
-     "cost_dkk": 2508.922620350753,
-     "baseline_cost_dkk": 3788.8707870769945,
+     "cost_dkk": 2475.7600989333264,
+     "baseline_cost_dkk": 3735.5687524442124,
      "savings_self_consumption_dkk": 558.5401920402766,
      "savings_arbitrage_dkk": -2.3145133109346112e-14,
-     "savings_tariff_avoidance_dkk": 721.4079746859499,
+     "savings_tariff_avoidance_dkk": 701.2684614706207,
      "import_kwh": 2653.0017133960264,
      "export_kwh": 2712.9007518980648,
      "charge_kwh": 1751.262018724516,
@@ -421,11 +421,11 @@
      "losses_kwh": 140.10096149796163
     },
     {
-     "cost_dkk": 2517.330397158548,
-     "baseline_cost_dkk": 3788.8707870769945,
+     "cost_dkk": 2450.655738205598,
+     "baseline_cost_dkk": 3682.266717811431,
      "savings_self_consumption_dkk": 553.9565033829607,
      "savings_arbitrage_dkk": 1.2513964481255027e-14,
-     "savings_tariff_avoidance_dkk": 717.583886535469,
+     "savings_tariff_avoidance_dkk": 677.6544762228588,
      "import_kwh": 2666.986358118008,
      "export_kwh": 2728.1014526828217,
      "charge_kwh": 1736.0613179397562,
@@ -433,11 +433,11 @@
      "losses_kwh": 138.8849054351804
     },
     {
-     "cost_dkk": 5051.188454406513,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 4984.164179335556,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 549.3912614367606,
      "savings_arbitrage_dkk": 7.366347660083737e-15,
-     "savings_tariff_avoidance_dkk": 2205.132401160173,
+     "savings_tariff_avoidance_dkk": 2165.552606965596,
      "import_kwh": 2680.9710028399854,
      "export_kwh": 2743.3021534675822,
      "charge_kwh": 1720.8606171549952,
@@ -445,11 +445,11 @@
      "losses_kwh": 137.66884937239973
     },
     {
-     "cost_dkk": 5072.813852327613,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 5005.437183215165,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 544.8710702891265,
      "savings_arbitrage_dkk": 6.03442268857923e-16,
-     "savings_tariff_avoidance_dkk": 2188.0271943867037,
+     "savings_tariff_avoidance_dkk": 2148.7997942336096,
      "import_kwh": 2695.06676449921,
      "export_kwh": 2758.623633531956,
      "charge_kwh": 1705.5391370906214,
@@ -457,11 +457,11 @@
      "losses_kwh": 136.44313096725006
     },
     {
-     "cost_dkk": 5094.543121701924,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 5026.8135992851485,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 540.2693003068879,
      "savings_arbitrage_dkk": 1.0109107623824537e-14,
-     "savings_tariff_avoidance_dkk": 2170.899694994634,
+     "savings_tariff_avoidance_dkk": 2132.025148145872,
      "import_kwh": 2709.18089667232,
      "export_kwh": 2773.9650815462064,
      "charge_kwh": 1690.1976890763729,
@@ -469,11 +469,11 @@
      "losses_kwh": 135.21581512611021
     },
     {
-     "cost_dkk": 5116.347093765416,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 5048.2623300560945,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 535.7093948796921,
      "savings_arbitrage_dkk": 2.14788237591608e-14,
-     "savings_tariff_avoidance_dkk": 2153.6556283583373,
+     "savings_tariff_avoidance_dkk": 2115.1363228021137,
      "import_kwh": 2723.3905483739322,
      "export_kwh": 2789.4103551349162,
      "charge_kwh": 1674.7524154876662,
@@ -481,11 +481,11 @@
      "losses_kwh": 133.98019323901374
     },
     {
-     "cost_dkk": 5138.223567507316,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 5069.780508335129,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 531.2518400137287,
      "savings_arbitrage_dkk": 1.8129363013544046e-14,
-     "savings_tariff_avoidance_dkk": 2136.236709482407,
+     "savings_tariff_avoidance_dkk": 2098.0756993890514,
      "import_kwh": 2737.722366888529,
      "export_kwh": 2804.9884187377424,
      "charge_kwh": 1659.1743518848386,
@@ -493,11 +493,11 @@
      "losses_kwh": 132.7339481507875
     },
     {
-     "cost_dkk": 5160.442698213589,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 5091.637181911303,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 526.7030368386629,
      "savings_arbitrage_dkk": 4.770097927987823e-15,
-     "savings_tariff_avoidance_dkk": 2118.5663819511938,
+     "savings_tariff_avoidance_dkk": 2080.767828987941,
      "import_kwh": 2752.2206520925124,
      "export_kwh": 2820.747424394251,
      "charge_kwh": 1643.4153462283332,
@@ -505,11 +505,11 @@
      "losses_kwh": 131.47322769826687
     },
     {
-     "cost_dkk": 5183.369719238968,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 5114.19402750109,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 521.9185416525801,
      "savings_arbitrage_dkk": -1.2049538140561596e-14,
-     "savings_tariff_avoidance_dkk": 2100.4238561118946,
+     "savings_tariff_avoidance_dkk": 2062.9954785842324,
      "import_kwh": 2767.0276695162097,
      "export_kwh": 2836.842008550442,
      "charge_kwh": 1627.320762072141,
@@ -517,11 +517,11 @@
      "losses_kwh": 130.18566096577177
     },
     {
-     "cost_dkk": 5206.647831845557,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 5137.0967095368915,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 517.0806647495039,
      "savings_arbitrage_dkk": -6.448056380026679e-15,
-     "savings_tariff_avoidance_dkk": 2081.983620408381,
+     "savings_tariff_avoidance_dkk": 2044.9306734515092,
      "import_kwh": 2782.044892347837,
      "export_kwh": 2853.16507684569,
      "charge_kwh": 1610.9976937768954,
@@ -529,11 +529,11 @@
      "losses_kwh": 128.87981550215156
     },
     {
-     "cost_dkk": 5229.959975472721,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 5160.032132991976,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 512.2084929148643,
      "savings_arbitrage_dkk": -1.9583231120472382e-14,
-     "savings_tariff_avoidance_dkk": 2063.543648615851,
+     "savings_tariff_avoidance_dkk": 2026.8674218310655,
      "import_kwh": 2797.1136992312313,
      "export_kwh": 2869.5442147624203,
      "charge_kwh": 1594.618555860163,
@@ -541,11 +541,11 @@
      "losses_kwh": 127.56948446881351
     },
     {
-     "cost_dkk": 5253.356039920961,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 5183.049446645658,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 507.3332775765713,
      "savings_arbitrage_dkk": -5.041413393655513e-14,
-     "savings_tariff_avoidance_dkk": 2045.022799505903,
+     "savings_tariff_avoidance_dkk": 2008.7253235156709,
      "import_kwh": 2812.2637310133764,
      "export_kwh": 2886.011640612577,
      "charge_kwh": 1578.1511300100074,
@@ -553,11 +553,11 @@
      "losses_kwh": 126.25209040080091
     },
     {
-     "cost_dkk": 5276.847619941091,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 5206.160645467777,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 502.4554144468634,
      "savings_arbitrage_dkk": -2.49736630250213e-14,
-     "savings_tariff_avoidance_dkk": 2026.4090826154845,
+     "savings_tariff_avoidance_dkk": 1990.4919878232577,
      "import_kwh": 2827.4789789334923,
      "export_kwh": 2902.5499535692275,
      "charge_kwh": 1561.6128170533566,
@@ -565,11 +565,11 @@
      "losses_kwh": 124.92902536426898
     },
     {
-     "cost_dkk": 5300.637352890432,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 5229.566799602184,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 497.4591325309313,
      "savings_arbitrage_dkk": -2.1925817898675e-14,
-     "savings_tariff_avoidance_dkk": 2007.615631582068,
+     "savings_tariff_avoidance_dkk": 1972.0821156047773,
      "import_kwh": 2842.8221315309306,
      "export_kwh": 2919.227293349048,
      "charge_kwh": 1544.9354772735337,
@@ -577,11 +577,11 @@
      "losses_kwh": 123.59483818188309
     },
     {
-     "cost_dkk": 5324.69257540745,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 5253.234112255624,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 492.41629147707357,
      "savings_arbitrage_dkk": -2.19501369737605e-14,
-     "savings_tariff_avoidance_dkk": 1988.6032501189118,
+     "savings_tariff_avoidance_dkk": 1953.4576440051992,
      "import_kwh": 2858.3385260740306,
      "export_kwh": 2936.0929395915464,
      "charge_kwh": 1528.0698310310356,
@@ -591,11 +591,11 @@
    ],
    "price_optimized": [
     {
-     "cost_dkk": 1865.8782681544335,
-     "baseline_cost_dkk": 3788.8707870769945,
+     "cost_dkk": 1830.0470630124362,
+     "baseline_cost_dkk": 3735.5687524442124,
      "savings_self_consumption_dkk": 601.5318196224333,
      "savings_arbitrage_dkk": 344.9794944798942,
-     "savings_tariff_avoidance_dkk": 976.4812048202225,
+     "savings_tariff_avoidance_dkk": 959.010375329446,
      "import_kwh": 2866.4964113602164,
      "export_kwh": 2800.5750806949886,
      "charge_kwh": 3311.119578709856,
@@ -603,11 +603,11 @@
      "losses_kwh": 264.8456419515808
     },
     {
-     "cost_dkk": 1874.6707768802314,
-     "baseline_cost_dkk": 3788.8707870769945,
+     "cost_dkk": 1802.7036905686182,
+     "baseline_cost_dkk": 3682.266717811431,
      "savings_self_consumption_dkk": 596.3055962405958,
      "savings_arbitrage_dkk": 345.388956487002,
-     "savings_tariff_avoidance_dkk": 972.5054574691532,
+     "savings_tariff_avoidance_dkk": 937.8684745152084,
      "import_kwh": 2878.68345246465,
      "export_kwh": 2813.987089512686,
      "charge_kwh": 3297.426075433181,
@@ -615,11 +615,11 @@
      "losses_kwh": 263.7556742383176
     },
     {
-     "cost_dkk": 4606.879114544425,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 4534.602223133615,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 591.0262644909853,
      "savings_arbitrage_dkk": 346.0508380691952,
-     "savings_tariff_avoidance_dkk": 2261.75589989895,
+     "savings_tariff_avoidance_dkk": 2227.428722044166,
      "import_kwh": 2891.0756564320764,
      "export_kwh": 2827.6221014423313,
      "charge_kwh": 3283.509569044562,
@@ -627,11 +627,11 @@
      "losses_kwh": 262.64786627609834
     },
     {
-     "cost_dkk": 4627.9876800072725,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 4555.391890692607,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 585.6234888025468,
      "savings_arbitrage_dkk": 346.28349363203614,
-     "savings_tariff_avoidance_dkk": 2245.8174545616853,
+     "savings_tariff_avoidance_dkk": 2211.809174610763,
      "import_kwh": 2903.831572586475,
      "export_kwh": 2841.6620201133574,
      "charge_kwh": 3269.078130725842,
@@ -639,11 +639,11 @@
      "losses_kwh": 261.49886375947136
     },
     {
-     "cost_dkk": 4649.073780740945,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 4576.158052462475,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 580.4065349782007,
      "savings_arbitrage_dkk": 346.2405153383178,
-     "savings_tariff_avoidance_dkk": 2229.9912859460674,
+     "savings_tariff_avoidance_dkk": 2196.3029449589553,
      "import_kwh": 2916.629131138736,
      "export_kwh": 2855.7663932027212,
      "charge_kwh": 3254.3615421512127,
@@ -651,11 +651,11 @@
      "losses_kwh": 260.3270492223712
     },
     {
-     "cost_dkk": 4670.125030187792,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 4596.8903792655365,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 575.2678493745641,
      "savings_arbitrage_dkk": 346.0991573578158,
-     "savings_tariff_avoidance_dkk": 2214.220080083358,
+     "savings_tariff_avoidance_dkk": 2180.850661740038,
      "import_kwh": 2929.386036890226,
      "export_kwh": 2869.844887002602,
      "charge_kwh": 3239.4602846854154,
@@ -663,11 +663,11 @@
      "losses_kwh": 259.1404611739779
     },
     {
-     "cost_dkk": 4691.3528816045055,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 4617.7955441637605,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 570.1110879779724,
      "savings_arbitrage_dkk": 345.9455579276235,
-     "savings_tariff_avoidance_dkk": 2198.30258949342,
+     "savings_tariff_avoidance_dkk": 2165.2558576685983,
      "import_kwh": 2942.293497630069,
      "export_kwh": 2884.086631477999,
      "charge_kwh": 3224.4003311301417,
@@ -675,11 +675,11 @@
      "losses_kwh": 257.9411774384268
     },
     {
-     "cost_dkk": 4712.794127196111,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 4638.909603084522,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 564.9795491782069,
      "savings_arbitrage_dkk": 345.91200595592596,
-     "savings_tariff_avoidance_dkk": 2182.026434673274,
+     "savings_tariff_avoidance_dkk": 2149.3068895192837,
      "import_kwh": 2955.380964463669,
      "export_kwh": 2898.525995524899,
      "charge_kwh": 3209.1202091030236,
@@ -687,11 +687,11 @@
      "losses_kwh": 256.72428022512776
     },
     {
-     "cost_dkk": 4734.755082950576,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 4660.5363497133585,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 559.7763489657112,
      "savings_arbitrage_dkk": 345.7245469569739,
-     "savings_tariff_avoidance_dkk": 2165.4561381302556,
+     "savings_tariff_avoidance_dkk": 2133.0708021018872,
      "import_kwh": 2968.7493294888377,
      "export_kwh": 2913.2516950129616,
      "charge_kwh": 3193.318654987371,
@@ -699,11 +699,11 @@
      "losses_kwh": 255.4641240442361
     },
     {
-     "cost_dkk": 4758.188287550241,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 4683.616096702553,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 554.153400027679,
      "savings_arbitrage_dkk": 345.64578817807194,
-     "savings_tariff_avoidance_dkk": 2147.724641247527,
+     "savings_tariff_avoidance_dkk": 2115.6927628296253,
      "import_kwh": 2982.8876339074386,
      "export_kwh": 2928.7187773557152,
      "charge_kwh": 3176.708930935427,
@@ -711,11 +711,11 @@
      "losses_kwh": 254.13534612008038
     },
     {
-     "cost_dkk": 4782.165482589217,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 4707.234940923133,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 548.3462018754849,
      "savings_arbitrage_dkk": 345.7551084335111,
-     "savings_tariff_avoidance_dkk": 2129.4453241053006,
+     "savings_tariff_avoidance_dkk": 2097.7717965057973,
      "import_kwh": 2997.2216666433956,
      "export_kwh": 2944.4218602313226,
      "charge_kwh": 3159.6319822261185,
@@ -723,11 +723,11 @@
      "losses_kwh": 252.76931343724863
     },
     {
-     "cost_dkk": 4807.109414922626,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 4731.8071342513995,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 542.2859461995614,
      "savings_arbitrage_dkk": 346.1955111691608,
-     "savings_tariff_avoidance_dkk": 2110.121244712147,
+     "savings_tariff_avoidance_dkk": 2078.8194561177843,
      "import_kwh": 3012.0912268494235,
      "export_kwh": 2960.7983700471523,
      "charge_kwh": 3141.160710028401,
@@ -735,11 +735,11 @@
      "losses_kwh": 251.29285680227528
     },
     {
-     "cost_dkk": 4832.952555437929,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 4757.266282489174,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 535.9954341084436,
      "savings_arbitrage_dkk": 347.0390866949777,
-     "savings_tariff_avoidance_dkk": 2089.725040762123,
+     "savings_tariff_avoidance_dkk": 2058.807244445298,
      "import_kwh": 3027.450917951084,
      "export_kwh": 2977.750774969989,
      "charge_kwh": 3121.2517872637773,
@@ -747,11 +747,11 @@
      "losses_kwh": 249.70014298110576
     },
     {
-     "cost_dkk": 4860.40688588067,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 4784.317226801518,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 529.2439655728359,
      "savings_arbitrage_dkk": 348.0620315741715,
-     "savings_tariff_avoidance_dkk": 2067.9992339757937,
+     "savings_tariff_avoidance_dkk": 2037.4848237893582,
      "import_kwh": 3043.5863631665056,
      "export_kwh": 2995.6345285914113,
      "charge_kwh": 3099.3979321887214,
@@ -759,11 +759,11 @@
      "losses_kwh": 247.95183457510143
     },
     {
-     "cost_dkk": 4888.7039380232645,
-     "baseline_cost_dkk": 7805.712117003468,
+     "cost_dkk": 4812.198132893715,
+     "baseline_cost_dkk": 7699.108047737904,
      "savings_self_consumption_dkk": 522.3557619639394,
      "savings_arbitrage_dkk": 349.17898582168533,
-     "savings_tariff_avoidance_dkk": 2045.4734311945622,
+     "savings_tariff_avoidance_dkk": 2015.375167058531,
      "import_kwh": 3060.232205182153,
      "export_kwh": 3014.1160365153473,
      "charge_kwh": 3076.452108335118,
@@ -777,30 +777,30 @@
   "reference_year": 2025,
   "start_year": 2026,
   "no_pv_years": [
-   8517.23630722716,
-   8517.23630722716,
-   13698.236307227162,
-   13698.236307227162,
-   13698.236307227162,
-   13698.236307227162,
-   13698.236307227162,
-   13698.236307227162,
-   13698.236307227162,
-   13698.236307227162,
-   13698.236307227162,
-   13698.236307227162,
-   13698.236307227162,
-   13698.236307227162,
-   13698.236307227162
+   8448.486307227158,
+   8379.73630722716,
+   13560.736307227162,
+   13560.736307227162,
+   13560.736307227162,
+   13560.736307227162,
+   13560.736307227162,
+   13560.736307227162,
+   13560.736307227162,
+   13560.736307227162,
+   13560.736307227162,
+   13560.736307227162,
+   13560.736307227162,
+   13560.736307227162,
+   13560.736307227162
   ],
   "years": {
    "self_consumption": [
     {
-     "cost_dkk": 4600.686517556425,
-     "baseline_cost_dkk": 4600.9342313083935,
+     "cost_dkk": 4556.721222058568,
+     "baseline_cost_dkk": 4556.9650591733,
      "savings_self_consumption_dkk": 0.08503182952598715,
      "savings_arbitrage_dkk": -5.003714598219215e-18,
-     "savings_tariff_avoidance_dkk": 0.16268192245670243,
+     "savings_tariff_avoidance_dkk": 0.1588052851787545,
      "import_kwh": 3517.2236398251416,
      "export_kwh": 3717.1966719136303,
      "charge_kwh": 0.3370988937345162,
@@ -808,11 +808,11 @@
      "losses_kwh": 0.02696791149876289
     },
     {
-     "cost_dkk": 4600.690271649469,
-     "baseline_cost_dkk": 4600.9342313083935,
+     "cost_dkk": 4512.759581029715,
+     "baseline_cost_dkk": 4512.995887038209,
      "savings_self_consumption_dkk": 0.0835162237382204,
      "savings_arbitrage_dkk": -9.566477689653653e-18,
-     "savings_tariff_avoidance_dkk": 0.16044343520619103,
+     "savings_tariff_avoidance_dkk": 0.1527897847458146,
      "import_kwh": 3517.22762478896,
      "export_kwh": 3717.201003396044,
      "charge_kwh": 0.33276741132082943,
@@ -820,11 +820,11 @@
      "losses_kwh": 0.0266213929056677
     },
     {
-     "cost_dkk": 7913.926207655694,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7825.995417330728,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.08199971931486953,
      "savings_arbitrage_dkk": -3.216806403560101e-20,
-     "savings_tariff_avoidance_dkk": 0.4428360338477201,
+     "savings_tariff_avoidance_dkk": 0.43528208872470175,
      "import_kwh": 3517.2316130024565,
      "export_kwh": 3717.2053384107103,
      "charge_kwh": 0.32843239665258556,
@@ -832,11 +832,11 @@
      "losses_kwh": 0.02627459173220816
     },
     {
-     "cost_dkk": 7913.933721110823,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.002831080514,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.08048321489151856,
      "savings_arbitrage_dkk": 5.523266812184578e-18,
-     "savings_tariff_avoidance_dkk": 0.4368390831421554,
+     "savings_tariff_avoidance_dkk": 0.4293848433565083,
      "import_kwh": 3517.2356012159494,
      "export_kwh": 3717.209673425377,
      "charge_kwh": 0.3240973819843375,
@@ -844,11 +844,11 @@
      "losses_kwh": 0.02592779055874814
     },
     {
-     "cost_dkk": 7913.941234565955,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.010244830306,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.07896671046816746,
      "savings_arbitrage_dkk": 1.009397377508255e-17,
-     "savings_tariff_avoidance_dkk": 0.4308421324365909,
+     "savings_tariff_avoidance_dkk": 0.42348759798831337,
      "import_kwh": 3517.239589429443,
      "export_kwh": 3717.214008440047,
      "charge_kwh": 0.3197623673160927,
@@ -856,11 +856,11 @@
      "losses_kwh": 0.02558098938528879
     },
     {
-     "cost_dkk": 7913.94874882811,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.017659387131,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.07744939901873474,
      "savings_arbitrage_dkk": -2.8002736947653847e-18,
-     "savings_tariff_avoidance_dkk": 0.42484518173102676,
+     "savings_tariff_avoidance_dkk": 0.41759035262011707,
      "import_kwh": 3517.2435776429425,
      "export_kwh": 3717.218343454714,
      "charge_kwh": 0.3154273526478452,
@@ -868,11 +868,11 @@
      "losses_kwh": 0.025234188211828944
     },
     {
-     "cost_dkk": 7913.956268803837,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.025079546447,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.07593270054075886,
      "savings_arbitrage_dkk": -1.2817112501435636e-17,
-     "savings_tariff_avoidance_dkk": 0.4188419044832724,
+     "savings_tariff_avoidance_dkk": 0.4116868917796451,
      "import_kwh": 3517.2475702992297,
      "export_kwh": 3717.22268329851,
      "charge_kwh": 0.3110875088529875,
@@ -880,11 +880,11 @@
      "losses_kwh": 0.024887000708240035
     },
     {
-     "cost_dkk": 7913.96379952292,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.032510236473,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.07441737117380261,
      "savings_arbitrage_dkk": -1.4236900105255216e-17,
-     "savings_tariff_avoidance_dkk": 0.41282651476466753,
+     "savings_tariff_avoidance_dkk": 0.40577153111703596,
      "import_kwh": 3517.251571461467,
      "export_kwh": 3717.227032387904,
      "charge_kwh": 0.30673841946179403,
@@ -892,11 +892,11 @@
      "losses_kwh": 0.024539073556944607
     },
     {
-     "cost_dkk": 7913.971336777301,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.039947203299,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.07291023108351005,
      "savings_arbitrage_dkk": -3.850551731358252e-18,
-     "savings_tariff_avoidance_dkk": 0.406796400477791,
+     "savings_tariff_avoidance_dkk": 0.3998417043933242,
      "import_kwh": 3517.2555829640005,
      "export_kwh": 3717.2313927167374,
      "charge_kwh": 0.3023780906285273,
@@ -904,11 +904,11 @@
      "losses_kwh": 0.02419024725028317
     },
     {
-     "cost_dkk": 7913.978842914638,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.047352987852,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.07142712129806743,
      "savings_arbitrage_dkk": 4.485781789261648e-18,
-     "savings_tariff_avoidance_dkk": 0.40077337292664,
+     "savings_tariff_avoidance_dkk": 0.3939190296168006,
      "import_kwh": 3517.2595970749894,
      "export_kwh": 3717.2357558808476,
      "charge_kwh": 0.29801492651438216,
@@ -916,11 +916,11 @@
      "losses_kwh": 0.023841194121151595
     },
     {
-     "cost_dkk": 7913.986252757144,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.054662477592,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.0700085838360174,
      "savings_arbitrage_dkk": 9.57441660524044e-18,
-     "savings_tariff_avoidance_dkk": 0.3947820678739432,
+     "savings_tariff_avoidance_dkk": 0.38802807733873057,
      "import_kwh": 3517.2636111859724,
      "export_kwh": 3717.240119044964,
      "charge_kwh": 0.29365176240023777,
@@ -928,11 +928,11 @@
      "losses_kwh": 0.02349214099201996
     },
     {
-     "cost_dkk": 7913.99366234791,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.061971715578,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.06859029812228323,
      "savings_arbitrage_dkk": 1.4312327850321032e-17,
-     "savings_tariff_avoidance_dkk": 0.38879076282124997,
+     "savings_tariff_avoidance_dkk": 0.3821371250606616,
      "import_kwh": 3517.2676252969595,
      "export_kwh": 3717.2444822090793,
      "charge_kwh": 0.2892885982860953,
@@ -940,11 +940,11 @@
      "losses_kwh": 0.02314308786288812
     },
     {
-     "cost_dkk": 7914.001071597323,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.069280612217,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.06717235376905818,
      "savings_arbitrage_dkk": 5.81571634454398e-18,
-     "savings_tariff_avoidance_dkk": 0.38279945776855273,
+     "savings_tariff_avoidance_dkk": 0.37624617278259204,
      "import_kwh": 3517.271639407943,
      "export_kwh": 3717.2488453731908,
      "charge_kwh": 0.2849254341719491,
@@ -952,11 +952,11 @@
      "losses_kwh": 0.02279403473375677
     },
     {
-     "cost_dkk": 7914.008480846731,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.076589508844,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.0657544094158331,
      "savings_arbitrage_dkk": -1.6327457384890422e-17,
-     "savings_tariff_avoidance_dkk": 0.3768081527158577,
+     "savings_tariff_avoidance_dkk": 0.370355220504521,
      "import_kwh": 3517.2756535189237,
      "export_kwh": 3717.2532085373077,
      "charge_kwh": 0.2805622700578075,
@@ -964,11 +964,11 @@
      "losses_kwh": 0.02244498160462522
     },
     {
-     "cost_dkk": 7914.015909915783,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.083916819401,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.0644017886231675,
      "savings_arbitrage_dkk": 4.767332797939164e-20,
-     "savings_tariff_avoidance_dkk": 0.37073170445126363,
+     "savings_tariff_avoidance_dkk": 0.36438053074709187,
      "import_kwh": 3517.279723859215,
      "export_kwh": 3717.2576328202304,
      "charge_kwh": 0.2761379871374715,
@@ -978,11 +978,11 @@
    ],
    "price_optimized": [
     {
-     "cost_dkk": 4600.674415889167,
-     "baseline_cost_dkk": 4600.9342313083935,
+     "cost_dkk": 4556.708226315969,
+     "baseline_cost_dkk": 4556.9650591733,
      "savings_self_consumption_dkk": 0.09896364554616408,
      "savings_arbitrage_dkk": 0.025512885746147282,
-     "savings_tariff_avoidance_dkk": 0.13533888793507864,
+     "savings_tariff_avoidance_dkk": 0.1323563260122135,
      "import_kwh": 3517.2951658535417,
      "export_kwh": 3717.2303522680672,
      "charge_kwh": 0.8101698183092156,
@@ -990,11 +990,11 @@
      "losses_kwh": 0.06481358546473893
     },
     {
-     "cost_dkk": 4600.678818356087,
-     "baseline_cost_dkk": 4600.9342313083935,
+     "cost_dkk": 4512.746347175063,
+     "baseline_cost_dkk": 4512.995887038209,
      "savings_self_consumption_dkk": 0.09711543458086952,
      "savings_arbitrage_dkk": 0.025119317720950957,
-     "savings_tariff_avoidance_dkk": 0.1331782000135713,
+     "savings_tariff_avoidance_dkk": 0.12730511083550158,
      "import_kwh": 3517.2988472402485,
      "export_kwh": 3717.2346309838445,
      "charge_kwh": 0.8027032049324916,
@@ -1002,11 +1002,11 @@
      "losses_kwh": 0.06421625639460259
     },
     {
-     "cost_dkk": 7913.982200909558,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.049637708139,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.09526769836754621,
      "savings_arbitrage_dkk": 0.024727153106057467,
-     "savings_tariff_avoidance_dkk": 0.3488476478105346,
+     "savings_tariff_avoidance_dkk": 0.343066579171087,
      "import_kwh": 3517.302528061791,
      "export_kwh": 3717.238909699621,
      "charge_kwh": 0.7952295270466461,
@@ -1014,11 +1014,11 @@
      "losses_kwh": 0.06361836216373615
     },
     {
-     "cost_dkk": 7913.990064765728,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.05740954376,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.09342046325432708,
      "savings_arbitrage_dkk": 0.02433672832997746,
-     "savings_tariff_avoidance_dkk": 0.34322145153004713,
+     "savings_tariff_avoidance_dkk": 0.33753240342924207,
      "import_kwh": 3517.3062088833303,
      "export_kwh": 3717.2431884153993,
      "charge_kwh": 0.7877558491608174,
@@ -1026,11 +1026,11 @@
      "losses_kwh": 0.06302046793286721
     },
     {
-     "cost_dkk": 7913.997922586197,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.065175343712,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.09157375807274525,
      "savings_arbitrage_dkk": 0.023948714036691417,
-     "savings_tariff_avoidance_dkk": 0.337598350519012,
+     "savings_tariff_avoidance_dkk": 0.33200132295684365,
      "import_kwh": 3517.3098897048835,
      "export_kwh": 3717.247467131176,
      "charge_kwh": 0.780282171274972,
@@ -1038,11 +1038,11 @@
      "losses_kwh": 0.06242257370200089
     },
     {
-     "cost_dkk": 7914.005771556099,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.0729322930365,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.08972761452376725,
      "savings_arbitrage_dkk": 0.023568988726562108,
-     "savings_tariff_avoidance_dkk": 0.3319752495079745,
+     "savings_tariff_avoidance_dkk": 0.3264702424844496,
      "import_kwh": 3517.3135705264303,
      "export_kwh": 3717.2517458469515,
      "charge_kwh": 0.7728084933891323,
@@ -1050,11 +1050,11 @@
      "losses_kwh": 0.06182467947113329
     },
     {
-     "cost_dkk": 7914.013612882076,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.080681598499,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.08788206765462625,
      "savings_arbitrage_dkk": 0.023193504992644356,
-     "savings_tariff_avoidance_dkk": 0.32635495412291715,
+     "savings_tariff_avoidance_dkk": 0.3209419676380304,
      "import_kwh": 3517.317251347974,
      "export_kwh": 3717.2560245627274,
      "charge_kwh": 0.7653348155032872,
@@ -1062,11 +1062,11 @@
      "losses_kwh": 0.06122678524026612
     },
     {
-     "cost_dkk": 7914.021441578219,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.088418274095,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.08603715645567651,
      "savings_arbitrage_dkk": 0.02282464392715149,
-     "savings_tariff_avoidance_dkk": 0.3207400302444228,
+     "savings_tariff_avoidance_dkk": 0.31541906429817174,
      "import_kwh": 3517.320932169524,
      "export_kwh": 3717.260303278506,
      "charge_kwh": 0.7578611376174423,
@@ -1074,11 +1074,11 @@
      "losses_kwh": 0.06062889100939949
     },
     {
-     "cost_dkk": 7914.02921488226,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.096099647524,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.0842002165284323,
      "savings_arbitrage_dkk": 0.02249666256048638,
-     "savings_tariff_avoidance_dkk": 0.3151316474964207,
+     "savings_tariff_avoidance_dkk": 0.3099026121732738,
      "import_kwh": 3517.324609394443,
      "export_kwh": 3717.26458199428,
      "charge_kwh": 0.7503425019633219,
@@ -1086,11 +1086,11 @@
      "losses_kwh": 0.060027400157067694
     },
     {
-     "cost_dkk": 7914.036928616388,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.1037213986165,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.08239211063591928,
      "savings_arbitrage_dkk": 0.022189165102150875,
-     "savings_tariff_avoidance_dkk": 0.30953351671590434,
+     "savings_tariff_avoidance_dkk": 0.30439646440933993,
      "import_kwh": 3517.328288715113,
      "export_kwh": 3717.268864285089,
      "charge_kwh": 0.7428053751165056,
@@ -1098,11 +1098,11 @@
      "losses_kwh": 0.05942443000932327
     },
     {
-     "cost_dkk": 7914.044508371841,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.1112089505805,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.08066275972860665,
      "savings_arbitrage_dkk": 0.021911628034309672,
-     "savings_tariff_avoidance_dkk": 0.3039606492355548,
+     "savings_tariff_avoidance_dkk": 0.29891580043902993,
      "import_kwh": 3517.331976855509,
      "export_kwh": 3717.273157075589,
      "charge_kwh": 0.7352472488929725,
@@ -1110,11 +1110,11 @@
      "losses_kwh": 0.05881977991144047
     },
     {
-     "cost_dkk": 7914.052088127295,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.118696502529,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.07893372824743748,
      "savings_arbitrage_dkk": 0.02163377154032492,
-     "savings_tariff_avoidance_dkk": 0.298387781755207,
+     "savings_tariff_avoidance_dkk": 0.29343513646872094,
      "import_kwh": 3517.335664995919,
      "export_kwh": 3717.2774498660897,
      "charge_kwh": 0.7276891226694356,
@@ -1122,11 +1122,11 @@
      "losses_kwh": 0.058215129813557635
     },
     {
-     "cost_dkk": 7914.059667882757,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.126184054468,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.07720503563722916,
      "savings_arbitrage_dkk": 0.021355576175379427,
-     "savings_tariff_avoidance_dkk": 0.2928149142748568,
+     "savings_tariff_avoidance_dkk": 0.2879544724984119,
      "import_kwh": 3517.339353136316,
      "export_kwh": 3717.2817426565884,
      "charge_kwh": 0.7201309964459075,
@@ -1134,11 +1134,11 @@
      "losses_kwh": 0.05761047971567547
     },
     {
-     "cost_dkk": 7914.067247638205,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.133671606408,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.07547670309723507,
      "savings_arbitrage_dkk": 0.021077020740219665,
-     "savings_tariff_avoidance_dkk": 0.2872420467945106,
+     "savings_tariff_avoidance_dkk": 0.282473808528101,
      "import_kwh": 3517.343041276717,
      "export_kwh": 3717.2860354470868,
      "charge_kwh": 0.7125728702223753,
@@ -1146,11 +1146,11 @@
      "losses_kwh": 0.05700582961779168
     },
     {
-     "cost_dkk": 7914.074803752737,
-     "baseline_cost_dkk": 7914.451043408938,
+     "cost_dkk": 7826.141134775277,
+     "baseline_cost_dkk": 7826.512699138751,
      "savings_self_consumption_dkk": 0.07382325814684794,
      "savings_arbitrage_dkk": 0.020797211204032332,
-     "savings_tariff_avoidance_dkk": 0.2816191867500757,
+     "savings_tariff_avoidance_dkk": 0.27694389415063647,
      "import_kwh": 3517.3467591033987,
      "export_kwh": 3717.290371893879,
      "charge_kwh": 0.7048401188383081,
@@ -1164,25 +1164,25 @@
   "reference_year": 2025,
   "start_year": 2026,
   "no_pv_years": [
-   23825.06665888246,
-   23825.06665888246,
-   23825.06665888246,
-   23825.06665888246,
-   23825.06665888246,
-   23825.06665888246,
-   23825.06665888246,
-   23825.06665888246,
-   23825.06665888246,
-   23825.06665888246
+   23712.566658882453,
+   23600.066658882453,
+   23600.066658882453,
+   23600.066658882453,
+   23600.066658882453,
+   23600.066658882453,
+   23600.066658882453,
+   23600.066658882453,
+   23600.066658882453,
+   23600.066658882453
   ],
   "years": {
    "self_consumption": [
     {
-     "cost_dkk": 14423.731164967516,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 14355.17554031173,
+     "baseline_cost_dkk": 16005.149500802901,
      "savings_self_consumption_dkk": 335.46305497042636,
      "savings_arbitrage_dkk": -9.201232380692688e-15,
-     "savings_tariff_avoidance_dkk": 1325.8322569328066,
+     "savings_tariff_avoidance_dkk": 1314.510905520766,
      "import_kwh": 5484.44997246084,
      "export_kwh": 2459.141224566749,
      "charge_kwh": 1029.2137647306083,
@@ -1190,11 +1190,11 @@
      "losses_kwh": 123.50565176767256
     },
     {
-     "cost_dkk": 14423.731164967516,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 14286.619915655938,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 335.46305497042636,
      "savings_arbitrage_dkk": -9.201232380692688e-15,
-     "savings_tariff_avoidance_dkk": 1325.8322569328066,
+     "savings_tariff_avoidance_dkk": 1303.1895541087265,
      "import_kwh": 5484.44997246084,
      "export_kwh": 2459.141224566749,
      "charge_kwh": 1029.2137647306083,
@@ -1202,11 +1202,11 @@
      "losses_kwh": 123.50565176767256
     },
     {
-     "cost_dkk": 14423.731164967516,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 14286.619915655938,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 335.46305497042636,
      "savings_arbitrage_dkk": -9.201232380692688e-15,
-     "savings_tariff_avoidance_dkk": 1325.8322569328066,
+     "savings_tariff_avoidance_dkk": 1303.1895541087265,
      "import_kwh": 5484.44997246084,
      "export_kwh": 2459.141224566749,
      "charge_kwh": 1029.2137647306083,
@@ -1214,11 +1214,11 @@
      "losses_kwh": 123.50565176767256
     },
     {
-     "cost_dkk": 14423.731164967516,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 14286.619915655938,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 335.46305497042636,
      "savings_arbitrage_dkk": -9.201232380692688e-15,
-     "savings_tariff_avoidance_dkk": 1325.8322569328066,
+     "savings_tariff_avoidance_dkk": 1303.1895541087265,
      "import_kwh": 5484.44997246084,
      "export_kwh": 2459.141224566749,
      "charge_kwh": 1029.2137647306083,
@@ -1226,11 +1226,11 @@
      "losses_kwh": 123.50565176767256
     },
     {
-     "cost_dkk": 14423.731164967516,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 14286.619915655938,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 335.46305497042636,
      "savings_arbitrage_dkk": -9.201232380692688e-15,
-     "savings_tariff_avoidance_dkk": 1325.8322569328066,
+     "savings_tariff_avoidance_dkk": 1303.1895541087265,
      "import_kwh": 5484.44997246084,
      "export_kwh": 2459.141224566749,
      "charge_kwh": 1029.2137647306083,
@@ -1238,11 +1238,11 @@
      "losses_kwh": 123.50565176767256
     },
     {
-     "cost_dkk": 14423.731164967516,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 14286.619915655938,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 335.46305497042636,
      "savings_arbitrage_dkk": -9.201232380692688e-15,
-     "savings_tariff_avoidance_dkk": 1325.8322569328066,
+     "savings_tariff_avoidance_dkk": 1303.1895541087265,
      "import_kwh": 5484.44997246084,
      "export_kwh": 2459.141224566749,
      "charge_kwh": 1029.2137647306083,
@@ -1250,11 +1250,11 @@
      "losses_kwh": 123.50565176767256
     },
     {
-     "cost_dkk": 14423.731164967516,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 14286.619915655938,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 335.46305497042636,
      "savings_arbitrage_dkk": -9.201232380692688e-15,
-     "savings_tariff_avoidance_dkk": 1325.8322569328066,
+     "savings_tariff_avoidance_dkk": 1303.1895541087265,
      "import_kwh": 5484.44997246084,
      "export_kwh": 2459.141224566749,
      "charge_kwh": 1029.2137647306083,
@@ -1262,11 +1262,11 @@
      "losses_kwh": 123.50565176767256
     },
     {
-     "cost_dkk": 14423.731164967516,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 14286.619915655938,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 335.46305497042636,
      "savings_arbitrage_dkk": -9.201232380692688e-15,
-     "savings_tariff_avoidance_dkk": 1325.8322569328066,
+     "savings_tariff_avoidance_dkk": 1303.1895541087265,
      "import_kwh": 5484.44997246084,
      "export_kwh": 2459.141224566749,
      "charge_kwh": 1029.2137647306083,
@@ -1274,11 +1274,11 @@
      "losses_kwh": 123.50565176767256
     },
     {
-     "cost_dkk": 14423.731164967516,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 14286.619915655938,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 335.46305497042636,
      "savings_arbitrage_dkk": -9.201232380692688e-15,
-     "savings_tariff_avoidance_dkk": 1325.8322569328066,
+     "savings_tariff_avoidance_dkk": 1303.1895541087265,
      "import_kwh": 5484.44997246084,
      "export_kwh": 2459.141224566749,
      "charge_kwh": 1029.2137647306083,
@@ -1286,11 +1286,11 @@
      "losses_kwh": 123.50565176767256
     },
     {
-     "cost_dkk": 14423.731164967516,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 14286.619915655938,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 335.46305497042636,
      "savings_arbitrage_dkk": -9.201232380692688e-15,
-     "savings_tariff_avoidance_dkk": 1325.8322569328066,
+     "savings_tariff_avoidance_dkk": 1303.1895541087265,
      "import_kwh": 5484.44997246084,
      "export_kwh": 2459.141224566749,
      "charge_kwh": 1029.2137647306083,
@@ -1300,11 +1300,11 @@
    ],
    "price_optimized": [
     {
-     "cost_dkk": 12446.720266630064,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 12369.693223704846,
+     "baseline_cost_dkk": 16005.149500802901,
      "savings_self_consumption_dkk": 332.0735103589132,
      "savings_arbitrage_dkk": 1196.4689014709309,
-     "savings_tariff_avoidance_dkk": 2109.7637984108374,
+     "savings_tariff_avoidance_dkk": 2106.913865268191,
      "import_kwh": 6162.163434012446,
      "export_kwh": 2605.3330085684443,
      "charge_kwh": 5458.561077646606,
@@ -1312,11 +1312,11 @@
      "losses_kwh": 655.0273293175889
     },
     {
-     "cost_dkk": 12446.720266630064,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 12292.666180779674,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 332.0735103589132,
      "savings_arbitrage_dkk": 1196.4689014709309,
-     "savings_tariff_avoidance_dkk": 2109.7637984108374,
+     "savings_tariff_avoidance_dkk": 2104.0639321255467,
      "import_kwh": 6162.163434012446,
      "export_kwh": 2605.3330085684443,
      "charge_kwh": 5458.561077646606,
@@ -1324,11 +1324,11 @@
      "losses_kwh": 655.0273293175889
     },
     {
-     "cost_dkk": 12446.720266630064,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 12292.666180779674,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 332.0735103589132,
      "savings_arbitrage_dkk": 1196.4689014709309,
-     "savings_tariff_avoidance_dkk": 2109.7637984108374,
+     "savings_tariff_avoidance_dkk": 2104.0639321255467,
      "import_kwh": 6162.163434012446,
      "export_kwh": 2605.3330085684443,
      "charge_kwh": 5458.561077646606,
@@ -1336,11 +1336,11 @@
      "losses_kwh": 655.0273293175889
     },
     {
-     "cost_dkk": 12446.720266630064,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 12292.666180779674,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 332.0735103589132,
      "savings_arbitrage_dkk": 1196.4689014709309,
-     "savings_tariff_avoidance_dkk": 2109.7637984108374,
+     "savings_tariff_avoidance_dkk": 2104.0639321255467,
      "import_kwh": 6162.163434012446,
      "export_kwh": 2605.3330085684443,
      "charge_kwh": 5458.561077646606,
@@ -1348,11 +1348,11 @@
      "losses_kwh": 655.0273293175889
     },
     {
-     "cost_dkk": 12446.720266630064,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 12292.666180779674,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 332.0735103589132,
      "savings_arbitrage_dkk": 1196.4689014709309,
-     "savings_tariff_avoidance_dkk": 2109.7637984108374,
+     "savings_tariff_avoidance_dkk": 2104.0639321255467,
      "import_kwh": 6162.163434012446,
      "export_kwh": 2605.3330085684443,
      "charge_kwh": 5458.561077646606,
@@ -1360,11 +1360,11 @@
      "losses_kwh": 655.0273293175889
     },
     {
-     "cost_dkk": 12446.720266630064,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 12292.666180779674,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 332.0735103589132,
      "savings_arbitrage_dkk": 1196.4689014709309,
-     "savings_tariff_avoidance_dkk": 2109.7637984108374,
+     "savings_tariff_avoidance_dkk": 2104.0639321255467,
      "import_kwh": 6162.163434012446,
      "export_kwh": 2605.3330085684443,
      "charge_kwh": 5458.561077646606,
@@ -1372,11 +1372,11 @@
      "losses_kwh": 655.0273293175889
     },
     {
-     "cost_dkk": 12446.720266630064,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 12292.666180779674,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 332.0735103589132,
      "savings_arbitrage_dkk": 1196.4689014709309,
-     "savings_tariff_avoidance_dkk": 2109.7637984108374,
+     "savings_tariff_avoidance_dkk": 2104.0639321255467,
      "import_kwh": 6162.163434012446,
      "export_kwh": 2605.3330085684443,
      "charge_kwh": 5458.561077646606,
@@ -1384,11 +1384,11 @@
      "losses_kwh": 655.0273293175889
     },
     {
-     "cost_dkk": 12446.720266630064,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 12292.666180779674,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 332.0735103589132,
      "savings_arbitrage_dkk": 1196.4689014709309,
-     "savings_tariff_avoidance_dkk": 2109.7637984108374,
+     "savings_tariff_avoidance_dkk": 2104.0639321255467,
      "import_kwh": 6162.163434012446,
      "export_kwh": 2605.3330085684443,
      "charge_kwh": 5458.561077646606,
@@ -1396,11 +1396,11 @@
      "losses_kwh": 655.0273293175889
     },
     {
-     "cost_dkk": 12446.720266630064,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 12292.666180779674,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 332.0735103589132,
      "savings_arbitrage_dkk": 1196.4689014709309,
-     "savings_tariff_avoidance_dkk": 2109.7637984108374,
+     "savings_tariff_avoidance_dkk": 2104.0639321255467,
      "import_kwh": 6162.163434012446,
      "export_kwh": 2605.3330085684443,
      "charge_kwh": 5458.561077646606,
@@ -1408,11 +1408,11 @@
      "losses_kwh": 655.0273293175889
     },
     {
-     "cost_dkk": 12446.720266630064,
-     "baseline_cost_dkk": 16085.026476870702,
+     "cost_dkk": 12292.666180779674,
+     "baseline_cost_dkk": 15925.2725247351,
      "savings_self_consumption_dkk": 332.0735103589132,
      "savings_arbitrage_dkk": 1196.4689014709309,
-     "savings_tariff_avoidance_dkk": 2109.7637984108374,
+     "savings_tariff_avoidance_dkk": 2104.0639321255467,
      "import_kwh": 6162.163434012446,
      "export_kwh": 2605.3330085684443,
      "charge_kwh": 5458.561077646606,
@@ -1426,40 +1426,40 @@
   "reference_year": 2025,
   "start_year": 2026,
   "no_pv_years": [
-   18522.835699180578,
-   18522.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578,
-   29826.835699180578
+   18372.835699180574,
+   18222.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578,
+   29526.835699180578
   ],
   "years": {
    "self_consumption": [
     {
-     "cost_dkk": 14561.457584531381,
-     "baseline_cost_dkk": 15268.16866626183,
+     "cost_dkk": 14444.207625720972,
+     "baseline_cost_dkk": 15143.092202954223,
      "savings_self_consumption_dkk": 359.5582932249036,
      "savings_arbitrage_dkk": 1.5849803083300765e-14,
-     "savings_tariff_avoidance_dkk": 347.15278850546406,
+     "savings_tariff_avoidance_dkk": 339.32628400829935,
      "import_kwh": 9379.996704835208,
      "export_kwh": 947.3003157726072,
      "charge_kwh": 659.0740629192165,
@@ -1467,11 +1467,11 @@
      "losses_kwh": 32.95370314596098
     },
     {
-     "cost_dkk": 14583.721110371265,
-     "baseline_cost_dkk": 15268.16866626183,
+     "cost_dkk": 14348.613442290522,
+     "baseline_cost_dkk": 15018.01573964662,
      "savings_self_consumption_dkk": 347.51211864349546,
      "savings_arbitrage_dkk": 1.2023262122494834e-14,
-     "savings_tariff_avoidance_dkk": 336.93543724697975,
+     "savings_tariff_avoidance_dkk": 321.89017871258716,
      "import_kwh": 9404.306723232788,
      "export_kwh": 972.8898088226845,
      "charge_kwh": 633.4845698691395,
@@ -1479,11 +1479,11 @@
      "losses_kwh": 31.674228493457118
     },
     {
-     "cost_dkk": 23489.20769553651,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23253.47412284549,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 335.33650945652084,
      "savings_arbitrage_dkk": 2.2027185339232107e-15,
-     "savings_tariff_avoidance_dkk": 869.3867361299906,
+     "savings_tariff_avoidance_dkk": 854.9673822056686,
      "import_kwh": 9429.342907635515,
      "export_kwh": 999.2436871413374,
      "charge_kwh": 607.1306915504866,
@@ -1491,11 +1491,11 @@
      "losses_kwh": 30.356534577524407
     },
     {
-     "cost_dkk": 23537.829101452997,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23301.45459503555,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 322.33169942656326,
      "savings_arbitrage_dkk": 8.043072973579411e-15,
-     "savings_tariff_avoidance_dkk": 833.7701402434757,
+     "savings_tariff_avoidance_dkk": 819.9917200455839,
      "import_kwh": 9454.980256692681,
      "export_kwh": 1026.2303703594218,
      "charge_kwh": 580.1440083324013,
@@ -1503,11 +1503,11 @@
      "losses_kwh": 29.00720041662018
     },
     {
-     "cost_dkk": 23589.332867672176,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23352.292984670654,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 308.23560562755426,
      "savings_arbitrage_dkk": -1.551517118361219e-15,
-     "savings_tariff_avoidance_dkk": 796.3624678233386,
+     "savings_tariff_avoidance_dkk": 783.2494242094878,
      "import_kwh": 9481.595320054355,
      "export_kwh": 1054.2462265295903,
      "charge_kwh": 552.1281521622312,
@@ -1515,11 +1515,11 @@
      "losses_kwh": 27.606407608111684
     },
     {
-     "cost_dkk": 23642.735562749993,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23405.014143667777,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 293.3147005217151,
      "savings_arbitrage_dkk": -3.652314288336395e-15,
-     "savings_tariff_avoidance_dkk": 757.8806778513452,
+     "savings_tariff_avoidance_dkk": 745.4491703181714,
      "import_kwh": 9508.85676328142,
      "export_kwh": 1082.9424825580768,
      "charge_kwh": 523.431896133745,
@@ -1527,11 +1527,11 @@
      "losses_kwh": 26.171594806687402
     },
     {
-     "cost_dkk": 23698.012361799403,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23459.59598781614,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 277.6907928124634,
      "savings_arbitrage_dkk": -1.0602420834962894e-14,
-     "savings_tariff_avoidance_dkk": 718.2277865111746,
+     "savings_tariff_avoidance_dkk": 706.4912338790614,
      "import_kwh": 9536.654959323885,
      "export_kwh": 1112.203741550145,
      "charge_kwh": 494.1706371416782,
@@ -1539,11 +1539,11 @@
      "losses_kwh": 24.70853185708403
     },
     {
-     "cost_dkk": 23753.882332681802,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23514.76814761385,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 262.00268585903945,
      "savings_arbitrage_dkk": -1.0939555112949565e-14,
-     "savings_tariff_avoidance_dkk": 678.0459225822118,
+     "savings_tariff_avoidance_dkk": 667.0071810347989,
      "import_kwh": 9564.567402711913,
      "export_kwh": 1141.5852609059673,
      "charge_kwh": 464.78911778585666,
@@ -1551,11 +1551,11 @@
      "losses_kwh": 23.239455889292934
     },
     {
-     "cost_dkk": 23811.04776130558,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23571.228145856865,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 245.92360762114177,
      "savings_arbitrage_dkk": -8.867200877144882e-15,
-     "savings_tariff_avoidance_dkk": 636.9595721963051,
+     "savings_tariff_avoidance_dkk": 626.6262610296379,
      "import_kwh": 9592.784617941748,
      "export_kwh": 1171.2875927268474,
      "charge_kwh": 435.08678596497754,
@@ -1563,11 +1563,11 @@
      "losses_kwh": 21.754339298248965
     },
     {
-     "cost_dkk": 23869.947529003362,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23629.40653878127,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 229.44352494002072,
      "savings_arbitrage_dkk": 2.0304329379698724e-15,
-     "savings_tariff_avoidance_dkk": 594.539887179636,
+     "savings_tariff_avoidance_dkk": 584.9279507863508,
      "import_kwh": 9621.639608877063,
      "export_kwh": 1201.661267395589,
      "charge_kwh": 404.71311129623683,
@@ -1575,11 +1575,11 @@
      "losses_kwh": 20.235655564811875
     },
     {
-     "cost_dkk": 23932.944970363333,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23691.644537451994,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 211.59874838749167,
      "savings_arbitrage_dkk": -6.1101614066115864e-15,
-     "savings_tariff_avoidance_dkk": 549.3872223721713,
+     "savings_tariff_avoidance_dkk": 540.5347286681445,
      "import_kwh": 9652.017316447356,
      "export_kwh": 1233.637801680119,
      "charge_kwh": 372.73657701170475,
@@ -1587,11 +1587,11 @@
      "losses_kwh": 18.63682885058523
     },
     {
-     "cost_dkk": 23999.826690355367,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23757.732507372093,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 192.33204128519824,
      "savings_arbitrage_dkk": -6.3913137765064934e-15,
-     "savings_tariff_avoidance_dkk": 501.7722094824075,
+     "savings_tariff_avoidance_dkk": 493.71346585032427,
      "import_kwh": 9683.767319325141,
      "export_kwh": 1267.0588573409377,
      "charge_kwh": 339.3155213508859,
@@ -1599,11 +1599,11 @@
      "losses_kwh": 16.965776067544322
     },
     {
-     "cost_dkk": 24069.31509109621,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23826.40871779622,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 172.2934734678018,
      "savings_arbitrage_dkk": -3.1022489569737943e-15,
-     "savings_tariff_avoidance_dkk": 452.3223765589708,
+     "savings_tariff_avoidance_dkk": 445.07582324361675,
      "import_kwh": 9716.254931994305,
      "export_kwh": 1301.2563443611068,
      "charge_kwh": 305.11803433071594,
@@ -1611,11 +1611,11 @@
      "losses_kwh": 15.255901716535819
     },
     {
-     "cost_dkk": 24140.424159634276,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23896.694182212137,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 151.82716088227977,
      "savings_arbitrage_dkk": -4.205586141496152e-15,
-     "savings_tariff_avoidance_dkk": 401.6796206064212,
+     "savings_tariff_avoidance_dkk": 395.25667141320264,
      "import_kwh": 9749.199096879756,
      "export_kwh": 1335.9344126615842,
      "charge_kwh": 270.439966030238,
@@ -1623,11 +1623,11 @@
      "losses_kwh": 13.52199830151192
     },
     {
-     "cost_dkk": 24212.800926546286,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23968.239588752112,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 130.75055016803265,
      "savings_arbitrage_dkk": 1.912327159552323e-15,
-     "savings_tariff_avoidance_dkk": 350.37946440866943,
+     "savings_tariff_avoidance_dkk": 344.7878755874795,
      "import_kwh": 9782.453511760885,
      "export_kwh": 1370.9390599048868,
      "charge_kwh": 235.43531878693568,
@@ -1635,11 +1635,11 @@
      "losses_kwh": 11.771765939346793
     },
     {
-     "cost_dkk": 24288.166447525102,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24042.75045127516,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 108.6751112613822,
      "savings_arbitrage_dkk": 8.29962735619111e-15,
-     "savings_tariff_avoidance_dkk": 297.089382336485,
+     "savings_tariff_avoidance_dkk": 292.3524519710823,
      "import_kwh": 9816.63984999239,
      "export_kwh": 1406.9246790959426,
      "charge_kwh": 199.449699595881,
@@ -1647,11 +1647,11 @@
      "losses_kwh": 9.97248497979407
     },
     {
-     "cost_dkk": 24365.90073454157,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24119.60906129305,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 86.01227573625141,
      "savings_arbitrage_dkk": 4.448910503461065e-16,
-     "savings_tariff_avoidance_dkk": 242.0179308451587,
+     "savings_tariff_avoidance_dkk": 238.1566774783412,
      "import_kwh": 9851.666929935811,
      "export_kwh": 1443.7952895626895,
      "charge_kwh": 162.57908912913257,
@@ -1659,11 +1659,11 @@
      "losses_kwh": 8.128954456456654
     },
     {
-     "cost_dkk": 24444.96087688114,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24197.773389141,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 63.22861732956656,
      "savings_arbitrage_dkk": -1.9552165724257737e-16,
-     "savings_tariff_avoidance_dkk": 185.74144691225942,
+     "savings_tariff_avoidance_dkk": 182.77600803706522,
      "import_kwh": 9887.49950960073,
      "export_kwh": 1481.5137944731357,
      "charge_kwh": 124.86058421868687,
@@ -1671,11 +1671,11 @@
      "losses_kwh": 6.243029210934365
     },
     {
-     "cost_dkk": 24525.102132776956,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24276.9990288715,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 40.818890793060596,
      "savings_arbitrage_dkk": -7.78562680172507e-16,
-     "savings_tariff_avoidance_dkk": 128.0099175529436,
+     "savings_tariff_avoidance_dkk": 125.96009484303077,
      "import_kwh": 9924.124156211961,
      "export_kwh": 1520.066054063912,
      "charge_kwh": 86.30832462791072,
@@ -1683,11 +1683,11 @@
      "losses_kwh": 4.315416231395553
     },
     {
-     "cost_dkk": 24607.120380525197,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24358.061245163273,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 19.170960832150552,
      "savings_arbitrage_dkk": -1.491021544637979e-16,
-     "savings_tariff_avoidance_dkk": 67.63959976564243,
+     "savings_tariff_avoidance_dkk": 66.54580851219161,
      "import_kwh": 9962.365414470465,
      "export_kwh": 1560.3200101254718,
      "charge_kwh": 46.05436856635065,
@@ -1695,11 +1695,11 @@
      "losses_kwh": 2.3027184283175357
     },
     {
-     "cost_dkk": 24607.120380525197,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24358.061245163273,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 19.170960832150552,
      "savings_arbitrage_dkk": -1.491021544637979e-16,
-     "savings_tariff_avoidance_dkk": 67.63959976564243,
+     "savings_tariff_avoidance_dkk": 66.54580851219161,
      "import_kwh": 9962.365414470465,
      "export_kwh": 1560.3200101254718,
      "charge_kwh": 46.05436856635065,
@@ -1707,11 +1707,11 @@
      "losses_kwh": 2.3027184283175357
     },
     {
-     "cost_dkk": 24607.120380525197,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24358.061245163273,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 19.170960832150552,
      "savings_arbitrage_dkk": -1.491021544637979e-16,
-     "savings_tariff_avoidance_dkk": 67.63959976564243,
+     "savings_tariff_avoidance_dkk": 66.54580851219161,
      "import_kwh": 9962.365414470465,
      "export_kwh": 1560.3200101254718,
      "charge_kwh": 46.05436856635065,
@@ -1719,11 +1719,11 @@
      "losses_kwh": 2.3027184283175357
     },
     {
-     "cost_dkk": 24607.120380525197,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24358.061245163273,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 19.170960832150552,
      "savings_arbitrage_dkk": -1.491021544637979e-16,
-     "savings_tariff_avoidance_dkk": 67.63959976564243,
+     "savings_tariff_avoidance_dkk": 66.54580851219161,
      "import_kwh": 9962.365414470465,
      "export_kwh": 1560.3200101254718,
      "charge_kwh": 46.05436856635065,
@@ -1731,11 +1731,11 @@
      "losses_kwh": 2.3027184283175357
     },
     {
-     "cost_dkk": 24607.120380525197,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24358.061245163273,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 19.170960832150552,
      "savings_arbitrage_dkk": -1.491021544637979e-16,
-     "savings_tariff_avoidance_dkk": 67.63959976564243,
+     "savings_tariff_avoidance_dkk": 66.54580851219161,
      "import_kwh": 9962.365414470465,
      "export_kwh": 1560.3200101254718,
      "charge_kwh": 46.05436856635065,
@@ -1743,11 +1743,11 @@
      "losses_kwh": 2.3027184283175357
     },
     {
-     "cost_dkk": 24607.120380525197,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24358.061245163273,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 19.170960832150552,
      "savings_arbitrage_dkk": -1.491021544637979e-16,
-     "savings_tariff_avoidance_dkk": 67.63959976564243,
+     "savings_tariff_avoidance_dkk": 66.54580851219161,
      "import_kwh": 9962.365414470465,
      "export_kwh": 1560.3200101254718,
      "charge_kwh": 46.05436856635065,
@@ -1757,11 +1757,11 @@
    ],
    "price_optimized": [
     {
-     "cost_dkk": 13947.935623515557,
-     "baseline_cost_dkk": 15268.16866626183,
+     "cost_dkk": 13827.372647284514,
+     "baseline_cost_dkk": 15143.092202954223,
      "savings_self_consumption_dkk": 277.3366885314892,
      "savings_arbitrage_dkk": 591.1212629422796,
-     "savings_tariff_avoidance_dkk": 451.7750912724221,
+     "savings_tariff_avoidance_dkk": 447.2616041959003,
      "import_kwh": 9645.03809848674,
      "export_kwh": 1086.284975460177,
      "charge_kwh": 3180.2087421988167,
@@ -1769,11 +1769,11 @@
      "losses_kwh": 159.01043710993355
     },
     {
-     "cost_dkk": 14025.221945481195,
-     "baseline_cost_dkk": 15268.16866626183,
+     "cost_dkk": 13783.716020652162,
+     "baseline_cost_dkk": 15018.01573964662,
      "savings_self_consumption_dkk": 267.726148251116,
      "savings_arbitrage_dkk": 555.1693554758599,
-     "savings_tariff_avoidance_dkk": 420.0512170536352,
+     "savings_tariff_avoidance_dkk": 411.40421526750737,
      "import_kwh": 9660.236993163471,
      "export_kwh": 1106.6022954280486,
      "charge_kwh": 3077.8402363753507,
@@ -1781,11 +1781,11 @@
      "losses_kwh": 153.89201181876223
     },
     {
-     "cost_dkk": 23215.093659319144,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 22973.201698678382,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 258.19236187031777,
      "savings_arbitrage_dkk": 519.0656467481733,
-     "savings_tariff_avoidance_dkk": 701.5792731854007,
+     "savings_tariff_avoidance_dkk": 693.318307210877,
      "import_kwh": 9675.678425627248,
      "export_kwh": 1127.2195408567745,
      "charge_kwh": 2974.3239770763585,
@@ -1793,11 +1793,11 @@
      "losses_kwh": 148.71619885381438
     },
     {
-     "cost_dkk": 23306.788827227476,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23064.47477634802,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 247.22819440749367,
      "savings_arbitrage_dkk": 483.5876558134593,
-     "savings_tariff_avoidance_dkk": 656.3262636745495,
+     "savings_tariff_avoidance_dkk": 648.4873879387412,
      "import_kwh": 9692.56203517581,
      "export_kwh": 1149.423406279235,
      "charge_kwh": 2867.918859598398,
@@ -1805,11 +1805,11 @@
      "losses_kwh": 143.39594297991684
     },
     {
-     "cost_dkk": 23396.820867437174,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23154.090388715562,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 236.44237422696236,
      "savings_arbitrage_dkk": 448.0632303500058,
-     "savings_tariff_avoidance_dkk": 612.6044691088574,
+     "savings_tariff_avoidance_dkk": 605.1820212151155,
      "import_kwh": 9709.219148858645,
      "export_kwh": 1171.5028227564749,
      "charge_kwh": 2759.4728037102977,
@@ -1817,11 +1817,11 @@
      "losses_kwh": 137.9736401855132
     },
     {
-     "cost_dkk": 23484.233997580155,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23241.0965708423,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 225.67249500091995,
      "savings_arbitrage_dkk": 412.5735512432596,
-     "savings_tariff_avoidance_dkk": 571.4508972986513,
+     "savings_tariff_avoidance_dkk": 564.4353974211549,
      "import_kwh": 9725.49706950848,
      "export_kwh": 1193.3340718097018,
      "charge_kwh": 2648.406235642519,
@@ -1829,11 +1829,11 @@
      "losses_kwh": 132.42031178212554
     },
     {
-     "cost_dkk": 23571.94382941626,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23328.382911857818,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 213.88027828612508,
      "savings_arbitrage_dkk": 377.7846453327757,
-     "savings_tariff_avoidance_dkk": 530.322188087788,
+     "savings_tariff_avoidance_dkk": 523.7301790309189,
      "import_kwh": 9742.43670233366,
      "export_kwh": 1215.9261381489157,
      "charge_kwh": 2535.357565361702,
@@ -1841,11 +1841,11 @@
      "losses_kwh": 126.76787826808517
     },
     {
-     "cost_dkk": 23660.67888423945,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23416.667233989105,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 201.14020703158573,
      "savings_arbitrage_dkk": 343.7798953717269,
-     "savings_tariff_avoidance_dkk": 488.33195448013674,
+     "savings_tariff_avoidance_dkk": 482.19067811518096,
      "import_kwh": 9760.466010010137,
      "export_kwh": 1239.6762681706398,
      "charge_kwh": 2420.941118456529,
@@ -1853,11 +1853,11 @@
      "losses_kwh": 121.04705592282822
     },
     {
-     "cost_dkk": 23745.520017173843,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23501.082195114464,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 189.34922788347683,
      "savings_arbitrage_dkk": 310.04494048009946,
-     "savings_tariff_avoidance_dkk": 449.0167555855133,
+     "savings_tariff_avoidance_dkk": 443.30165102958796,
      "import_kwh": 9777.512882371382,
      "export_kwh": 1262.4974784355343,
      "charge_kwh": 2305.4543603844286,
@@ -1865,11 +1865,11 @@
      "losses_kwh": 115.27271801922225
     },
     {
-     "cost_dkk": 23830.175958595275,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23585.29214067843,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 177.0078154187016,
      "savings_arbitrage_dkk": 277.45023675401836,
-     "savings_tariff_avoidance_dkk": 409.2969303550097,
+     "savings_tariff_avoidance_dkk": 404.0278216565125,
      "import_kwh": 9795.352716668518,
      "export_kwh": 1286.2725903752525,
      "charge_kwh": 2186.748807532518,
@@ -1877,11 +1877,11 @@
      "losses_kwh": 109.33744037662574
     },
     {
-     "cost_dkk": 23916.774862842616,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23671.39034747388,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 162.87852944433186,
      "savings_arbitrage_dkk": 247.04249819811784,
-     "savings_tariff_avoidance_dkk": 367.2350506379107,
+     "savings_tariff_avoidance_dkk": 362.46663939134436,
      "import_kwh": 9815.380614745833,
      "export_kwh": 1312.282907865662,
      "charge_kwh": 2067.1004192706523,
@@ -1889,11 +1889,11 @@
      "losses_kwh": 103.35502096353282
     },
     {
-     "cost_dkk": 23996.878448082873,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23751.059362888678,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 150.5146984002656,
      "savings_arbitrage_dkk": 216.71947234229,
-     "savings_tariff_avoidance_dkk": 329.81832229756054,
+     "savings_tariff_avoidance_dkk": 325.4844808764398,
      "import_kwh": 9832.763407763665,
      "export_kwh": 1335.7337281802627,
      "charge_kwh": 1945.73987333468,
@@ -1901,11 +1901,11 @@
      "losses_kwh": 97.2869936667347
     },
     {
-     "cost_dkk": 24076.073101365964,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23829.814825697624,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 137.5645838100328,
      "savings_arbitrage_dkk": 187.54554196621623,
-     "savings_tariff_avoidance_dkk": 292.7477139807921,
+     "savings_tariff_avoidance_dkk": 288.85306303378286,
      "import_kwh": 9850.33102672807,
      "export_kwh": 1359.7301160665988,
      "charge_kwh": 1817.1644948964747,
@@ -1913,11 +1913,11 @@
      "losses_kwh": 90.85822474482457
     },
     {
-     "cost_dkk": 24158.557635564965,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23911.765044975826,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 121.9400516135717,
      "savings_arbitrage_dkk": 161.78396728686306,
-     "savings_tariff_avoidance_dkk": 251.6492866575472,
+     "savings_tariff_avoidance_dkk": 248.28895063134595,
      "import_kwh": 9871.703623560517,
      "export_kwh": 1387.5633477438514,
      "charge_kwh": 1687.951798000064,
@@ -1925,11 +1925,11 @@
      "losses_kwh": 84.39758990000212
     },
     {
-     "cost_dkk": 24237.169305887113,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 23989.86098487051,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 106.67582101541218,
      "savings_arbitrage_dkk": 137.2807725605495,
-     "savings_tariff_avoidance_dkk": 212.8050416598427,
+     "savings_tariff_avoidance_dkk": 209.96043606117135,
      "import_kwh": 9892.332840661782,
      "export_kwh": 1414.90081007138,
      "charge_kwh": 1553.7868934756173,
@@ -1937,11 +1937,11 @@
      "losses_kwh": 77.68934467378007
     },
     {
-     "cost_dkk": 24312.250596220212,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24064.474565916924,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 91.56769530919631,
      "savings_arbitrage_dkk": 113.03751551083515,
-     "savings_tariff_avoidance_dkk": 177.07513408266098,
+     "savings_tariff_avoidance_dkk": 174.69823777068456,
      "import_kwh": 9911.041212129434,
      "export_kwh": 1441.5497673484058,
      "charge_kwh": 1394.9751772879133,
@@ -1949,11 +1949,11 @@
      "losses_kwh": 69.74875886439577
     },
     {
-     "cost_dkk": 24389.341909483363,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24141.044680194864,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 74.44287924888968,
      "savings_arbitrage_dkk": 91.45595966747373,
-     "savings_tariff_avoidance_dkk": 138.69019272314506,
+     "savings_tariff_avoidance_dkk": 136.83449539637152,
      "import_kwh": 9931.889171537585,
      "export_kwh": 1470.3786740665728,
      "charge_kwh": 1235.3562310877826,
@@ -1961,11 +1961,11 @@
      "losses_kwh": 61.76781155438896
     },
     {
-     "cost_dkk": 24465.317149730374,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24216.47904614834,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 56.56021782538261,
      "savings_arbitrage_dkk": 72.04912587612458,
-     "savings_tariff_avoidance_dkk": 100.00444769101101,
+     "savings_tariff_avoidance_dkk": 98.6896246577625,
      "import_kwh": 9953.524143278291,
      "export_kwh": 1500.7030147209953,
      "charge_kwh": 1061.568852813225,
@@ -1973,11 +1973,11 @@
      "losses_kwh": 53.078442640659695
     },
     {
-     "cost_dkk": 24540.531185484484,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24291.26620743151,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 37.901580611968875,
      "savings_arbitrage_dkk": 48.53338055159741,
-     "savings_tariff_avoidance_dkk": 66.96479447479481,
+     "savings_tariff_avoidance_dkk": 66.07684591255031,
      "import_kwh": 9970.599122118692,
      "export_kwh": 1532.577815455559,
      "charge_kwh": 765.5724149300644,
@@ -1985,11 +1985,11 @@
      "losses_kwh": 38.278620746503485
     },
     {
-     "cost_dkk": 24616.41125481342,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24366.70853519924,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 18.440341840988477,
      "savings_arbitrage_dkk": 25.512865023894594,
-     "savings_tariff_avoidance_dkk": 33.56647944462338,
+     "savings_tariff_avoidance_dkk": 33.11627244345328,
      "import_kwh": 9988.108784561675,
      "export_kwh": 1567.0986540718086,
      "charge_kwh": 425.3488914646386,
@@ -1997,11 +1997,11 @@
      "losses_kwh": 21.267444573232023
     },
     {
-     "cost_dkk": 24616.41125481342,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24366.70853519924,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 18.440341840988477,
      "savings_arbitrage_dkk": 25.512865023894594,
-     "savings_tariff_avoidance_dkk": 33.56647944462338,
+     "savings_tariff_avoidance_dkk": 33.11627244345328,
      "import_kwh": 9988.108784561675,
      "export_kwh": 1567.0986540718086,
      "charge_kwh": 425.3488914646386,
@@ -2009,11 +2009,11 @@
      "losses_kwh": 21.267444573232023
     },
     {
-     "cost_dkk": 24616.41125481342,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24366.70853519924,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 18.440341840988477,
      "savings_arbitrage_dkk": 25.512865023894594,
-     "savings_tariff_avoidance_dkk": 33.56647944462338,
+     "savings_tariff_avoidance_dkk": 33.11627244345328,
      "import_kwh": 9988.108784561675,
      "export_kwh": 1567.0986540718086,
      "charge_kwh": 425.3488914646386,
@@ -2021,11 +2021,11 @@
      "losses_kwh": 21.267444573232023
     },
     {
-     "cost_dkk": 24616.41125481342,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24366.70853519924,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 18.440341840988477,
      "savings_arbitrage_dkk": 25.512865023894594,
-     "savings_tariff_avoidance_dkk": 33.56647944462338,
+     "savings_tariff_avoidance_dkk": 33.11627244345328,
      "import_kwh": 9988.108784561675,
      "export_kwh": 1567.0986540718086,
      "charge_kwh": 425.3488914646386,
@@ -2033,11 +2033,11 @@
      "losses_kwh": 21.267444573232023
     },
     {
-     "cost_dkk": 24616.41125481342,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24366.70853519924,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 18.440341840988477,
      "savings_arbitrage_dkk": 25.512865023894594,
-     "savings_tariff_avoidance_dkk": 33.56647944462338,
+     "savings_tariff_avoidance_dkk": 33.11627244345328,
      "import_kwh": 9988.108784561675,
      "export_kwh": 1567.0986540718086,
      "charge_kwh": 425.3488914646386,
@@ -2045,11 +2045,11 @@
      "losses_kwh": 21.267444573232023
     },
     {
-     "cost_dkk": 24616.41125481342,
-     "baseline_cost_dkk": 24693.930941122973,
+     "cost_dkk": 24366.70853519924,
+     "baseline_cost_dkk": 24443.778014507763,
      "savings_self_consumption_dkk": 18.440341840988477,
      "savings_arbitrage_dkk": 25.512865023894594,
-     "savings_tariff_avoidance_dkk": 33.56647944462338,
+     "savings_tariff_avoidance_dkk": 33.11627244345328,
      "import_kwh": 9988.108784561675,
      "export_kwh": 1567.0986540718086,
      "charge_kwh": 425.3488914646386,
@@ -2063,27 +2063,27 @@
   "reference_year": 2025,
   "start_year": 2026,
   "no_pv_years": [
-   7909.535212123554,
-   7909.535212123554,
-   13561.535212123554,
-   13561.535212123554,
-   13561.535212123554,
-   13561.535212123554,
-   13561.535212123554,
-   13561.535212123554,
-   13561.535212123554,
-   13561.535212123554,
-   13561.535212123554,
-   13561.535212123554,
-   13561.535212123554,
-   13561.535212123554,
-   13561.535212123554
+   7834.535212123554,
+   7759.535212123554,
+   13411.535212123556,
+   13411.535212123556,
+   13411.535212123556,
+   13411.535212123556,
+   13411.535212123556,
+   13411.535212123556,
+   13411.535212123556,
+   13411.535212123556,
+   13411.535212123556,
+   13411.535212123556,
+   13411.535212123556,
+   13411.535212123556,
+   13411.535212123556
   ],
   "years": {
    "self_consumption": [
     {
-     "cost_dkk": 7909.535212123512,
-     "baseline_cost_dkk": 7909.535212123554,
+     "cost_dkk": 7834.535212123514,
+     "baseline_cost_dkk": 7834.535212123554,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -2094,8 +2094,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 7909.535212123512,
-     "baseline_cost_dkk": 7909.535212123554,
+     "cost_dkk": 7759.535212123495,
+     "baseline_cost_dkk": 7759.535212123554,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -2106,8 +2106,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 13561.535212123628,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 13411.535212123468,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -2118,8 +2118,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 13561.535212123628,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 13411.535212123468,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -2130,8 +2130,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 13561.535212123628,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 13411.535212123468,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -2142,8 +2142,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 13561.535212123628,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 13411.535212123468,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -2154,8 +2154,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 13561.535212123628,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 13411.535212123468,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -2166,8 +2166,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 13561.535212123628,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 13411.535212123468,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -2178,8 +2178,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 13561.535212123628,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 13411.535212123468,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -2190,8 +2190,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 13561.535212123628,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 13411.535212123468,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -2202,8 +2202,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 13561.535212123628,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 13411.535212123468,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -2214,8 +2214,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 13561.535212123628,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 13411.535212123468,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -2226,8 +2226,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 13561.535212123628,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 13411.535212123468,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -2238,8 +2238,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 13561.535212123628,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 13411.535212123468,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -2250,8 +2250,8 @@
      "losses_kwh": 0.0
     },
     {
-     "cost_dkk": 13561.535212123628,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 13411.535212123468,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 0.0,
      "savings_tariff_avoidance_dkk": 0.0,
@@ -2264,11 +2264,11 @@
    ],
    "price_optimized": [
     {
-     "cost_dkk": 6206.005044417945,
-     "baseline_cost_dkk": 7909.535212123554,
+     "cost_dkk": 6126.030270766647,
+     "baseline_cost_dkk": 7834.535212123554,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 932.6461436017456,
-     "savings_tariff_avoidance_dkk": 770.8840241038461,
+     "savings_tariff_avoidance_dkk": 775.858797755137,
      "import_kwh": 6397.981892103113,
      "export_kwh": 0.0,
      "charge_kwh": 4929.436707510977,
@@ -2276,11 +2276,11 @@
      "losses_kwh": 394.2005295963251
     },
     {
-     "cost_dkk": 6206.381465690841,
-     "baseline_cost_dkk": 7909.535212123554,
+     "cost_dkk": 6046.431918388262,
+     "baseline_cost_dkk": 7759.535212123554,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 933.4878885649913,
-     "savings_tariff_avoidance_dkk": 769.665857867714,
+     "savings_tariff_avoidance_dkk": 779.6154051702953,
      "import_kwh": 6397.981892103117,
      "export_kwh": 0.0,
      "charge_kwh": 4929.436707510975,
@@ -2288,11 +2288,11 @@
      "losses_kwh": 394.20052959632494
     },
     {
-     "cost_dkk": 12233.88074139939,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 12073.931194096831,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 934.5413508564136,
-     "savings_tariff_avoidance_dkk": 393.11311986772597,
+     "savings_tariff_avoidance_dkk": 403.0626671703041,
      "import_kwh": 6397.981892103113,
      "export_kwh": 0.0,
      "charge_kwh": 4929.436707510972,
@@ -2300,11 +2300,11 @@
      "losses_kwh": 394.20052959632494
     },
     {
-     "cost_dkk": 12234.73110720071,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 12074.781559898143,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 936.0731200344327,
-     "savings_tariff_avoidance_dkk": 390.7309848883922,
+     "savings_tariff_avoidance_dkk": 400.6805321909706,
      "import_kwh": 6397.981892103113,
      "export_kwh": 0.0,
      "charge_kwh": 4929.436707510976,
@@ -2312,11 +2312,11 @@
      "losses_kwh": 394.20052959632505
     },
     {
-     "cost_dkk": 12235.718671373848,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 12075.769124071267,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 937.8792661546809,
-     "savings_tariff_avoidance_dkk": 387.93727459501406,
+     "savings_tariff_avoidance_dkk": 397.88682189759214,
      "import_kwh": 6397.981892103109,
      "export_kwh": 0.0,
      "charge_kwh": 4929.436707510975,
@@ -2324,11 +2324,11 @@
      "losses_kwh": 394.200529596325
     },
     {
-     "cost_dkk": 12236.903999667942,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 12076.954452365373,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 939.8639651309403,
-     "savings_tariff_avoidance_dkk": 384.7672473246452,
+     "savings_tariff_avoidance_dkk": 394.7167946272235,
      "import_kwh": 6397.981892103113,
      "export_kwh": 0.0,
      "charge_kwh": 4929.43670751097,
@@ -2336,11 +2336,11 @@
      "losses_kwh": 394.20052959632494
     },
     {
-     "cost_dkk": 12237.972982694911,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 12078.023435392333,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 942.5925861742494,
-     "savings_tariff_avoidance_dkk": 380.9696432543755,
+     "savings_tariff_avoidance_dkk": 390.91919055695416,
      "import_kwh": 6397.981892103107,
      "export_kwh": 0.0,
      "charge_kwh": 4929.436707510971,
@@ -2348,11 +2348,11 @@
      "losses_kwh": 394.20052959632517
     },
     {
-     "cost_dkk": 12238.94949500395,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 12078.99994770137,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 946.1261432206873,
-     "savings_tariff_avoidance_dkk": 376.4595738988941,
+     "savings_tariff_avoidance_dkk": 386.40912120147146,
      "import_kwh": 6397.981892103107,
      "export_kwh": 0.0,
      "charge_kwh": 4929.436707510971,
@@ -2360,11 +2360,11 @@
      "losses_kwh": 394.2005295963249
     },
     {
-     "cost_dkk": 12239.845596204581,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 12079.89604890201,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 950.528246038374,
-     "savings_tariff_avoidance_dkk": 371.16136988057235,
+     "savings_tariff_avoidance_dkk": 381.1109171831503,
      "import_kwh": 6397.981892103109,
      "export_kwh": 0.0,
      "charge_kwh": 4929.436707510969,
@@ -2372,11 +2372,11 @@
      "losses_kwh": 394.20052959632477
     },
     {
-     "cost_dkk": 12240.428409280723,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 12080.478861978167,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 955.8739415499499,
-     "savings_tariff_avoidance_dkk": 365.2328612928475,
+     "savings_tariff_avoidance_dkk": 375.18240859542516,
      "import_kwh": 6397.981892103107,
      "export_kwh": 0.0,
      "charge_kwh": 4929.436707510973,
@@ -2384,11 +2384,11 @@
      "losses_kwh": 394.2005295963247
     },
     {
-     "cost_dkk": 12240.663720628989,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 12080.71417332642,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 962.3477676335333,
-     "savings_tariff_avoidance_dkk": 358.52372386100916,
+     "savings_tariff_avoidance_dkk": 368.47327116358616,
      "import_kwh": 6397.981892103113,
      "export_kwh": 0.0,
      "charge_kwh": 4929.436707510969,
@@ -2396,11 +2396,11 @@
      "losses_kwh": 394.20052959632477
     },
     {
-     "cost_dkk": 12240.742056319952,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 12080.792509017396,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 969.7545614833388,
-     "savings_tariff_avoidance_dkk": 351.03859432024313,
+     "savings_tariff_avoidance_dkk": 360.9881416228199,
      "import_kwh": 6397.981892103114,
      "export_kwh": 0.0,
      "charge_kwh": 4929.436707510971,
@@ -2408,11 +2408,11 @@
      "losses_kwh": 394.20052959632477
     },
     {
-     "cost_dkk": 12240.604369825545,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 12080.654822522982,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 977.8578271840604,
-     "savings_tariff_avoidance_dkk": 343.07301511393314,
+     "savings_tariff_avoidance_dkk": 353.02256241650997,
      "import_kwh": 6397.981892103108,
      "export_kwh": 0.0,
      "charge_kwh": 4929.43670751097,
@@ -2420,11 +2420,11 @@
      "losses_kwh": 394.20052959632454
     },
     {
-     "cost_dkk": 12240.279822511113,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 12080.330275208547,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 986.4131411607593,
-     "savings_tariff_avoidance_dkk": 334.842248451667,
+     "savings_tariff_avoidance_dkk": 344.79179575424456,
      "import_kwh": 6397.981892103107,
      "export_kwh": 0.0,
      "charge_kwh": 4929.436707510971,
@@ -2432,11 +2432,11 @@
      "losses_kwh": 394.2005295963248
     },
     {
-     "cost_dkk": 12239.878620352209,
-     "baseline_cost_dkk": 13561.535212123554,
+     "cost_dkk": 12079.92907304965,
+     "baseline_cost_dkk": 13411.535212123556,
      "savings_self_consumption_dkk": 0.0,
      "savings_arbitrage_dkk": 995.693021172886,
-     "savings_tariff_avoidance_dkk": 325.96357059845064,
+     "savings_tariff_avoidance_dkk": 335.91311790102833,
      "import_kwh": 6397.981892103117,
      "export_kwh": 0.0,
      "charge_kwh": 4929.4367075109685,
