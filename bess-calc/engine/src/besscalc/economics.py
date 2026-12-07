@@ -17,6 +17,7 @@ from .components.consumption import has_ev, load_split
 from .data import load_defaults, load_reference_meta, load_tariffs, load_taxes
 from .degradation import EOL_SOH, SOH_FLOOR, AgingPath, end_of_life_year
 from .financing import compute_financing  # financing hook
+from .flex_alternatives import compute_flex_alternatives  # flex-alternatives hook
 from .grid_services import with_grid_services  # grid-services hook
 from .meter_data import meter_consumption_line, meter_data_assumptions  # meter-data hook
 from .models import (
@@ -450,6 +451,11 @@ def build_result(
         financing=compute_financing(request, raw, b_headline, b_years, language),  # financing hook
         day_samples=(  # day-view hook: only when request.include_day_samples
             year1_day_samples(request, language) if request.include_day_samples else None
+        ),
+        flex_alternatives=(  # flex-alternatives hook: only when requested
+            compute_flex_alternatives(request, result_strategies["price_optimized"], language)
+            if request.include_flex_alternatives
+            else None
         ),
     )
     # capacity-tariff hook: no-op unless request.capacity_tariff is enabled

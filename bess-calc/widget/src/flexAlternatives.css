@@ -1,0 +1,76 @@
+/* Optional "Billigere alternativer" section (FlexAlternativesSection.tsx). */
+
+.bc-flex summary {
+  font-size: 14px;
+}
+
+.bc-flex-summary {
+  margin: 10px 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--bc-text);
+}
+
+.bc-flex-summary--honest {
+  padding: 10px 12px;
+  background: #f7f6f2;
+  border-left: 3px solid var(--bc-primary);
+  border-radius: 4px;
+}
+
+.bc-flex-table td {
+  vertical-align: top;
+}
+
+.bc-flex-label {
+  display: block;
+  font-weight: 600;
+  color: var(--bc-text);
+}
+
+.bc-flex-note {
+  display: block;
+  font-size: 12px;
+  color: var(--bc-text-2);
+}
+
+.bc-flex-row--battery td {
+  background: #f7f6f2;
+}
+
+.bc-flex-table td:first-child {
+  white-space: normal;
+  min-width: 200px;
+}
+
+/* Narrow embeds: stack each alternative as a small card instead of scrolling. */
+@media (max-width: 560px) {
+  .bc-flex-table thead {
+    display: none;
+  }
+
+  .bc-flex-table tr {
+    display: block;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--bc-border);
+  }
+
+  .bc-flex-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 2px 8px;
+    border-bottom: 0;
+  }
+
+  .bc-flex-table td:first-child {
+    display: block;
+    min-width: 0;
+    padding-bottom: 4px;
+  }
+
+  .bc-flex-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--bc-text-2);
+  }
+}

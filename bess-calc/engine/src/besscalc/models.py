@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from . import ENGINE_VERSION
 from .day_samples import DaySamples  # day-view hook
+from .flex_models import FlexAlternativesResult  # flex-alternatives hook
 from .capacity_tariff_models import (  # capacity-tariff hook
     CapacityTariffRequest,
     CapacityTariffResult,
@@ -148,6 +149,8 @@ class SimulationRequest(BaseModel):
     grid_services: GridServicesSpec | None = Field(default=None, exclude_if=lambda v: v is None)
     # day-view hook: opt-in sample days; omitted from input_echo unless true
     include_day_samples: bool = Field(default=False, exclude_if=lambda v: not v)
+    # flex-alternatives hook: opt-in battery-vs-flexibility analysis
+    include_flex_alternatives: bool = Field(default=False, exclude_if=lambda v: not v)
     # capacity-tariff hook: optional effektbetaling scenario (capacity_tariff.py)
     capacity_tariff: CapacityTariffRequest | None = Field(
         default=None, exclude_if=lambda v: v is None
@@ -378,3 +381,8 @@ class SimulationResult(BaseModel):
     day_samples: DaySamples | None = Field(
         default=None, exclude_if=lambda v: v is None
     )  # day-view hook: only set when request.include_day_samples is true
+    flex_alternatives: FlexAlternativesResult | None = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="Battery vs. price-smart EV/heat pump; only when requested",
+    )  # flex-alternatives hook

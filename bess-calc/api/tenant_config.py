@@ -188,6 +188,8 @@ class TenantConfig(BaseModel):
     meter_data_upload: bool = False
     # day-view hook: "Se et døgn med batteriet" sample days in the widget
     day_view: bool = False
+    # flex-alternatives hook: "Billigere alternativer" (price-smart EV/heat pump)
+    flex_alternatives: bool = False
 
     @field_validator("allowed_origins")
     @classmethod

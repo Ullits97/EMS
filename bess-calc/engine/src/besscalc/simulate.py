@@ -715,39 +715,57 @@ def _prices_for(price_id: tuple) -> PriceSet:
 @lru_cache(maxsize=32)
 def _pv_load(token: tuple, n: int, pv_key: tuple | None, cons_key: tuple):
     pv_spec = None if pv_key is None else PVSpec(kwp=pv_key[0], orientation=pv_key[1])
-    return _frozen(pv_generation(pv_spec, n)), _frozen(consumption_series(_cons_spec(cons_key), n))
+    load = _keyed(cons_key, "load")  # flex-alternatives hook: overriding load
+    if load is None:
+        load = _frozen(consumption_series(_cons_spec(cons_key), n))
+    return _frozen(pv_generation(pv_spec, n)), load
 
 
-# meter-data hook: uploaded series by content digest, so the household-load
-# caches (_pv_load, _plan_and_context, _evening_peak) are keyed on the series
-# itself, never only on the profile/annual kWh. Bounded like those caches.
-_METER_SERIES: OrderedDict[str, tuple[float, ...]] = OrderedDict()
-_METER_SERIES_MAX = 64
+# Household-load cache keys (_pv_load, _plan_and_context, _evening_peak) are
+# never keyed on the profile alone: an uploaded series (meter-data hook) or an
+# overriding load (flex-alternatives hook) adds a tagged content digest,
+# ("series", sha256) or ("load", sha256), and the data is kept here by digest
+# so the cached builders can rebuild it. Bounded like those caches.
+_KEYED_DATA: OrderedDict[tuple, object] = OrderedDict()
+_KEYED_DATA_MAX = 64
 
 
-def _cons_key(spec: ConsumptionSpec) -> tuple:
+def _remember(tag: str, digest: str, data: object) -> tuple:
+    key = (tag, digest)
+    _KEYED_DATA[key] = data
+    _KEYED_DATA.move_to_end(key)
+    while len(_KEYED_DATA) > _KEYED_DATA_MAX:
+        _KEYED_DATA.popitem(last=False)
+    return key
+
+
+def _cons_key(spec: ConsumptionSpec, load_override: np.ndarray | None = None) -> tuple:
     key = (float(spec.annual_kwh), spec.profile, spec.ev_charging, float(spec.ev_km_per_year))
-    if spec.consumption_series is None:
-        return key
-    digest = series_digest(spec.consumption_series)  # meter-data hook
-    _METER_SERIES[digest] = tuple(spec.consumption_series)
-    _METER_SERIES.move_to_end(digest)
-    while len(_METER_SERIES) > _METER_SERIES_MAX:
-        _METER_SERIES.popitem(last=False)
-    return (*key, digest)
+    if spec.consumption_series is not None:  # meter-data hook
+        series = tuple(spec.consumption_series)
+        key = (*key, _remember("series", series_digest(series), series))
+    if load_override is not None:  # flex-alternatives hook
+        load = _frozen(np.array(load_override, dtype=float))
+        key = (*key, _remember("load", series_digest(load), load))
+    return key
+
+
+def _keyed(cons_key: tuple, tag: str):
+    for extra in cons_key[4:]:
+        if extra[0] == tag:
+            return _KEYED_DATA[extra]
+    return None
 
 
 def _cons_spec(cons_key: tuple) -> ConsumptionSpec:
     annual, profile, ev_charging, ev_km = cons_key[:4]
-    series = None
-    if len(cons_key) > 4:  # meter-data hook: rebuild from the digest's series
-        series = list(_METER_SERIES[cons_key[4]])
+    series = _keyed(cons_key, "series")  # meter-data hook
     return ConsumptionSpec(
         annual_kwh=annual,
         profile=profile,
         ev_charging=ev_charging,
         ev_km_per_year=ev_km,
-        consumption_series=series,
+        consumption_series=None if series is None else list(series),
     )
 
 
@@ -835,7 +853,12 @@ class LifetimeContext:
     price, plan and dispatch construction (all memoised). Lets callers such
     as the sensitivity analysis simulate only selected years."""
 
-    def __init__(self, request: SimulationRequest, adjust: PriceAdjustment = NO_ADJUSTMENT):
+    def __init__(
+        self,
+        request: SimulationRequest,
+        adjust: PriceAdjustment = NO_ADJUSTMENT,
+        load_override: np.ndarray | None = None,  # flex-alternatives hook
+    ):
         defaults = load_defaults()
         self.request = request
         self.adjust = adjust
@@ -854,7 +877,7 @@ class LifetimeContext:
         )
         self._mult_y1 = self.multipliers(0)
         self.pv_key = None if request.pv is None else (float(request.pv.kwp), request.pv.orientation)
-        self.cons_key = _cons_key(request.consumption)
+        self.cons_key = _cons_key(request.consumption, load_override)
 
         self.vat = vat_factor()
         self.elafgift_y1 = self.elafgift(0)
@@ -989,7 +1012,9 @@ class LifetimeContext:
 
 
 def simulate_lifetime(
-    request: SimulationRequest, adjust: PriceAdjustment = NO_ADJUSTMENT
+    request: SimulationRequest,
+    adjust: PriceAdjustment = NO_ADJUSTMENT,
+    load_override: np.ndarray | None = None,  # flex-alternatives hook
 ) -> LifetimeRaw:
     """Simulate year 1 in full detail and re-run every lifetime year with the
     year-indexed tax timeline, optional spot/tariff escalation and degraded
@@ -998,7 +1023,7 @@ def simulate_lifetime(
     Each strategy ages along its own path: the year's discharge throughput
     (storage side) sets its equivalent full cycles, which together with the
     calendar rate determine next year's capacity."""
-    ctx = LifetimeContext(request, adjust)
+    ctx = LifetimeContext(request, adjust, load_override)
     years: dict[str, list[YearRun]] = {s.name: [] for s in ctx.strategies}
     aging = {s.name: AgingPath.start() for s in ctx.strategies}
     no_pv_years: list[float] = []

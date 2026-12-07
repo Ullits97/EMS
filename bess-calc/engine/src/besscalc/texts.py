@@ -262,6 +262,93 @@ TEXTS: dict[str, dict[str, str]] = {
             "Eksempeldage fra beregningens første år. Prisoptimeret styring er vist med "
             "kendte day-ahead-priser (før realismefaktoren)."
         ),
+        # flex-alternatives hook (besscalc/flex_alternatives.py, opt-in analysis)
+        "fx_ev_label": "Prisstyret opladning af elbil",
+        "fx_hp_label": "Prisstyret varmepumpe",
+        "fx_total_label": "Elbil og varmepumpe prisstyret",
+        "fx_after_label": "Batteri oven i prisstyret forbrug",
+        "fx_battery_label": "Batteri alene ({name})",
+        "fx_battery_note": "Prisoptimeret styring på dit nuværende forbrug.",
+        "fx_no_ev": "Din forbrugsprofil indeholder ingen elbil.",
+        "fx_no_hp": "Din forbrugsprofil indeholder ingen varmepumpe.",
+        "fx_meter_data": (
+            "Med dine egne måledata kan forbruget ikke opdeles i elbil og varmepumpe."
+        ),
+        "fx_summary_not_applicable": (
+            "Din forbrugsprofil indeholder hverken elbil eller varmepumpe, så der er intet "
+            "fleksibelt forbrug at flytte. Sammenligningen er ikke relevant for dig."
+        ),
+        "fx_summary_meter_data": (
+            "Med dine egne måledata kan elbil og varmepumpe ikke skilles ud fra resten af "
+            "forbruget, så sammenligningen med prisstyring kan ikke beregnes."
+        ),
+        "fx_assumption_not_applicable": (
+            "Alternativer til et batteri: prisstyring af elbil og varmepumpe vurderes kun, "
+            "når forbrugsprofilen indeholder dem."
+        ),
+        "fx_ev_note": "Ladningen flyttes til de billigste timer mellem kl. {start} og {end}.",
+        "fx_hp_note": (
+            "Op til {share}% af varmepumpens forbrug flyttes højst {hours} timer "
+            "(husets varmelager)."
+        ),
+        "fx_total_note": "Begge dele styres efter elprisen, uden batteri.",
+        "fx_after_note": "Batteriets ekstra besparelse, når {what} allerede styres efter prisen.",
+        "fx_name_ev": "elbilens opladning",
+        "fx_name_hp": "varmepumpen",
+        "fx_join_and": " og ",
+        "fx_interval_approx": "ca. {value} kr./år",
+        "fx_interval": "{low}–{high} kr./år",
+        "fx_cost_none": "uden ekstra udstyr",
+        "fx_cost_some": "for ca. {cost} kr",
+        "fx_summary": (
+            "Prisstyring af {what} sparer {flex} {cost}. Batteriet alene sparer {battery} for "
+            "{price} kr.; oven i den billige fleksibilitet sparer det {after}."
+        ),
+        "fx_captures_most": (
+            " Ærligt råd: Den billige fleksibilitet står for størstedelen af værdien (ca. "
+            "{share}%). Start med at styre {what} efter elprisen – et batteri giver derefter "
+            "kun ca. {after} kr./år ekstra."
+        ),
+        "fx_complements": (
+            " Batteriet mister ikke værdi af, at {what} styres efter prisen – de to supplerer "
+            "hinanden."
+        ),
+        "fx_retains": (
+            " Batteriet beholder ca. {retained}% af sin værdi, også når {what} styres efter "
+            "prisen."
+        ),
+        "fx_payback_first": (
+            " Målt på tilbagebetalingstid er prisstyring det klart billigste første skridt."
+        ),
+        "fx_ev_assumption": (
+            "Elbil: opladningen (ca. {kwh} kWh/år) flyttes til de billigste kvarterer mens "
+            "bilen holder, kl. {start}–{end}, med højst {kw} kW ladeeffekt. Samme energi pr. "
+            "døgn (middag til middag)."
+        ),
+        "fx_hp_assumption": (
+            "Varmepumpe: op til {share}% af forbruget (ca. {kwh} kWh/år i alt) kan flyttes "
+            "højst {hours} timer frem eller tilbage inden for samme døgn; et kvarter kan højst "
+            "få {boost}% ekstra. Ekstra varmetab ved forskydning og komfortgrænser er ikke "
+            "modelleret i detaljer."
+        ),
+        "fx_range": (
+            "Øvre ende af intervallet antager kendte day-ahead-priser og fuld fleksibilitet; "
+            "nedre ende er ganget med realismefaktor {realism} og en tilgængelighedsfaktor "
+            "(elbil {ev_avail}, varmepumpe {hp_avail})."
+        ),
+        "fx_profile_source": (
+            "Elbil- og varmepumpeforbrug er udledt af standardprofilen '{profile}', ikke af "
+            "dine egne måledata."
+        ),
+        "fx_costs": (
+            "Udgifter: prisstyret elbilopladning {ev_cost} kr. (de fleste nye ladebokse kan det "
+            "i forvejen), styring af varmepumpe {hp_cost} kr. Tilbagebetaling over samme "
+            "horisont ({horizon} år) som batteriet."
+        ),
+        "fx_comparison": (
+            "Batteriet sammenlignes med prisoptimeret styring; 'oven i' er batteriets "
+            "besparelse, når forbruget først er flyttet til de billige timer."
+        ),
     },
     "en": {
         "disclaimer": (
@@ -511,6 +598,96 @@ TEXTS: dict[str, dict[str, str]] = {
         "dv_note": (
             "Sample days from the first year of the calculation. Price-optimised control is "
             "shown with known day-ahead prices (before the realism factor)."
+        ),
+        # flex-alternatives hook (besscalc/flex_alternatives.py, opt-in analysis)
+        "fx_ev_label": "Price-smart EV charging",
+        "fx_hp_label": "Price-smart heat pump",
+        "fx_total_label": "EV and heat pump, price-smart",
+        "fx_after_label": "Battery on top of price-smart consumption",
+        "fx_battery_label": "Battery alone ({name})",
+        "fx_battery_note": "Price-optimised control on your current consumption.",
+        "fx_no_ev": "Your consumption profile has no electric car.",
+        "fx_no_hp": "Your consumption profile has no heat pump.",
+        "fx_meter_data": (
+            "With your own meter data, consumption cannot be split into EV and heat pump."
+        ),
+        "fx_summary_not_applicable": (
+            "Your consumption profile has neither an electric car nor a heat pump, so there is "
+            "no flexible consumption to move. The comparison is not relevant for you."
+        ),
+        "fx_summary_meter_data": (
+            "With your own meter data, the EV and heat pump cannot be separated from the rest "
+            "of the consumption, so the comparison with price-smart control cannot be "
+            "calculated."
+        ),
+        "fx_assumption_not_applicable": (
+            "Alternatives to a battery: price-smart control of an EV and a heat pump is only "
+            "assessed when the consumption profile includes them."
+        ),
+        "fx_ev_note": "Charging is moved to the cheapest hours between {start}:00 and {end}:00.",
+        "fx_hp_note": (
+            "Up to {share}% of the heat pump's consumption is moved by at most {hours} hours "
+            "(the house's thermal storage)."
+        ),
+        "fx_total_note": "Both follow the electricity price, without a battery.",
+        "fx_after_note": (
+            "The battery's extra savings when {what} already follows the price."
+        ),
+        "fx_name_ev": "the EV charging",
+        "fx_name_hp": "the heat pump",
+        "fx_join_and": " and ",
+        "fx_interval_approx": "approx. DKK {value}/year",
+        "fx_interval": "DKK {low}–{high}/year",
+        "fx_cost_none": "without extra equipment",
+        "fx_cost_some": "for approx. DKK {cost}",
+        "fx_summary": (
+            "Price-smart control of {what} saves {flex} {cost}. The battery alone saves "
+            "{battery} for DKK {price}; on top of the cheap flexibility it saves {after}."
+        ),
+        "fx_captures_most": (
+            " Honest advice: the cheap flexibility delivers most of the value (approx. "
+            "{share}%). Start by letting {what} follow the electricity price – a battery then "
+            "only adds approx. DKK {after}/year."
+        ),
+        "fx_complements": (
+            " The battery does not lose value when {what} follows the price – the two "
+            "complement each other."
+        ),
+        "fx_retains": (
+            " The battery keeps approx. {retained}% of its value even when {what} follows the "
+            "price."
+        ),
+        "fx_payback_first": (
+            " Measured by payback time, price-smart control is clearly the cheapest first step."
+        ),
+        "fx_ev_assumption": (
+            "EV: charging (approx. {kwh} kWh/year) is moved to the cheapest quarter-hours while "
+            "the car is parked, {start}:00–{end}:00, with at most {kw} kW charging power. Same "
+            "energy per day (noon to noon)."
+        ),
+        "fx_hp_assumption": (
+            "Heat pump: up to {share}% of the consumption (approx. {kwh} kWh/year in total) can "
+            "be moved at most {hours} hours earlier or later within the same day; a quarter-hour "
+            "can receive at most {boost}% extra. Extra heat loss from shifting and comfort "
+            "limits are not modelled in detail."
+        ),
+        "fx_range": (
+            "The upper end of the range assumes known day-ahead prices and full flexibility; "
+            "the lower end is multiplied by the realism factor {realism} and an availability "
+            "factor (EV {ev_avail}, heat pump {hp_avail})."
+        ),
+        "fx_profile_source": (
+            "EV and heat pump consumption is derived from the standard profile '{profile}', "
+            "not from your own meter data."
+        ),
+        "fx_costs": (
+            "Costs: price-smart EV charging DKK {ev_cost} (most new chargers can already do "
+            "this), heat pump control DKK {hp_cost}. Payback over the same horizon ({horizon} "
+            "years) as the battery."
+        ),
+        "fx_comparison": (
+            "The battery is compared with price-optimised control; 'on top' is the battery's "
+            "saving once the consumption has been moved to the cheap hours."
         ),
     },
 }

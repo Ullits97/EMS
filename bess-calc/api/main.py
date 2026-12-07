@@ -401,6 +401,7 @@ class TenantCatalog(BaseModel):
     meter_data_upload: bool | None = None  # meter-data hook
     reference_year: int | None = None  # meter-data hook (only with meter_data_upload)
     day_view: bool | None = None  # day-view hook
+    flex_alternatives: bool | None = None  # flex-alternatives hook
 
     @model_serializer(mode="wrap")
     def _omit_features_unless_on(self, handler):
@@ -423,6 +424,7 @@ OPTIONAL_CATALOG_FEATURES: tuple[str, ...] = (
     "meter_data_upload",  # meter-data hook
     "reference_year",  # meter-data hook
     "day_view",  # day-view hook
+    "flex_alternatives",  # flex-alternatives hook
 )
 
 
@@ -677,6 +679,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             **capacity_tariff_catalog_fields(cfg),  # capacity-tariff hook
             **meter_data_catalog_fields(cfg),  # meter-data hook
             day_view=cfg.day_view or None,  # day-view hook
+            flex_alternatives=cfg.flex_alternatives or None,  # flex-alternatives hook
             default_language=cfg.default_language,
             languages=cfg.ui_languages,
         )

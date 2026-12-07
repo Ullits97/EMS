@@ -1,0 +1,38 @@
+# Optional "Alternativer til et batteri" analysis (flex_alternatives.py).
+# Only used when a request sets include_flex_alternatives: true.
+
+# The EV / heat-pump parts of the load come from the same component split as
+# the consumption series (components/consumption.py: load_split and the
+# normalized base / ev_<charging> / hp profiles). Own meter data cannot be
+# split, so the analysis then reports "not applicable".
+
+ev:
+  # The car is assumed plugged in from plug_in_start_hour to plug_in_end_hour
+  # (local time, crossing midnight). Charging energy is moved to the cheapest
+  # slots inside that window; each noon-to-noon period keeps its energy.
+  plug_in_start_hour: 17
+  plug_in_end_hour: 7
+  charger_power_kw: 11.0
+  # Share of the perfect-information saving assumed realised (car not always
+  # plugged in on time, manual "charge now" overrides). Multiplied with the
+  # scenario realism factor for the low end of the interval.
+  availability_factor: 0.85
+  # Most chargers sold today support price-controlled charging out of the box.
+  cost_dkk: 0.0  # TODO(product): set if the installer sells a smart charger/app
+
+heat_pump:
+  # Share of each slot's heat-pump energy that may be moved (thermal inertia
+  # of the house), and how far it may move within the same local day.
+  flexible_share: 0.25
+  max_shift_hours: 3
+  # A receiving slot may take at most this fraction of its own original
+  # heat-pump energy on top (compressor headroom).
+  max_boost_factor: 0.5
+  # Minimum price gain [DKK/kWh incl. VAT] before energy is moved.
+  min_gain_dkk_kwh: 0.01
+  availability_factor: 0.80
+  cost_dkk: 2500.0  # TODO(product): price-control controller/app for the heat pump
+
+# Flag the honest note when cheap flexibility delivers at least this share of
+# the combined (flexibility + battery) value.
+flex_captures_most_threshold: 0.5

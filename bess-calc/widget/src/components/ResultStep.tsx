@@ -40,6 +40,7 @@ import type { FinancingOffer } from "../financingTypes"; // financing hook
 import { GridServicesCard } from "./GridServicesCard"; // grid-services hook
 import { CapacityTariffNote } from "./CapacityTariffNote"; // capacity-tariff hook
 import { DayViewSection } from "./DayViewSection"; // day-view hook
+import { FlexAlternativesSection } from "./FlexAlternativesSection"; // flex-alternatives hook
 import { daySamplesOf } from "../dayView/types"; // day-view hook
 import type { ReactNode } from "react"; // size-comparison hook
 
@@ -237,6 +238,10 @@ export function ResultStep({
       <p className="bc-chart-caption">
         {t.chartCaption(strategyLabel(t, strategyB))}
       </p>
+
+      {result.flex_alternatives ? ( // flex-alternatives hook
+        <FlexAlternativesSection flex={result.flex_alternatives} lifetimeYears={lifetime} />
+      ) : null}
 
       {/* day-view hook: only present when the tenant enabled day_view */}
       {daySamplesOf(result) ? (

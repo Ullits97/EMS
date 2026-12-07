@@ -102,6 +102,7 @@ KNOWN_TOP_KEYS = {
     "capacity_tariff_design",  # capacity tariff: design id (config/capacity_tariffs.yaml)
     "meter_data_upload",  # meter data: own Eloverblik consumption upload in the widget
     "day_view",  # day view: quarter-hour sample days in the widget
+    "flex_alternatives",  # flex alternatives: battery vs price-smart EV/heat pump
 }
 # api_key (plain text) is still accepted by the API for backwards
 # compatibility but flagged: committed config should hold api_key_sha256

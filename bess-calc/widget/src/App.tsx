@@ -253,12 +253,13 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
       // Opt-in scenarios ride only on the shown (detailed) run, never on the
       // sizing sweep: each one adds work to the run.
       const gs = gridServicesRequest(values.gridServices); // grid-services hook
+      const flex = catalog.flex_alternatives ? { include_flex_alternatives: true } : {}; // flex-alternatives hook
       const detailedRequest = (battery: BatterySpec, pv: PVSpec | null): SimulationRequest =>
         withDaySamples(
           // day-view hook: sample days only for the shown result
           withCapacityTariff(
             // capacity-tariff hook
-            { ...buildRequest(values, battery, pv), ...(gs ? { grid_services: gs } : {}) },
+            { ...buildRequest(values, battery, pv), ...(gs ? { grid_services: gs } : {}), ...flex },
             catalog,
             values.capacityTariff,
           ),
@@ -483,6 +484,7 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
                       financing: undefined,
                       capacity_tariff: undefined, // capacity-tariff hook
                       include_day_samples: undefined, // day-view hook
+                      include_flex_alternatives: undefined, // flex-alternatives hook
                     },
                     false,
                     lang,

@@ -4,6 +4,7 @@ import type { GdprPublic } from "./gdprTypes"; // GDPR
 import type { FinancingOffer, FinancingResult, FinancingSpec } from "./financingTypes"; // financing hook
 import type { GridServicesRequest, GridServicesResult } from "./gridServices"; // grid-services hook
 import type { CapacityTariffRequest, CapacityTariffResult } from "./capacityTariff"; // capacity-tariff hook
+import type { FlexAlternativesResult } from "./flexAlternativesTypes"; // flex-alternatives hook
 
 export interface BatterySpec {
   name: string;
@@ -44,6 +45,7 @@ export interface SimulationRequest {
   grid_services?: GridServicesRequest; // grid-services hook, omitted when off
   capacity_tariff?: CapacityTariffRequest; // capacity-tariff hook, omitted when off
   include_day_samples?: boolean; // day-view hook, omitted when off
+  include_flex_alternatives?: boolean; // flex-alternatives hook, omitted when off
 }
 
 export interface SavingsBreakdown {
@@ -156,6 +158,7 @@ export interface SimulationResult {
   financing?: FinancingResult; // financing hook (only when requested)
   grid_services?: GridServicesResult; // grid-services hook, absent when off
   capacity_tariff?: CapacityTariffResult; // capacity-tariff hook, absent when off
+  flex_alternatives?: FlexAlternativesResult; // flex-alternatives hook, absent when off
   sensitivity?: SensitivityAnalysis | null;
   evening_peak_kw: number;
   sizing_hints: string[];
@@ -194,6 +197,7 @@ export interface TenantCatalog {
   meter_data_upload?: boolean; // meter-data hook, absent when off
   reference_year?: number; // meter-data hook, only with meter_data_upload
   day_view?: boolean; // day-view hook, absent when off
+  flex_alternatives?: boolean; // flex-alternatives hook, absent when off
   size_comparison?: boolean; // size-comparison hook, absent when off
 }
 

@@ -639,3 +639,28 @@ Without the flag the request echo and result are byte-identical to before
 (no `day_samples`/`include_day_samples` keys) and goldens are unchanged.
 Price-optimized days show perfect-foresight dispatch (before the realism
 factor); SoC is % of the usable window.
+
+## Optional: Alternativer til et batteri (flex alternatives)
+
+A fairness check: compares the battery with cheaper flexibility the household
+may already have — price-smart EV charging (charging moved to the cheapest
+slots of a 17–07 plug-in window, same energy per noon-to-noon period) and
+price-smart heat pump control (25% of heat-pump load shifted up to 3 h within
+the day) — and re-runs the battery simulation on the shifted load to show the
+battery's remaining value. Profiles without an EV/heat pump report "not
+applicable". Off by default; with it off, all outputs are byte-identical.
+
+- **API:** set `"include_flex_alternatives": true` inside `request` on
+  `POST /api/v1/simulate`. The result then carries a `flex_alternatives`
+  object (savings interval, cost and payback per alternative, the battery's
+  value alone and on top of the flexibility, Danish `summary_da` and
+  `assumptions`). Roughly doubles the request time (one extra lifetime run).
+- **Widget:** add `flex_alternatives: true` to the tenant YAML
+  (`api/tenants/<id>.yaml`). The catalog then exposes the flag, the widget
+  requests the analysis and shows a collapsible "Billigere alternativer"
+  section on the result screen.
+- **Tuning:** `engine/src/besscalc/config/flex_alternatives.yaml` (plug-in
+  window, charger power, flexible share/shift hours, availability factors,
+  smart-charger/controller costs). Its `profile_blocks_kwh` must match
+  `ingestion/build_consumption.py`; if the profiles are rebuilt differently,
+  the split self-check fails and the analysis reports "not applicable".

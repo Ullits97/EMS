@@ -608,6 +608,15 @@ const da = {
       `men bruger den gemte strøm ${w}, hvor prisen er ${price}.`,
     keeps: "og gemmer strømmen til senere.",
   },
+  flexAlt: {
+    summary: "Billigere alternativer",
+    colAlternative: "Alternativ",
+    colSavings: "Besparelse pr. år",
+    colCost: "Udgift",
+    colPayback: "Tilbagebetaling",
+    immediately: "Straks (ingen udgift)",
+    notRelevant: (notes: string) => `Ikke relevant for dig: ${notes}`,
+  },
 };
 
 export type Dict = typeof da;
@@ -1167,6 +1176,15 @@ const en: Dict = {
     useOnly: (w: string, price: string) =>
       `but uses the stored power ${w}, when the price is ${price}.`,
     keeps: "and keeps the power for later.",
+  },
+  flexAlt: {
+    summary: "Cheaper alternatives",
+    colAlternative: "Alternative",
+    colSavings: "Savings per year",
+    colCost: "Cost",
+    colPayback: "Payback",
+    immediately: "Immediately (no cost)",
+    notRelevant: (notes) => `Not relevant for you: ${notes}`,
   },
 };
 
