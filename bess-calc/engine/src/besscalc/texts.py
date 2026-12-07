@@ -254,6 +254,14 @@ TEXTS: dict[str, dict[str, str]] = {
             "Beregningen lægger solcelleproduktionen oven i, så egetforbruget og dermed "
             "besparelsen kan være undervurderet."
         ),
+        # day-view hook (besscalc/day_samples.py, opt-in sample days)
+        "dv_sunny_summer": "Solrig sommerdag",
+        "dv_dark_winter": "Mørk vinterhverdag",
+        "dv_max_spread": "Størst prisforskel",
+        "dv_note": (
+            "Eksempeldage fra beregningens første år. Prisoptimeret styring er vist med "
+            "kendte day-ahead-priser (før realismefaktoren)."
+        ),
     },
     "en": {
         "disclaimer": (
@@ -495,6 +503,14 @@ TEXTS: dict[str, dict[str, str]] = {
             "Eloverblik only shows purchases from the grid (consumption after the panels' own "
             "use). The calculation adds the solar production on top, so self-consumption and "
             "thus the savings may be underestimated."
+        ),
+        # day-view hook (besscalc/day_samples.py, opt-in sample days)
+        "dv_sunny_summer": "Sunny summer day",
+        "dv_dark_winter": "Dark winter weekday",
+        "dv_max_spread": "Largest price spread",
+        "dv_note": (
+            "Sample days from the first year of the calculation. Price-optimised control is "
+            "shown with known day-ahead prices (before the realism factor)."
         ),
     },
 }

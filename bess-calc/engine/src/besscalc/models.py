@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 from . import ENGINE_VERSION
+from .day_samples import DaySamples  # day-view hook
 from .capacity_tariff_models import (  # capacity-tariff hook
     CapacityTariffRequest,
     CapacityTariffResult,
@@ -145,6 +146,8 @@ class SimulationRequest(BaseModel):
     financing: FinancingSpec | None = Field(default=None, exclude_if=lambda v: v is None)
     # grid-services hook: optional aggregator scenario (grid_services.py)
     grid_services: GridServicesSpec | None = Field(default=None, exclude_if=lambda v: v is None)
+    # day-view hook: opt-in sample days; omitted from input_echo unless true
+    include_day_samples: bool = Field(default=False, exclude_if=lambda v: not v)
     # capacity-tariff hook: optional effektbetaling scenario (capacity_tariff.py)
     capacity_tariff: CapacityTariffRequest | None = Field(
         default=None, exclude_if=lambda v: v is None
@@ -372,3 +375,6 @@ class SimulationResult(BaseModel):
     capacity_tariff: CapacityTariffResult | None = Field(
         default=None, exclude_if=lambda v: v is None
     )  # capacity-tariff hook
+    day_samples: DaySamples | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )  # day-view hook: only set when request.include_day_samples is true

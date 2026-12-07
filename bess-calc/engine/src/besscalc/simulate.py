@@ -545,11 +545,58 @@ def run_year(
     plan: YearPlan,
     battery: Battery,
     tolerance_kwh: float,
+    trace: list | None = None,  # day-view hook: per-step rows appended when given
 ) -> YearRun:
     """Simulate one calendar year for one strategy. Mutates `battery` SoC."""
     ctx = build_dispatch_context(pv, load, plan)
-    trace = dispatch_year(ctx, battery)
-    return account_year(pv, load, prices, ctx, trace, battery, tolerance_kwh)
+    dispatched = dispatch_year(ctx, battery)
+    run = account_year(pv, load, prices, ctx, dispatched, battery, tolerance_kwh)
+    if trace is not None:  # day-view hook
+        trace.extend(map(tuple, slot_series(ctx, dispatched).tolist()))
+    return run
+
+
+def slot_series(ctx: DispatchContext, trace: DispatchTrace) -> np.ndarray:
+    """day-view hook: per-slot rows of a dispatched year, shape (n, 5):
+    (charge_bus, discharge_bus, grid_import, grid_export, soc after the slot),
+    rebuilt from the sparse DispatchTrace exactly as account_year books them."""
+    n = ctx.n
+    c_pv = np.zeros(n)
+    c_g = np.zeros(n)
+    d = np.zeros(n)
+    c_pv[trace.t] = trace.c_pv
+    c_g[trace.t] = trace.c_g
+    d[trace.t] = trace.d
+    last = np.searchsorted(trace.t, np.arange(n), side="right") - 1
+    soc = np.full(n, trace.soc_start)
+    has = last >= 0
+    soc[has] = trace.soc_after[last[has]]
+    return np.column_stack([c_pv + c_g, d, ctx.res + c_g - d, ctx.pvs - c_pv, soc])
+
+
+def year1_day_samples(request: SimulationRequest, language: str = "da"):
+    """day-view hook: sample days of simulation year 1 (both strategies, full
+    capacity), from the same memoised plans/contexts as simulate_lifetime."""
+    from .day_samples import build_day_samples
+
+    life = LifetimeContext(request)
+    price_id = life.price_id(0)
+    rows = {}
+    for strategy in life.strategies:
+        _, ctx = life.plan_and_context(strategy, price_id)
+        battery = Battery(request.battery, 1.0, STEP_HOURS)
+        rows[strategy.name] = slot_series(ctx, dispatch_year(ctx, battery))
+    window = Battery(request.battery, 1.0, STEP_HOURS)
+    return build_day_samples(
+        life.spot.index,
+        life.pv,
+        life.load,
+        life.year1_prices.buy,
+        rows,
+        window.soc_min,
+        window.soc_max,
+        language,
+    )
 
 
 def make_strategies(

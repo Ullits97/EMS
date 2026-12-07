@@ -554,6 +554,60 @@ const da = {
       `Bemærk: ${pct} % af måleværdierne mangler (${hours}). De er udfyldt ud fra dit typiske døgnforbrug, men resultatet bliver mere usikkert.`,
     warnDuplicates: (n: string) => `${n} dublerede måleværdier blev ignoreret.`,
   },
+  // day-view hook (DayViewSection / DayChart / dayView/caption.ts)
+  dayView: {
+    locale: "da-DK",
+    summary: "Se et døgn med batteriet",
+    intro: "Sådan arbejder batteriet kvarter for kvarter på udvalgte dage fra beregningen.",
+    tabsLabel: "Vælg dag",
+    strategyGroup: "Styring",
+    tableToggle: "Vis tallene som tabel",
+    tableCaption: (day: string, strategy: string) => `${day}, time for time (${strategy})`,
+    colTime: "Tid",
+    colPrice: "Pris (kr./kWh)",
+    colLoad: "Forbrug (kWh)",
+    colPv: "Sol (kWh)",
+    colCharge: "Lader (kWh)",
+    colDischarge: "Aflader (kWh)",
+    colSoc: "Ladetilstand",
+    noteSuffix:
+      "Pris er den samlede købspris inkl. nettarif, afgifter og moms. Ladetilstand er i procent af batteriets brugbare kapacitet.",
+    legendLoad: "Forbrug",
+    legendPv: "Solceller",
+    legendCharge: "Lader (ned)",
+    legendDischarge: "Aflader (op)",
+    legendPrice: "Pris (højre akse)",
+    chartAria: (day: string) =>
+      `Diagram over ${day.toLowerCase()} kvarter for kvarter. Brug piletasterne for at se værdierne.`,
+    priceUnit: "kr./kWh",
+    socTitle: "Batteriets ladetilstand",
+    tipPrice: "Pris",
+    tipLoad: "Forbrug",
+    tipPv: "Solceller",
+    tipCharge: "Lader",
+    tipDischarge: "Aflader",
+    tipBattery: "Batteri",
+    tipIdle: "hviler",
+    tipSoc: "Ladetilstand",
+    at: (time: string) => `kl. ${time}`,
+    tapHint: "Tryk på diagrammet for at se værdierne.",
+    price: (value: string) => `${value} kr./kWh`,
+    windows: (ranges: string) => `kl. ${ranges}`,
+    joinAnd: " og ",
+    idleNoSurplus:
+      "Batteriet står stille denne dag: der er intet solcelleoverskud at gemme, og prisforskellen er for lille til, at det betaler sig at lade fra nettet.",
+    idleFull:
+      "Batteriet står stille denne dag, fordi det allerede er fuldt eller styringen vurderer, at det ikke betaler sig.",
+    chargePv: (w: string) => `Batteriet lader fra solcellerne ${w}`,
+    chargeGrid: (w: string, price: string) =>
+      `Batteriet lader fra nettet ${w}, hvor strømmen koster ${price},`,
+    chargeMixed: (w: string) => `Batteriet lader fra solcellerne og nettet ${w}`,
+    chargeLittle: "Batteriet lader næsten ikke denne dag,",
+    useAfterCharge: (w: string, price: string) => `og bruger strømmen ${w}, hvor prisen er ${price}.`,
+    useOnly: (w: string, price: string) =>
+      `men bruger den gemte strøm ${w}, hvor prisen er ${price}.`,
+    keeps: "og gemmer strømmen til senere.",
+  },
 };
 
 export type Dict = typeof da;
@@ -1059,6 +1113,60 @@ const en: Dict = {
     warnMissing: (pct: string, hours: string) =>
       `Note: ${pct} % of the meter readings are missing (${hours}). They have been filled in from your typical daily consumption, but the result is less certain.`,
     warnDuplicates: (n: string) => `${n} duplicate meter readings were ignored.`,
+  },
+  // day-view hook (DayViewSection / DayChart / dayView/caption.ts)
+  dayView: {
+    locale: "en-GB",
+    summary: "See a day with the battery",
+    intro: "How the battery works quarter-hour by quarter-hour on selected days from the calculation.",
+    tabsLabel: "Choose day",
+    strategyGroup: "Control",
+    tableToggle: "Show the figures as a table",
+    tableCaption: (day: string, strategy: string) => `${day}, hour by hour (${strategy})`,
+    colTime: "Time",
+    colPrice: "Price (DKK/kWh)",
+    colLoad: "Consumption (kWh)",
+    colPv: "Solar (kWh)",
+    colCharge: "Charging (kWh)",
+    colDischarge: "Discharging (kWh)",
+    colSoc: "State of charge",
+    noteSuffix:
+      "The price is the total purchase price incl. grid tariff, taxes and VAT. State of charge is a percentage of the battery's usable capacity.",
+    legendLoad: "Consumption",
+    legendPv: "Solar panels",
+    legendCharge: "Charging (down)",
+    legendDischarge: "Discharging (up)",
+    legendPrice: "Price (right axis)",
+    chartAria: (day: string) =>
+      `Chart of a ${day.toLowerCase()}, quarter-hour by quarter-hour. Use the arrow keys to see the values.`,
+    priceUnit: "DKK/kWh",
+    socTitle: "Battery state of charge",
+    tipPrice: "Price",
+    tipLoad: "Consumption",
+    tipPv: "Solar panels",
+    tipCharge: "Charging",
+    tipDischarge: "Discharging",
+    tipBattery: "Battery",
+    tipIdle: "idle",
+    tipSoc: "State of charge",
+    at: (time: string) => `at ${time}`,
+    tapHint: "Tap the chart to see the values.",
+    price: (value: string) => `DKK ${value}/kWh`,
+    windows: (ranges: string) => `at ${ranges}`,
+    joinAnd: " and ",
+    idleNoSurplus:
+      "The battery is idle on this day: there is no solar surplus to store, and the price difference is too small for charging from the grid to pay off.",
+    idleFull:
+      "The battery is idle on this day because it is already full or the control judges that it does not pay off.",
+    chargePv: (w: string) => `The battery charges from the solar panels ${w}`,
+    chargeGrid: (w: string, price: string) =>
+      `The battery charges from the grid ${w}, when electricity costs ${price},`,
+    chargeMixed: (w: string) => `The battery charges from the solar panels and the grid ${w}`,
+    chargeLittle: "The battery hardly charges on this day,",
+    useAfterCharge: (w: string, price: string) => `and uses the power ${w}, when the price is ${price}.`,
+    useOnly: (w: string, price: string) =>
+      `but uses the stored power ${w}, when the price is ${price}.`,
+    keeps: "and keeps the power for later.",
   },
 };
 

@@ -31,6 +31,7 @@ from .models import (
 from .capacity_tariff import apply_capacity_tariff  # capacity-tariff hook
 from .provenance import data_quality_note
 from .simulate import LifetimeRaw, YearRun, make_strategies, simulate_lifetime
+from .simulate import year1_day_samples  # day-view hook
 from .texts import DEFAULT_LANGUAGE, format_decimal, format_number, normalize_language, text
 
 
@@ -447,6 +448,9 @@ def build_result(
         evening_peak_kw=raw.evening_peak_kw,
         sizing_hints=sizing_hints(request, raw, language),
         financing=compute_financing(request, raw, b_headline, b_years, language),  # financing hook
+        day_samples=(  # day-view hook: only when request.include_day_samples
+            year1_day_samples(request, language) if request.include_day_samples else None
+        ),
     )
     # capacity-tariff hook: no-op unless request.capacity_tariff is enabled
     return apply_capacity_tariff(request, result, language)

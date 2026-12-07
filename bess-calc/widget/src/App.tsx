@@ -3,6 +3,7 @@ import { useFunnelAnalytics } from "./analytics"; // observability hook
 import { gridServicesRequest } from "./gridServices"; // grid-services hook
 import { capacityTariffAvailable, withCapacityTariff } from "./capacityTariff"; // capacity-tariff hook
 import { withMeterSeries, withoutMeterSeries } from "./meterRequest"; // meter-data hook
+import { withDaySamples } from "./dayView/types"; // day-view hook
 import { ApiClient, errorMessage } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
@@ -253,11 +254,15 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
       // sizing sweep: each one adds work to the run.
       const gs = gridServicesRequest(values.gridServices); // grid-services hook
       const detailedRequest = (battery: BatterySpec, pv: PVSpec | null): SimulationRequest =>
-        withCapacityTariff(
-          // capacity-tariff hook
-          { ...buildRequest(values, battery, pv), ...(gs ? { grid_services: gs } : {}) },
+        withDaySamples(
+          // day-view hook: sample days only for the shown result
+          withCapacityTariff(
+            // capacity-tariff hook
+            { ...buildRequest(values, battery, pv), ...(gs ? { grid_services: gs } : {}) },
+            catalog,
+            values.capacityTariff,
+          ),
           catalog,
-          values.capacityTariff,
         );
 
       // A single combination gets the sensitivity block right away; in a
@@ -477,6 +482,7 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
                       grid_services: undefined,
                       financing: undefined,
                       capacity_tariff: undefined, // capacity-tariff hook
+                      include_day_samples: undefined, // day-view hook
                     },
                     false,
                     lang,

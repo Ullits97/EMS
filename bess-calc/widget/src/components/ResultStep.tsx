@@ -39,6 +39,8 @@ import { FinancingSection } from "./FinancingSection"; // financing hook
 import type { FinancingOffer } from "../financingTypes"; // financing hook
 import { GridServicesCard } from "./GridServicesCard"; // grid-services hook
 import { CapacityTariffNote } from "./CapacityTariffNote"; // capacity-tariff hook
+import { DayViewSection } from "./DayViewSection"; // day-view hook
+import { daySamplesOf } from "../dayView/types"; // day-view hook
 import type { ReactNode } from "react"; // size-comparison hook
 
 interface Alternative {
@@ -235,6 +237,14 @@ export function ResultStep({
       <p className="bc-chart-caption">
         {t.chartCaption(strategyLabel(t, strategyB))}
       </p>
+
+      {/* day-view hook: only present when the tenant enabled day_view */}
+      {daySamplesOf(result) ? (
+        <DayViewSection
+          samples={daySamplesOf(result)!}
+          strategyLabels={[strategyA, strategyB].map((s) => [s.strategy, strategyLabel(t, s)])}
+        />
+      ) : null}
 
       {sizeComparison /* size-comparison hook */}
       {!sizeComparison && alternatives && alternatives.length > 1 ? (

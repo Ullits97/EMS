@@ -43,6 +43,7 @@ export interface SimulationRequest {
   financing?: FinancingSpec; // financing hook (optional)
   grid_services?: GridServicesRequest; // grid-services hook, omitted when off
   capacity_tariff?: CapacityTariffRequest; // capacity-tariff hook, omitted when off
+  include_day_samples?: boolean; // day-view hook, omitted when off
 }
 
 export interface SavingsBreakdown {
@@ -192,6 +193,7 @@ export interface TenantCatalog {
   capacity_tariff_design?: string; // capacity-tariff hook, absent when off
   meter_data_upload?: boolean; // meter-data hook, absent when off
   reference_year?: number; // meter-data hook, only with meter_data_upload
+  day_view?: boolean; // day-view hook, absent when off
   size_comparison?: boolean; // size-comparison hook, absent when off
 }
 
