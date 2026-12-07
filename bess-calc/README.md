@@ -719,3 +719,19 @@ nothing changes for tenants/requests that don't ask for it.
 - Benchmark: `PYTHONPATH=engine/src python engine/tests/bench_optimal.py`.
 - Cost: adds ~2 s per request on a loaded 4-core machine (4 exact years +
   perfect-foresight reference; other years interpolated). No new dependencies.
+
+## Optional: simulation admission control (production load)
+
+Simulations are CPU-bound (~2 s, ~7 s with sensitivity), so under load the
+API benefits from a per-worker gate around cache-missing simulations
+(`api/simgate.py`): bounded concurrency, a bounded queue that sheds excess
+requests with `503` (`code: "busy"`, `Retry-After`), and single-flight for
+identical concurrent requests. Results are unchanged; off by default.
+
+- Enable: `BESSCALC_SIM_CONCURRENCY=1` (per worker). Optional:
+  `BESSCALC_SIM_MAX_WAITING` (default 32), `BESSCALC_SIM_WAIT_TIMEOUT_S`
+  (default 60).
+- Sizing, reverse proxy/TLS, env vars, backups, health checks and a
+  docker-compose example: `docs/deployment.md`.
+- Load test: `python tools/loadtest.py --url http://127.0.0.1:8900 --users 6`
+  against a server started with `BESSCALC_RATE_SIMULATE=0 BESSCALC_RATE_LEADS=0`.

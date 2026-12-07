@@ -89,6 +89,7 @@ from .observability import install_observability
 from .ratelimit import RateLimiter, retry_after_header
 from .settings import RateLimit, Settings
 from .simcache import SimulationCache, cache_key, data_fingerprint
+from .simgate import GateBusy, SimulationGate, GateSettings  # sim-gate hook
 from .tenant_config import (
     Branding,
     PVProduct,
@@ -590,6 +591,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.limiter = RateLimiter()
     app.state.sim_cache = SimulationCache(settings.sim_cache_size)
+    app.state.sim_gate = SimulationGate(GateSettings.from_env())  # sim-gate hook (opt-in)
 
     _register_error_handlers(app)
     app.add_middleware(SecurityHeadersMiddleware)
@@ -634,6 +636,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         cached = cache.get(key)
         if cached is not None:
             return cached, True
+        gate: SimulationGate = app.state.sim_gate  # sim-gate hook: bounded concurrency + single-flight
+        if gate.enabled and not gate.holding():  # sim-gate hook
+            try:  # sim-gate hook
+                return gate.run(key, lambda: simulate_one(request, sensitivity, language, optimal),
+                                lambda: (hit, True) if (hit := cache.get(key)) is not None else None)
+            except GateBusy as busy:  # sim-gate hook
+                raise ApiError(503, "Beregneren er travl lige nu. Prøv igen om lidt.", code="busy",
+                               headers={"Retry-After": retry_after_header(busy.retry_after_s)}) from None
         try:
             if optimal:  # optimal-dispatch hook: standard result (cached) + strategy C
                 base, _ = simulate_one(request, sensitivity, language)
