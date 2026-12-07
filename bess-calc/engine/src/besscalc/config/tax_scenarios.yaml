@@ -1,0 +1,161 @@
+# Danish policy scenarios for elafgift and Energinet tariffs over the battery
+# lifetime (opt-in feature, tenant flag `tax_scenarios: true`).
+#
+# Units: DKK/kWh EX VAT. Levels are in 2026 prices (real): the engine keeps
+# spot prices at the reference year for every lifetime year, so rates after
+# 2026 are NOT inflated either.
+#
+# Each timeline is a list of dated steps: a step applies from `from` (simulation
+# year, inclusive) until the next step. The first step also applies to any
+# earlier year.
+#
+# verified: true  = the rate itself was confirmed consistently by official
+#                   sources (Folketinget/Skatteministeriet/Energinet), as found
+#                   by web search on meta.researched. The primary PDFs could not
+#                   be opened from the research environment — re-check against
+#                   the linked document before external use.
+# verified: false = estimate, single unconfirmed source, or a scenario
+#                   assumption (hypothetical future policy).
+
+meta:
+  version_date: "2026-12-07"
+  researched: "2026-12-07"
+  price_level: 2026
+
+sources:
+  lov_1775_2025:
+    title: "Lov nr. 1775 af 29/12/2025 (nedsættelse af elafgiften i 2026 og 2027)"
+    url: "https://www.retsinformation.dk/eli/lta/2025/1775"
+    date: "2025-12-29"
+  skm_faktaark:
+    title: "Skatteministeriet: Faktaark om lempelse af elafgift"
+    url: "https://skm.dk/media/fg2pvujk/faktaark-om-lempelse-af-elafgift.pdf"
+    date: "2025"
+  ft_l24_2025:
+    title: "Folketinget L 24 (2025-26), fremsættelsestale"
+    url: "https://www.ft.dk/ripdf/samling/20251/lovforslag/l24/20251_l24_fremsaettelsestale.pdf"
+    date: "2025-10"
+  lovguiden_elafgift:
+    title: "Lovguiden: Elafgiftsloven"
+    url: "https://www.lovguiden.dk/det-offentlige/skatteministeriet/2025-09-05-elafgiftsloven"
+    date: "2025-09-05"
+  pwc_afgiftssatser_2024_2025:
+    title: "PwC: Afgiftssatser 2024 og 2025"
+    url: "https://pwc.dk/da/services/2024/afgiftssatser-2024-og-2025.pdf"
+    date: "2024"
+  energinet_tarifkatalog_2026:
+    title: "Energinets tarifkatalog 2026"
+    url: "https://www.energinet.dk/media/ikylsqle/energinets-tarifkatalog-2026.pdf"
+    date: "2025"
+  energinet_pm_2027:
+    title: "Energinet: Energinet sænker elforbrugernes tariffer yderligere (4/9 2026)"
+    url: "https://via.ritzau.dk/pressemeddelelse/15138077/energinet-saenker-elforbrugernes-tariffer-yderligere"
+    date: "2026-09-04"
+
+scenarios:
+  vedtaget:
+    label_da: "Vedtaget"
+    description_da: >-
+      Gældende lov: elafgiften er 0,8 øre/kWh (EU-minimum) i 2026 og 2027 og
+      vender fra 1. januar 2028 tilbage til det ordinære niveau. Energinets
+      tariffer som offentliggjort for 2026 og 2027, derefter uændret.
+    hypothetical: false
+    elafgift_dkk_kwh:
+      - from: 2026
+        value: 0.008
+        source: lov_1775_2025
+        verified: true
+        note: "0,8 øre/kWh fra 1/1 2026 til og med 31/12 2027 (også skm_faktaark, ft_l24_2025)."
+      - from: 2028
+        value: 0.727
+        source: lov_1775_2025
+        verified: false
+        note: >-
+          Loven fastsætter 60,9 øre/kWh (2015-niveau) fra 1/1 2028, reguleret med
+          nettoprisindekset. 72,7 øre er lovforslagets ordinære sats i 2026-priser;
+          den nominelle 2028-sats er ikke offentliggjort.
+    energinet_dkk_kwh:
+      - from: 2026
+        value: 0.115
+        source: energinet_tarifkatalog_2026
+        verified: true
+        note: "Systemtarif 7,2 + nettarif 4,3 øre/kWh (distributionstilsluttet forbrug)."
+      - from: 2027
+        value: 0.105
+        source: energinet_pm_2027
+        verified: false
+        note: "Annonceret 4/9 2026; holdes uændret efter 2027 (antagelse)."
+    dso_tariff_factor:
+      - from: 2026
+        value: 1.0
+        source: null
+        verified: false
+        note: "Ingen offentliggjort tarifbane for netselskaberne; tariffs.yaml bruges uændret."
+
+  lav_afgift_fortsaetter:
+    label_da: "Lav afgift fortsætter"
+    description_da: >-
+      Hypotese: den midlertidige nedsættelse gøres permanent, så elafgiften
+      forbliver 0,8 øre/kWh i hele batteriets levetid. Ikke vedtaget.
+    hypothetical: true
+    elafgift_dkk_kwh:
+      - from: 2026
+        value: 0.008
+        source: lov_1775_2025
+        verified: true
+      - from: 2028
+        value: 0.008
+        source: null
+        verified: false
+        note: "Videreførelse efter 2027 er en antagelse (ingen beslutning fundet pr. 7/12 2026)."
+    energinet_dkk_kwh:
+      - from: 2026
+        value: 0.115
+        source: energinet_tarifkatalog_2026
+        verified: true
+      - from: 2027
+        value: 0.105
+        source: energinet_pm_2027
+        verified: false
+    dso_tariff_factor:
+      - from: 2026
+        value: 1.0
+        source: null
+        verified: false
+
+  tilbage_til_tidligere_niveau:
+    label_da: "Tilbage til tidligere niveau"
+    description_da: >-
+      Hypotese: fra 2028 vender elafgiften tilbage til 2024-niveauet
+      (76,1 øre/kWh), og Energinets tariffer til 2025-niveauet (13,5 øre/kWh),
+      når de ekstraordinære nedsættelser ophører.
+    hypothetical: true
+    elafgift_dkk_kwh:
+      - from: 2026
+        value: 0.008
+        source: lov_1775_2025
+        verified: true
+      - from: 2028
+        value: 0.761
+        source: pwc_afgiftssatser_2024_2025
+        verified: false
+        note: "76,1 øre/kWh var den faktiske sats i 2024; at den genindføres er en antagelse."
+    energinet_dkk_kwh:
+      - from: 2026
+        value: 0.115
+        source: energinet_tarifkatalog_2026
+        verified: true
+      - from: 2027
+        value: 0.105
+        source: energinet_pm_2027
+        verified: false
+      - from: 2028
+        value: 0.135
+        source: energinet_tarifkatalog_2026
+        verified: false
+        note: "13,5 øre/kWh var niveauet i 2025; at det genindføres er en antagelse."
+    dso_tariff_factor:
+      - from: 2026
+        value: 1.0
+        source: null
+        verified: false
