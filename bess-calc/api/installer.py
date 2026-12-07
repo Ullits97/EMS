@@ -162,6 +162,9 @@ def token_valid(token: str | None, tenant_id: str, now: float | None = None) -> 
     return data.get("t") == tenant_id and int(data.get("exp", 0)) > current
 
 
+_MAX_TRACKED_FAILURE_KEYS = 50_000
+
+
 class _FailureLimiter:
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -175,11 +178,32 @@ class _FailureLimiter:
 
     def blocked(self, key: tuple[str, str]) -> bool:
         with self._lock:
-            return len(self._prune(key, time.time())) >= MAX_FAILURES
+            # Lookup only: never create an entry for a client without failures
+            # (every verify call used to add one, growing memory without bound).
+            if key not in self._failures:
+                return False
+            q = self._prune(key, time.time())
+            if not q:
+                del self._failures[key]
+                return False
+            return len(q) >= MAX_FAILURES
 
     def record_failure(self, key: tuple[str, str]) -> None:
         with self._lock:
-            self._prune(key, time.time()).append(time.time())
+            now = time.time()
+            if key not in self._failures and len(self._failures) >= _MAX_TRACKED_FAILURE_KEYS:
+                self._evict(now)
+            self._prune(key, now).append(now)
+
+    def _evict(self, now: float) -> None:
+        stale = [k for k, q in self._failures.items() if not q or now - q[-1] > FAILURE_WINDOW_SECONDS]
+        for k in stale:
+            del self._failures[k]
+        if len(self._failures) >= _MAX_TRACKED_FAILURE_KEYS:
+            self._failures.clear()
+
+    def __len__(self) -> int:
+        return len(self._failures)
 
     def reset(self) -> None:
         with self._lock:
@@ -231,8 +255,12 @@ def build_router(load_tenant: Callable[[str], object]) -> APIRouter:
             raise ApiError(403, MSG_NOT_ENABLED)
         if not status.available:
             raise ApiError(503, status.message or MSG_NO_KEY, code="installer_unavailable")
-        client = request.client.host if request.client else "unknown"
-        key = (tenant_id, client)
+        from .main import client_ip  # local: main imports this module
+
+        # Same client identity as every other limiter (honours
+        # BESSCALC_TRUST_PROXY_HEADERS), so behind a reverse proxy one
+        # attacker cannot lock every installer of the tenant out.
+        key = (tenant_id, client_ip(request, request.app.state.settings))
         if limiter.blocked(key):
             raise ApiError(429, MSG_RATE_LIMIT)
         given = hashlib.sha256(body.key.encode("utf-8")).hexdigest()
