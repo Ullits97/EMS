@@ -147,6 +147,13 @@ def get_leads(tenant_id: str, x_leads_key: str | None = Header(default=None)) ->
     return list_leads(tenant_id)
 
 
+# --- optional: savings tracker (tenant flag `savings_tracker`, off by default) ---
+from .savings_tracker import router as _savings_tracker_router  # noqa: E402
+
+app.include_router(_savings_tracker_router)
+# --- end savings tracker ---
+
+
 # --- demo conveniences -------------------------------------------------------
 
 if DEMO_MODE:

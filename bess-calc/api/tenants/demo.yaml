@@ -18,6 +18,10 @@ leads:
   notify_email: "leads@demoenergi.dk"
   api_key: "demo-leads-key-change-me"
 
+# Optional post-installation savings tracker (POST .../savings-tracker).
+# Off by default; set to true to let customers/installers upload metered data.
+savings_tracker: false
+
 products:
   - name: "Kompakt 5 kWh"
     capacity_kwh: 5.0
