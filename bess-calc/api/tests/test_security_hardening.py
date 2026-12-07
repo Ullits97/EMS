@@ -214,3 +214,20 @@ def test_s6_legacy_lead_row_does_not_break_inbox(leads_db):
     for key in ("npv_dkk", "annual_savings_dkk_low", "battery_name", "annual_kwh", "price_area"):
         assert legacy[key] == fresh[key]
     assert client.get("/api/v1/tenants/demo/leads.csv", headers=headers).status_code == 200
+
+
+# --- S7: CSV formula injection behind leading whitespace ----------------------
+
+
+@pytest.mark.parametrize("text", [" =HYPERLINK(\"http://x\")", "\n=1+1", "\t @SUM(A1)", "  -2+3"])
+def test_s7_csv_neutralises_formula_after_whitespace(text):
+    from api.leads import csv_safe_text
+
+    assert csv_safe_text(text).startswith("'")
+
+
+@pytest.mark.parametrize("text", ["Jens Hansen", "Standard 10 kWh", " normal note", ""])
+def test_s7_csv_leaves_plain_text_alone(text):
+    from api.leads import csv_safe_text
+
+    assert csv_safe_text(text) == text

@@ -390,7 +390,9 @@ def csv_safe_text(value: str | None) -> str:
     if value is None:
         return ""
     text = str(value)
-    if text.startswith(_FORMULA_PREFIXES):
+    # Also catch a formula hidden behind leading whitespace/line breaks
+    # (" =cmd", "\n=cmd"), which some spreadsheet importers trim.
+    if text.startswith(_FORMULA_PREFIXES) or text.lstrip().startswith(_FORMULA_PREFIXES):
         return "'" + text
     return text
 
