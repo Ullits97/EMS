@@ -1,0 +1,13 @@
+/* usability hook: fields replaced by uploaded meter data look inactive. */
+.bc-form .bc-input:disabled {
+  background: #f3f3f1;
+  color: var(--bc-text-2);
+  cursor: not-allowed;
+}
+
+.bc-form .bc-disclosure:disabled {
+  color: var(--bc-text-2);
+  text-decoration: none;
+  cursor: not-allowed;
+  opacity: 0.7;
+}

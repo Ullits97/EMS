@@ -8,6 +8,7 @@ import { GridServicesOptIn } from "./GridServicesOptIn"; // grid-services hook
 import { CapacityTariffCheckbox } from "./CapacityTariffCheckbox"; // capacity-tariff hook
 import { MeterDataUpload } from "./MeterDataUpload"; // meter-data hook
 import type { MeterSummary } from "../meterData"; // meter-data hook
+import "../usability.css"; // usability hook: disabled look for replaced fields
 
 export interface InputValues {
   postcode: number;
@@ -84,6 +85,8 @@ export function InputStep({
   const [capacityTariff, setCapacityTariff] = useState(Boolean(init?.capacityTariff)); // capacity-tariff hook
   const [meter, setMeter] = useState<MeterSummary | null>(init?.meterSummary ?? null); // meter-data hook
   const catalogPv = pvProducts.length > 0;
+  // usability hook: own meter data replaces household type, kWh and EV charging
+  const meterActive = Boolean(meterDataReferenceYear && meter);
   const initPreset = init ? presetFor(init) : { index: 1, customKwh: "" };
   const initBattery = init ? products.find((p) => p.name === init.batteryName) : undefined;
 
@@ -122,7 +125,7 @@ export function InputStep({
   if (postcodeText.length === 0) errors.postcode = t.errPostcodeMissing;
   else if (postcodeText.length < 4) errors.postcode = t.errPostcodeShort;
   else if (!site) errors.postcode = t.errPostcodeUnknown;
-  if (customKwh && !(annualKwh > 0 && annualKwh < 100000)) errors.kwh = t.errKwh;
+  if (!meterActive && customKwh && !(annualKwh > 0 && annualKwh < 100000)) errors.kwh = t.errKwh;
   if (hasPv && !catalogPv && !(kwp > 0 && kwp <= 50)) errors.kwp = t.errKwp;
   if (hasPv && pvPrice && !(parseFloat(pvPrice) > 0)) errors.pvPrice = t.errPrice;
   if (batteryName !== "auto" && batteryPrice && !(parseFloat(batteryPrice) > 0)) {
@@ -276,6 +279,7 @@ export function InputStep({
           <select
             id="bc-household"
             className="bc-input"
+            disabled={meterActive} // usability hook
             value={presetIndex}
             onChange={(e) => {
               setPresetIndex(parseInt(e.target.value, 10));
@@ -301,6 +305,7 @@ export function InputStep({
             <select
               id="bc-ev-charging"
               className="bc-input"
+              disabled={meterActive} // usability hook
               value={evCharging}
               onChange={(e) => setEvCharging(e.target.value as EvCharging)}
             >
@@ -319,6 +324,7 @@ export function InputStep({
               <input
                 id="bc-kwh"
                 className="bc-input"
+                disabled={meterActive} // usability hook
                 autoFocus
                 inputMode="numeric"
                 placeholder={String(preset.kwh)}
@@ -329,7 +335,12 @@ export function InputStep({
               {errorText("kwh")}
             </>
           ) : (
-            <button type="button" className="bc-disclosure" onClick={() => setShowCustomKwh(true)}>
+            <button
+              type="button"
+              className="bc-disclosure"
+              disabled={meterActive} // usability hook
+              onClick={() => setShowCustomKwh(true)}
+            >
               {t.customKwhToggle}
             </button>
           )}

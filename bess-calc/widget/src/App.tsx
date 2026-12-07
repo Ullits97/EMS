@@ -433,7 +433,7 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
             <>
               <progress
                 className="bc-progress"
-                max={phase.total}
+                max={phase.total + 1} // usability hook: +1 = detailed run after the sweep, so the bar is not full while it runs
                 value={phase.done}
                 aria-label={t.progressLabel}
               />

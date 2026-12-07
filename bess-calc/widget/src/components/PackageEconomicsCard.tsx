@@ -1,6 +1,7 @@
 import type { PackageEconomics } from "../types";
 import { dkk, dkkInterval, paybackYearsText } from "../format";
 import { useT } from "../i18n";
+import { npvValueClass, paybackValueClass } from "../statTone"; // usability hook
 
 interface Props {
   packageEconomics: PackageEconomics;
@@ -35,11 +36,13 @@ export function PackageEconomicsCard({ packageEconomics, lifetimeYears }: Props)
       </div>
       <div className="bc-stat">
         <span className="bc-stat-label">{t.paybackTotal}</span>
-        <span className="bc-stat-value">{paybackText}</span>
+        <span className={paybackValueClass(packageEconomics.payback_years_low, packageEconomics.payback_years_high)}>
+          {paybackText}
+        </span>
       </div>
       <div className="bc-stat">
         <span className="bc-stat-label">{t.npvTotal}</span>
-        <span className="bc-stat-value">{npvText}</span>
+        <span className={npvValueClass(packageEconomics.npv_dkk)}>{npvText}</span>
       </div>
     </div>
   );

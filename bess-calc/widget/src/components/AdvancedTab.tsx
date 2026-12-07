@@ -1,4 +1,4 @@
-import { useContext, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   FIELDS,
   SECTIONS,
@@ -82,6 +82,12 @@ export function AdvancedTab({ catalog, installer }: Props) {
     Object.entries(validateAll(values, t)).filter(([id]) => !isDisabled(id)),
   );
   const errorCount = Object.keys(errors).length + Object.keys(quoteErrors).length;
+  // usability hook: open the quote section when it holds an error (never auto-close it)
+  const quoteRef = useRef<HTMLDetailsElement>(null);
+  const quoteErrorCount = Object.keys(quoteErrors).length;
+  useEffect(() => {
+    if (quoteErrorCount > 0 && quoteRef.current) quoteRef.current.open = true;
+  }, [quoteErrorCount]);
 
   function setValue(id: string, v: FieldValue): void {
     setValues((prev) => ({ ...prev, [id]: v }));
@@ -372,10 +378,17 @@ export function AdvancedTab({ catalog, installer }: Props) {
         );
       })}
 
-      <details className="bc-adv-section" id={`bc-adv-${QUOTE_SECTION}`}>
+      <details
+        className="bc-adv-section"
+        id={`bc-adv-${QUOTE_SECTION}`}
+        ref={quoteRef} // usability hook: opened when a quote field turns invalid
+      >
         <summary>
           <span>{t.quoteSection}</span>
           {useQuote ? <span className="bc-adv-badge">{dkk(quoteResult.customerTotalDkk)}</span> : null}
+          {quoteErrorCount ? ( // usability hook: same error badge as the other sections
+            <span className="bc-adv-badge bc-adv-badge--error">{t.errorBadge(String(quoteErrorCount))}</span>
+          ) : null}
         </summary>
         <QuoteBuilder
           text={quoteText}

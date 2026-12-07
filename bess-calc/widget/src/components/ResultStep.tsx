@@ -44,6 +44,7 @@ import { DayViewSection } from "./DayViewSection"; // day-view hook
 import { FlexAlternativesSection } from "./FlexAlternativesSection"; // flex-alternatives hook
 import { daySamplesOf } from "../dayView/types"; // day-view hook
 import type { ReactNode } from "react"; // size-comparison hook
+import { paybackValueClass } from "../statTone"; // usability hook
 
 interface Alternative {
   product: BatterySpec;
@@ -164,10 +165,13 @@ export function ResultStep({
         <div className="bc-stat">
           <span className="bc-stat-label">{t.savingsWithB}</span>
           <span className="bc-stat-value">{savingsInterval(strategyB)}</span>
+          <span className="bc-stat-note">{t.avgSavings(lifetime)}</span>{/* usability hook: average, not year 1 */}
         </div>
         <div className="bc-stat">
           <span className="bc-stat-label">{t.payback}</span>
-          <span className="bc-stat-value">{paybackInterval(strategyB, lifetime, t)}</span>
+          <span className={paybackValueClass(strategyB.payback_years_low, strategyB.payback_years_high) /* usability hook */}>
+            {paybackInterval(strategyB, lifetime, t)}
+          </span>
           <PriceUncertaintyNote
             interval={result.sensitivity?.price_uncertainty}
             kind="payback"
