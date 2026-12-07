@@ -147,6 +147,13 @@ def get_leads(tenant_id: str, x_leads_key: str | None = Header(default=None)) ->
     return list_leads(tenant_id)
 
 
+# --- optional: schedule export (opt-in per tenant, see api/schedule.py) ---
+from .schedule import build_schedule_router  # noqa: E402
+
+app.include_router(build_schedule_router(_load_tenant_raw))
+# --- end optional: schedule export ---
+
+
 # --- demo conveniences -------------------------------------------------------
 
 if DEMO_MODE:

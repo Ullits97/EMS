@@ -97,3 +97,100 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## Optional: Schedule export
+
+Turns the calculator's price-optimized dispatch (strategy B — the same
+`PriceOptimizedStrategy` and `defaults.yaml` quantiles the simulation uses)
+into an operational next-day plan for a real battery. Off by default: with
+the flag unset or `false`, the route answers 404 and nothing else changes.
+
+Enable per tenant in `api/tenants/<id>.yaml`:
+
+```yaml
+schedule_export: true
+```
+
+`POST /api/v1/tenants/<id>/schedule` (add `?format=ha` for Home Assistant):
+
+```jsonc
+{
+  "date": "2026-12-08",                       // optional, default: tomorrow (DK time)
+  "spot_prices_dkk_kwh": [0.62, 0.58, ...],   // optional; 23/24/25 hourly or 92/96/100 15-min values, DKK/kWh ex VAT
+  "battery": {"capacity_kwh": 10, "power_kw": 5, "roundtrip_efficiency": 0.92, "depth_of_discharge": 0.9},
+  "soc_pct": 35,                              // current state of charge
+  "load_kwh": 0.6,                            // per hour (scalar) or per slot (list)
+  "pv_kwh": 0,                                // per hour (scalar) or per slot (list)
+  "site": {"price_area": "DK1", "dso": "n1", "supplier_markup_dkk_kwh": 0.04, "tax_scenario": "low_2026_27"}
+}
+```
+
+The JSON response has one entry per slot (`mode` = `charge` | `solar_charge`
+| `discharge` | `idle`, `power_kw` (+charge / −discharge), `soc_end_pct`,
+spot and all-in buy price) plus a `summary` (kWh moved, estimated savings vs.
+no battery). Without `spot_prices_dkk_kwh` a built-in sample curve is used and
+`price_source` is `"sample"`. Planning lives in
+`engine/src/besscalc/schedule.py`, the route in `api/schedule.py`.
+
+Fetch tomorrow's prices from Energi Data Service (published ~13:00; tries
+`DayAheadPrices`, then legacy `Elspotprices`) and call the API; if the fetch
+fails, the price field is omitted and the API's sample prices are used:
+
+```bash
+python ingestion/fetch_tomorrow_prices.py --area DK1 --soc 35 --capacity 10 --power 5 \
+    --load 0.6 --api http://localhost:8000 --tenant demo --format ha
+```
+
+Home Assistant — REST sensor (`state` = mode of the current slot, or
+`pending`/`expired` outside the plan day) and an example automation. Map the
+modes to your own inverter's entities/services:
+
+```yaml
+rest:
+  - resource: http://bess-calc.local:8000/api/v1/tenants/demo/schedule?format=ha
+    method: POST
+    headers: {Content-Type: application/json}
+    payload: >-
+      {"date": "{{ now().date() }}",
+       "battery": {"capacity_kwh": 10, "power_kw": 5},
+       "soc_pct": {{ states('sensor.battery_soc') | float(0) }},
+       "load_kwh": 0.6}
+    scan_interval: 900
+    sensor:
+      - name: Batteriplan
+        unique_id: bess_schedule
+        value_template: "{{ value_json.state }}"
+        json_attributes_path: "$.attributes"
+        json_attributes: [current_power_kw, next_change, next_mode, charge_hours, discharge_hours, estimated_savings_dkk, plan]
+
+automation:
+  - alias: Batteri følger dagsplan
+    trigger:
+      - platform: state
+        entity_id: sensor.batteriplan
+    action:
+      - choose:
+          - conditions: "{{ trigger.to_state.state == 'charge' }}"
+            sequence:
+              - service: select.select_option
+                target: {entity_id: select.inverter_work_mode}
+                data: {option: "Force charge"}
+          - conditions: "{{ trigger.to_state.state == 'discharge' }}"
+            sequence:
+              - service: select.select_option
+                target: {entity_id: select.inverter_work_mode}
+                data: {option: "Self-use"}
+          - conditions: "{{ trigger.to_state.state in ['idle', 'solar_charge'] }}"
+            sequence:
+              - service: select.select_option
+                target: {entity_id: select.inverter_work_mode}
+                data: {option: "Hold"}
+```
+
+The example re-plans *today* every 15 min from the live SoC (stable in
+practice, since strategy B's slot ranking depends only on the day's prices).
+Add `spot_prices_dkk_kwh` from an Energi Data Service/Nord Pool integration
+to the payload for real operation — without it the sample curve is used.
+Limitations: rule-based daily horizon (no cross-midnight optimisation), no
+battery-to-grid export, load/PV are user-supplied forecasts, and energy
+already stored is deducted from the day's grid-charge budget.

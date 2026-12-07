@@ -18,6 +18,10 @@ leads:
   notify_email: "leads@demoenergi.dk"
   api_key: "demo-leads-key-change-me"
 
+# Optional: next-day battery schedule export (POST /api/v1/tenants/{id}/schedule).
+# Off by default; set to true to enable for this tenant.
+schedule_export: false
+
 products:
   - name: "Kompakt 5 kWh"
     capacity_kwh: 5.0
