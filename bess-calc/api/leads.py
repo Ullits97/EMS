@@ -266,9 +266,66 @@ def _row_to_summary(row: tuple) -> LeadSummary:
     # Stored rows were validated on insert; don't re-run (possibly stricter)
     # contact validators on read so older rows keep loading.
     contact = LeadContact.model_construct(name=name, phone=phone, email=email)
-    request = SimulationRequest.model_validate_json(request_json)
-    result = SimulationResult.model_validate_json(result_json)
+    try:
+        request = SimulationRequest.model_validate_json(request_json)
+        result = SimulationResult.model_validate_json(result_json)
+    except ValueError:
+        # Rows stored by an older engine version may not satisfy today's
+        # (stricter) models; one such row must not take the whole inbox,
+        # CSV export and GDPR tooling down with a 500.
+        return _summarize_raw(row)  # security hook: tolerant legacy rows
     return _summarize(lead_id, created_at, contact, request, result, status, note, updated_at)
+
+
+def _summarize_raw(row: tuple) -> LeadSummary:
+    """Best-effort summary straight from the stored JSON (legacy rows)."""
+    import json
+
+    lead_id, created_at, name, phone, email, request_json, result_json, status, note, updated_at = row
+
+    def load(text: str) -> dict:
+        try:
+            value = json.loads(text)
+        except ValueError:
+            return {}
+        return value if isinstance(value, dict) else {}
+
+    def section(data: dict, key: str) -> dict:
+        value = data.get(key)
+        return value if isinstance(value, dict) else {}
+
+    def num(data: dict, key: str, default: float | None = 0.0) -> float | None:
+        value = data.get(key)
+        return float(value) if isinstance(value, (int, float)) else default
+
+    request, result = load(request_json), load(result_json)
+    battery, pv = section(request, "battery"), section(request, "pv")
+    consumption, site = section(request, "consumption"), section(request, "site")
+    strategy = section(section(result, "strategies"), "price_optimized")
+    return LeadSummary(
+        id=lead_id,
+        created_at=created_at,
+        name=name,
+        phone=phone,
+        email=email,
+        annual_kwh=num(consumption, "annual_kwh"),
+        battery_name=str(battery.get("name") or ""),
+        pv_kwp=num(pv, "kwp", None),
+        annual_savings_dkk_low=num(strategy, "annual_savings_dkk_low"),
+        annual_savings_dkk_high=num(strategy, "annual_savings_dkk_high"),
+        npv_dkk=num(strategy, "npv_dkk"),
+        payback_years_low=num(strategy, "payback_years_low", None),
+        payback_years_high=num(strategy, "payback_years_high", None),
+        status=status if status in LEAD_STATUSES else "new",
+        note=note or "",
+        updated_at=updated_at,
+        battery_capacity_kwh=num(battery, "capacity_kwh", None),
+        battery_price_dkk=num(battery, "price_dkk_installed", None),
+        price_area=site.get("price_area") if isinstance(site.get("price_area"), str) else None,
+        consumption_profile=(
+            consumption.get("profile") if isinstance(consumption.get("profile"), str) else None
+        ),
+    )
 
 
 def list_leads(tenant_id: str, limit: int = 500) -> list[LeadSummary]:

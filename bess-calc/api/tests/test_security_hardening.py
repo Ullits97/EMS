@@ -165,3 +165,52 @@ def test_s5_admin_page_has_strict_csp_matching_its_inline_script():
     for body in scripts:
         digest = base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()
         assert f"'sha256-{digest}'" in csp
+
+
+# --- S6: a legacy lead row must not take the inbox down -----------------------
+
+LEADS_KEY = "leads-key-for-hardening-tests"
+PLAIN_REQUEST = {k: v for k, v in ADVANCED_REQUEST.items() if k != "advanced"}
+
+
+@pytest.fixture
+def leads_db(tmp_path, monkeypatch):
+    monkeypatch.setenv("BESSCALC_LEADS_DB", str(tmp_path / "leads.db"))
+    monkeypatch.setenv("BESSCALC_LEADS_KEY_DEMO", LEADS_KEY)
+    tenant_config.load_tenant_config.cache_clear()
+    yield tmp_path / "leads.db"
+    tenant_config.load_tenant_config.cache_clear()
+
+
+def test_s6_legacy_lead_row_does_not_break_inbox(leads_db):
+    import json
+    import sqlite3
+
+    client = TestClient(create_app(Settings()), raise_server_exceptions=False)
+    for name in ("Ny Kunde", "Gammel Kunde"):
+        resp = client.post(
+            "/api/v1/tenants/demo/leads",
+            json={"contact": {"name": name}, "request": PLAIN_REQUEST},
+        )
+        assert resp.status_code == 200
+    # Simulate a row written by an older engine (missing a now-required field).
+    conn = sqlite3.connect(leads_db)
+    (raw,) = conn.execute("SELECT result_json FROM leads WHERE name = 'Gammel Kunde'").fetchone()
+    old = json.loads(raw)
+    for strategy in old["strategies"].values():
+        strategy.pop("degradation")
+    conn.execute(
+        "UPDATE leads SET result_json = ? WHERE name = 'Gammel Kunde'", (json.dumps(old),)
+    )
+    conn.commit()
+    conn.close()
+
+    headers = {"X-Leads-Key": LEADS_KEY}
+    resp = client.get("/api/v1/tenants/demo/leads", headers=headers)
+    assert resp.status_code == 200
+    by_name = {lead["name"]: lead for lead in resp.json()}
+    assert set(by_name) == {"Ny Kunde", "Gammel Kunde"}
+    legacy, fresh = by_name["Gammel Kunde"], by_name["Ny Kunde"]
+    for key in ("npv_dkk", "annual_savings_dkk_low", "battery_name", "annual_kwh", "price_area"):
+        assert legacy[key] == fresh[key]
+    assert client.get("/api/v1/tenants/demo/leads.csv", headers=headers).status_code == 200
