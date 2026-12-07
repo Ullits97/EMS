@@ -19,8 +19,8 @@ leads:
   api_key: "demo-leads-key-change-me"
 
 # Optional post-installation savings tracker (POST .../savings-tracker).
-# Off by default; set to true to let customers/installers upload metered data.
-savings_tracker: false
+# Off when absent (= false); uncomment and set true to enable for this tenant.
+# savings_tracker: false
 
 products:
   - name: "Kompakt 5 kWh"

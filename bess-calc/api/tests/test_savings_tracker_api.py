@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import api.main as api_main  # noqa: E402
+import api.savings_tracker as api_savings_tracker  # noqa: E402
 from api.main import app  # noqa: E402
 
 client = TestClient(app)
@@ -40,9 +40,17 @@ URL = "/api/v1/tenants/demo/savings-tracker"
 
 @pytest.fixture
 def tracker_on(monkeypatch):
-    raw = dict(api_main._load_tenant_raw("demo"))
+    raw = dict(api_savings_tracker._tenant_raw("demo"))
     raw["savings_tracker"] = True
-    monkeypatch.setattr(api_main, "_load_tenant_raw", lambda tenant_id: raw)
+    monkeypatch.setattr(api_savings_tracker, "_tenant_raw", lambda tenant_id: raw)
+
+
+def test_enabled_via_tenant_yaml(tmp_path, monkeypatch):
+    (tmp_path / "t1.yaml").write_text("savings_tracker: true\n", encoding="utf-8")
+    (tmp_path / "t2.yaml").write_text("branding: {}\n", encoding="utf-8")
+    monkeypatch.setenv("BESSCALC_TENANTS_DIR", str(tmp_path))
+    assert api_savings_tracker.savings_tracker_enabled(api_savings_tracker._tenant_raw("t1"))
+    assert not api_savings_tracker.savings_tracker_enabled(api_savings_tracker._tenant_raw("t2"))
 
 
 def test_disabled_by_default_returns_404():
