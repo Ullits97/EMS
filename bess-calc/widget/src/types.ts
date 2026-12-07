@@ -31,6 +31,7 @@ export interface ConsumptionSpec {
   profile: string;
   ev_charging?: EvCharging; // engine default "evening"; only used for EV profiles
   ev_km_per_year?: number;
+  consumption_series?: number[]; // meter-data hook: own meter data (kWh per slot)
 }
 
 export interface SimulationRequest {
@@ -189,6 +190,8 @@ export interface TenantCatalog {
   grid_services_offered?: boolean; // grid-services hook, absent when off
   capacity_tariff_scenarios?: boolean; // capacity-tariff hook, absent when off
   capacity_tariff_design?: string; // capacity-tariff hook, absent when off
+  meter_data_upload?: boolean; // meter-data hook, absent when off
+  reference_year?: number; // meter-data hook, only with meter_data_upload
   size_comparison?: boolean; // size-comparison hook, absent when off
 }
 

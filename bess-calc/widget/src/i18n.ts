@@ -497,6 +497,63 @@ const da = {
     lostArbitrage: (amount: string) => `; tabt arbitrage på ${amount} er fratrukket`,
     footer: "Ingen netselskaber opkræver i dag effektbetaling af husholdninger — se forudsætningerne.",
   },
+  // meter-data hook (MeterDataUpload / meterData.ts)
+  meter: {
+    open: "Brug dit eget forbrug fra Eloverblik (valgfrit) →",
+    title: "Brug dit eget forbrug fra Eloverblik",
+    steps: [
+      ["Log ind på ", "eloverblik.dk", " med MitID."],
+      ["Vælg ", "Måledata", " og dit målepunkt."],
+      ["Vælg de seneste 12 måneder, opløsning “Time”, og download som CSV.", "", ""],
+      ["Vælg filen herunder.", "", ""],
+    ],
+    privacy:
+      "Filen læses kun i din browser. Kun selve forbruget pr. time sendes til beregningen " +
+      "— ikke målepunkt-id, navn eller adresse.",
+    fileLabel: "Vælg CSV-fil fra Eloverblik",
+    reading: "Læser filen…",
+    excel: "Excel-filer kan ikke læses direkte. Gem filen som CSV og prøv igen.",
+    tooLarge: "Filen er for stor. Hent timedata for de seneste 12 måneder.",
+    readError: "Filen kunne ikke læses. Kontrollér, at det er en CSV-fil fra Eloverblik.",
+    pvNote:
+      "Har du allerede solceller, viser Eloverblik kun det, du køber fra nettet. Så kan " +
+      "beregningen undervurdere dit egetforbrug og din besparelse.",
+    period: "Periode",
+    consumption: "Forbrug",
+    kwhPerYear: (kwh: string) => `${kwh} kWh/år`,
+    missingHours: "Manglende timer",
+    replaces: "Dit eget forbrug erstatter husstandstype og årsforbrug i beregningen.",
+    remove: "Fjern fil og brug standardprofil",
+    monthlyCaption: "Forbrug pr. måned",
+    monthlyAria: (list: string) => `Forbrug pr. måned: ${list}`,
+    monthNames: [
+      "januar", "februar", "marts", "april", "maj", "juni",
+      "juli", "august", "september", "oktober", "november", "december",
+    ],
+    monthLabels: ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"],
+    date: (day: number, month: string, year: number) => `${day}. ${month.slice(0, 3)}. ${year}`,
+    hours: (n: number, text: string) => `${text} ${n === 1 ? "time" : "timer"}`,
+    errNoValues: "Filen indeholder ingen måleværdier.",
+    errNoTimestamp: "Kunne ikke finde en kolonne med dato og tidspunkt.",
+    errNoKwh: "Kunne ikke finde en kolonne med forbrug i kWh.",
+    errEmpty: "Filen er tom.",
+    errNegative: "Filen indeholder negative værdier (produktion?).",
+    errResolution: "Ukendt tidsopløsning i filen.",
+    errNoValid: "Filen indeholder ingen gyldige måleværdier.",
+    errUnreadable: "Mange linjer i filen kunne ikke læses — er det den rigtige fil?",
+    errTooManyMissing: (pct: string) =>
+      `Der mangler for mange måleværdier (${pct} % af de seneste 12 måneder). Hent timedata for et helt år og prøv igen.`,
+    errTooHigh: "Filen indeholder urealistisk høje værdier — er enheden kWh (ikke Wh)?",
+    errZero: "Forbruget i filen summerer til 0 kWh.",
+    errAnnualTooHigh: "Årsforbruget i filen er urealistisk højt — er enheden kWh?",
+    errNoUsable: "Filen indeholder ingen brugbare måleværdier.",
+    warnTooLong: "Filen dækker mere end 12 måneder — kun de seneste 12 måneder bruges.",
+    warnFilled: (hours: string, pct: string) =>
+      `${hours} manglede (${pct} %) og er udfyldt ud fra dit typiske døgnforbrug.`,
+    warnMissing: (pct: string, hours: string) =>
+      `Bemærk: ${pct} % af måleværdierne mangler (${hours}). De er udfyldt ud fra dit typiske døgnforbrug, men resultatet bliver mere usikkert.`,
+    warnDuplicates: (n: string) => `${n} dublerede måleværdier blev ignoreret.`,
+  },
 };
 
 export type Dict = typeof da;
@@ -945,6 +1002,63 @@ const en: Dict = {
       `Capacity charge without battery: ${without}/year, with battery: ${withBattery}/year`,
     lostArbitrage: (amount: string) => `; lost arbitrage of ${amount} has been deducted`,
     footer: "No grid company charges households a capacity tariff today — see the assumptions.",
+  },
+  // meter-data hook (MeterDataUpload / meterData.ts)
+  meter: {
+    open: "Use your own consumption from Eloverblik (optional) →",
+    title: "Use your own consumption from Eloverblik",
+    steps: [
+      ["Log in to ", "eloverblik.dk", " with MitID."],
+      ["Choose ", "Meter data", " and your metering point."],
+      ["Choose the last 12 months, resolution “Time” (hour), and download as CSV.", "", ""],
+      ["Select the file below.", "", ""],
+    ],
+    privacy:
+      "The file is only read in your browser. Only the consumption per hour is sent to the " +
+      "calculation — not the metering point ID, name or address.",
+    fileLabel: "Select a CSV file from Eloverblik",
+    reading: "Reading the file…",
+    excel: "Excel files cannot be read directly. Save the file as CSV and try again.",
+    tooLarge: "The file is too large. Download hourly data for the last 12 months.",
+    readError: "The file could not be read. Check that it is a CSV file from Eloverblik.",
+    pvNote:
+      "If you already have solar panels, Eloverblik only shows what you buy from the grid. " +
+      "The calculation may then underestimate your self-consumption and your savings.",
+    period: "Period",
+    consumption: "Consumption",
+    kwhPerYear: (kwh: string) => `${kwh} kWh/year`,
+    missingHours: "Missing hours",
+    replaces: "Your own consumption replaces household type and annual consumption in the calculation.",
+    remove: "Remove file and use the standard profile",
+    monthlyCaption: "Consumption per month",
+    monthlyAria: (list: string) => `Consumption per month: ${list}`,
+    monthNames: [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December",
+    ],
+    monthLabels: ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"],
+    date: (day: number, month: string, year: number) => `${day} ${month.slice(0, 3)} ${year}`,
+    hours: (n: number, text: string) => `${text} ${n === 1 ? "hour" : "hours"}`,
+    errNoValues: "The file contains no meter readings.",
+    errNoTimestamp: "Could not find a column with date and time.",
+    errNoKwh: "Could not find a column with consumption in kWh.",
+    errEmpty: "The file is empty.",
+    errNegative: "The file contains negative values (production?).",
+    errResolution: "Unknown time resolution in the file.",
+    errNoValid: "The file contains no valid meter readings.",
+    errUnreadable: "Many lines in the file could not be read — is it the right file?",
+    errTooManyMissing: (pct: string) =>
+      `Too many meter readings are missing (${pct} % of the last 12 months). Download hourly data for a full year and try again.`,
+    errTooHigh: "The file contains unrealistically high values — is the unit kWh (not Wh)?",
+    errZero: "The consumption in the file sums to 0 kWh.",
+    errAnnualTooHigh: "The annual consumption in the file is unrealistically high — is the unit kWh?",
+    errNoUsable: "The file contains no usable meter readings.",
+    warnTooLong: "The file covers more than 12 months — only the last 12 months are used.",
+    warnFilled: (hours: string, pct: string) =>
+      `${hours} were missing (${pct} %) and have been filled in from your typical daily consumption.`,
+    warnMissing: (pct: string, hours: string) =>
+      `Note: ${pct} % of the meter readings are missing (${hours}). They have been filled in from your typical daily consumption, but the result is less certain.`,
+    warnDuplicates: (n: string) => `${n} duplicate meter readings were ignored.`,
   },
 };
 

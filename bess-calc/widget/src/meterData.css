@@ -1,0 +1,70 @@
+/* Optional Eloverblik meter data upload (MeterDataUpload.tsx). */
+
+.bc-meter {
+  border: 1px solid var(--bc-border);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.bc-meter-howto {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.bc-meter-file {
+  display: block;
+  max-width: 100%;
+  margin: 8px 0;
+  font: inherit;
+  font-size: 14px;
+}
+
+.bc-meter-summary {
+  margin-top: 8px;
+}
+
+.bc-meter-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0 0 8px;
+}
+
+.bc-meter-facts dt {
+  font-size: 12px;
+  color: var(--bc-text-2);
+}
+
+.bc-meter-facts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bc-meter-spark {
+  margin: 4px 0 8px;
+}
+
+.bc-meter-bar {
+  fill: var(--bc-primary);
+}
+
+.bc-meter-bar:hover {
+  opacity: 0.75;
+}
+
+.bc-meter-month {
+  font-size: 9px;
+  fill: var(--bc-text-2);
+}
+
+.bc-meter-warning,
+.bc-meter-note {
+  margin: 6px 0;
+  font-size: 13px;
+  color: var(--bc-text);
+  border-left: 3px solid var(--bc-warning);
+  padding-left: 8px;
+}

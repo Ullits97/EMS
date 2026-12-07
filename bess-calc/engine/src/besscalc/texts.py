@@ -240,6 +240,20 @@ TEXTS: dict[str, dict[str, str]] = {
             "er fratrukket. Tallene gælder år 1 og indgår ikke i tilbagebetalingstid og "
             "nutidsværdi."
         ),
+        # meter-data hook (besscalc/meter_data.py, own meter data)
+        "md_res_hourly": "timeværdier",
+        "md_res_quarter": "kvartersværdier",
+        "md_own": (
+            "Forbrug: husstandens egne måledata (fx fra Eloverblik), {annual_kwh} kWh/år i "
+            "{resolution}, lagt over referenceåret efter ugedag og årstid i stedet for en "
+            "standardprofil."
+        ),
+        "md_pv_caveat": (
+            "Bemærk: Hvis solcellerne allerede var installeret i måleperioden, viser "
+            "Eloverblik kun køb fra nettet (forbruget efter solcellernes eget forbrug). "
+            "Beregningen lægger solcelleproduktionen oven i, så egetforbruget og dermed "
+            "besparelsen kan være undervurderet."
+        ),
     },
     "en": {
         "disclaimer": (
@@ -467,6 +481,20 @@ TEXTS: dict[str, dict[str, str]] = {
             "Capacity tariff: lost arbitrage (reserve holding, extra grid charging and extra "
             "losses) is deducted. The figures apply to year 1 and are not included in the "
             "payback time or net present value."
+        ),
+        # meter-data hook (besscalc/meter_data.py, own meter data)
+        "md_res_hourly": "hourly values",
+        "md_res_quarter": "15-minute values",
+        "md_own": (
+            "Consumption: the household's own meter data (e.g. from Eloverblik), "
+            "{annual_kwh} kWh/year in {resolution}, mapped onto the reference year by weekday "
+            "and season instead of a standard profile."
+        ),
+        "md_pv_caveat": (
+            "Note: if the solar panels were already installed during the metering period, "
+            "Eloverblik only shows purchases from the grid (consumption after the panels' own "
+            "use). The calculation adds the solar production on top, so self-consumption and "
+            "thus the savings may be underestimated."
         ),
     },
 }

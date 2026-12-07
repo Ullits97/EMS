@@ -18,6 +18,7 @@ from .data import load_defaults, load_reference_meta, load_tariffs, load_taxes
 from .degradation import EOL_SOH, SOH_FLOOR, AgingPath, end_of_life_year
 from .financing import compute_financing  # financing hook
 from .grid_services import with_grid_services  # grid-services hook
+from .meter_data import meter_consumption_line, meter_data_assumptions  # meter-data hook
 from .models import (
     DegradationSummary,
     PackageEconomics,
@@ -271,6 +272,8 @@ def consumption_assumption(
 ) -> str:
     """Description of the consumption profile and its kWh split."""
     spec = request.consumption
+    if spec.consumption_series is not None:  # meter-data hook: own meter data
+        return meter_consumption_line(request, language)
     split = load_split(spec)
     parts = [text(language, "consumption_part_base", kwh=_kwh(language, split.base_kwh))]
     if split.ev_kwh > 0:
@@ -389,7 +392,7 @@ def build_assumptions(
         )
     if request.pv and request.pv.price_dkk_installed:
         assumptions.append(t("pv_package_horizon", years=request.battery.lifetime_years))
-    return assumptions
+    return meter_data_assumptions(request, assumptions, lang)  # meter-data hook (PV caveat)
 
 
 @with_grid_services  # grid-services hook: no-op unless request.grid_services is enabled

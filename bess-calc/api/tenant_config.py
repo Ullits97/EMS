@@ -184,6 +184,8 @@ class TenantConfig(BaseModel):
     # capacity-tariff hook: offer the hypothetical effektbetaling scenario
     capacity_tariff_scenarios: bool = False
     capacity_tariff_design: str | None = None  # default: config meta.default_design
+    # meter-data hook: let homeowners upload their own Eloverblik meter data
+    meter_data_upload: bool = False
 
     @field_validator("allowed_origins")
     @classmethod

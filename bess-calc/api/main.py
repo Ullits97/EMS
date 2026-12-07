@@ -62,6 +62,11 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import tenant_config
 from .capacity_tariff import catalog_fields as capacity_tariff_catalog_fields  # capacity-tariff hook
+from .meter_data import (  # meter-data hook
+    NOT_ENABLED_MESSAGE as METER_DATA_NOT_ENABLED,
+    meter_data_allowed,
+    meter_data_catalog_fields,
+)
 from .leads import (
     LeadSummary,
     LeadUpdate,
@@ -393,6 +398,8 @@ class TenantCatalog(BaseModel):
     size_comparison: bool | None = None  # size-comparison hook
     capacity_tariff_scenarios: bool | None = None  # capacity-tariff hook
     capacity_tariff_design: str | None = None  # capacity-tariff hook
+    meter_data_upload: bool | None = None  # meter-data hook
+    reference_year: int | None = None  # meter-data hook (only with meter_data_upload)
 
     @model_serializer(mode="wrap")
     def _omit_features_unless_on(self, handler):
@@ -412,6 +419,8 @@ OPTIONAL_CATALOG_FEATURES: tuple[str, ...] = (
     "size_comparison",  # size-comparison hook
     "capacity_tariff_scenarios",  # capacity-tariff hook
     "capacity_tariff_design",  # capacity-tariff hook
+    "meter_data_upload",  # meter-data hook
+    "reference_year",  # meter-data hook
 )
 
 
@@ -582,6 +591,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
     install_observability(app)  # observability hook (opt-in logs/metrics/analytics)
 
+    def _check_opt_ins(cfg: TenantConfig, requests: list[SimulationRequest]) -> None:
+        """meter-data hook: per-tenant opt-in for uploaded consumption series."""
+        if not all(meter_data_allowed(cfg, r) for r in requests):
+            raise ApiError(422, METER_DATA_NOT_ENABLED)
+
     def simulate_one(
         request: SimulationRequest,
         sensitivity: bool = False,
@@ -659,6 +673,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             grid_services_offered=cfg.grid_services_offered or None,  # grid-services hook
             size_comparison=cfg.size_comparison or None,  # size-comparison hook
             **capacity_tariff_catalog_fields(cfg),  # capacity-tariff hook
+            **meter_data_catalog_fields(cfg),  # meter-data hook
             default_language=cfg.default_language,
             languages=cfg.ui_languages,
         )
@@ -673,7 +688,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         body: Annotated[ApiSimulationRequest, Body(openapi_examples=SIMULATE_EXAMPLES)],
         response: Response,
     ) -> SimulationResult:
-        _tenant(body.tenant_id)
+        _check_opt_ins(_tenant(body.tenant_id), [body.request])  # meter-data hook
         result, hit = simulate_one(
             body.request, sensitivity=body.include_sensitivity, language=body.language
         )
@@ -689,7 +704,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def sensitivity(body: ApiSimulationRequest, response: Response) -> SensitivityAnalysis:
         """Sensitivity block only, e.g. for lazy loading after /simulate.
         Shares the result cache with `/simulate?include_sensitivity`."""
-        _tenant(body.tenant_id)
+        _check_opt_ins(_tenant(body.tenant_id), [body.request])  # meter-data hook
         result, hit = simulate_one(body.request, sensitivity=True, language=body.language)
         response.headers["X-Cache"] = "HIT" if hit else "MISS"
         return result.sensitivity
@@ -717,7 +732,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "For mange forespørgsler. Vent venligst lidt og prøv igen.",
                 headers={"Retry-After": retry_after_header(retry)},
             )
-        _tenant(body.tenant_id)
+        _check_opt_ins(_tenant(body.tenant_id), body.requests)  # meter-data hook
         runs = [simulate_one(item, language=body.language) for item in body.requests]
         response.headers["X-Cache"] = ",".join("HIT" if hit else "MISS" for _, hit in runs)
         return BatchSimulationResponse(results=[result for result, _ in runs])

@@ -79,6 +79,22 @@ class ConsumptionSpec(BaseModel):
         le=100000,
         description="EV driving [km/yr]; EV energy = km x 0.18 kWh/km (profiles with an EV)",
     )
+    # meter-data hook: optional own meter data (meter_data.py); omitted when unset
+    consumption_series: list[float] | None = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="8760 hourly or 35040 15-min kWh values aligned to the reference year; "
+        "replaces the synthetic profile and sets annual_kwh to its sum",
+    )
+
+    @model_validator(mode="after")
+    def _meter_series(self) -> ConsumptionSpec:  # meter-data hook
+        if self.consumption_series is not None:
+            from .meter_data import series_annual_kwh, validate_consumption_series
+
+            self.consumption_series = validate_consumption_series(self.consumption_series)
+            self.annual_kwh = series_annual_kwh(self.consumption_series)
+        return self
 
 
 class SiteSpec(BaseModel):

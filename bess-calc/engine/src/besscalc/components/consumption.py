@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 
 from ..data import load_consumption_profile, load_defaults
+from ..meter_data import meter_series_to_steps  # meter-data hook
 from ..models import ConsumptionSpec
 
 
@@ -78,6 +79,8 @@ def _component(name: str, n_steps: int) -> np.ndarray:
 
 def consumption_series(spec: ConsumptionSpec, n_steps: int) -> np.ndarray:
     """Per-step household load [kWh], scaled so the year sums to annual_kwh."""
+    if spec.consumption_series is not None:  # meter-data hook: own meter data
+        return meter_series_to_steps(spec.consumption_series, n_steps)
     split = load_split(spec)
     load = split.base_kwh * _component("base", n_steps)
     if split.ev_kwh > 0.0:

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFunnelAnalytics } from "./analytics"; // observability hook
 import { gridServicesRequest } from "./gridServices"; // grid-services hook
 import { capacityTariffAvailable, withCapacityTariff } from "./capacityTariff"; // capacity-tariff hook
+import { withMeterSeries, withoutMeterSeries } from "./meterRequest"; // meter-data hook
 import { ApiClient, errorMessage } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
@@ -49,11 +50,15 @@ function buildRequest(
   return {
     battery,
     pv,
-    consumption: {
-      annual_kwh: values.annualKwh,
-      profile: values.profile,
-      ...(values.profile.includes("ev") ? { ev_charging: values.evCharging } : {}),
-    },
+    consumption: withMeterSeries(
+      // meter-data hook: own series (if uploaded) replaces the synthetic profile
+      {
+        annual_kwh: values.annualKwh,
+        profile: values.profile,
+        ...(values.profile.includes("ev") ? { ev_charging: values.evCharging } : {}),
+      },
+      values.meterSeries,
+    ),
     site: {
       price_area: site.price_area,
       dso: site.dso,
@@ -401,6 +406,9 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
             onSubmit={(values) => onSubmit(values)}
             gridServicesOffered={catalog.grid_services_offered} // grid-services hook
             showCapacityTariff={capacityTariffAvailable(catalog)} // capacity-tariff hook
+            meterDataReferenceYear={
+              catalog.meter_data_upload ? catalog.reference_year : undefined // meter-data hook
+            }
           />
         </div>
       ) : null}
@@ -478,7 +486,9 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
             ) : undefined
           }
           onSubmitLead={async (contact, consent) => {
-            await client.submitLead(contact, phase.result.input_echo, phase.result, consent);
+            // meter-data hook: the raw per-hour series is never stored with a lead
+            const { request, result } = withoutMeterSeries(phase.result);
+            await client.submitLead(contact, request, result, consent);
             funnel.track("lead_submitted");
           }}
           onBack={() => {

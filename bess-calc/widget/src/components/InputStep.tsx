@@ -6,6 +6,8 @@ import type { BatterySpec, EvCharging, PVProduct } from "../types";
 import { InfoTooltip } from "./InfoTooltip";
 import { GridServicesOptIn } from "./GridServicesOptIn"; // grid-services hook
 import { CapacityTariffCheckbox } from "./CapacityTariffCheckbox"; // capacity-tariff hook
+import { MeterDataUpload } from "./MeterDataUpload"; // meter-data hook
+import type { MeterSummary } from "../meterData"; // meter-data hook
 
 export interface InputValues {
   postcode: number;
@@ -22,6 +24,8 @@ export interface InputValues {
   batteryPriceDkk?: number; // override; only meaningful when batteryName !== "auto"
   gridServices?: boolean; // grid-services hook: opted in to the aggregator scenario
   capacityTariff?: boolean; // capacity-tariff hook: show the effektbetaling scenario
+  meterSeries?: number[]; // meter-data hook: own meter data aligned to the reference year
+  meterSummary?: MeterSummary; // meter-data hook: kept so "edit input" keeps the upload
 }
 
 interface Props {
@@ -32,6 +36,7 @@ interface Props {
   initialValues?: InputValues | null;
   gridServicesOffered?: boolean; // grid-services hook (tenant grid_services_offered)
   showCapacityTariff?: boolean; // capacity-tariff hook (tenant capacity_tariff_scenarios)
+  meterDataReferenceYear?: number; // meter-data hook: set only when the tenant enables upload
 }
 
 type FieldId = "postcode" | "kwh" | "kwp" | "pvPrice" | "batteryPrice";
@@ -72,10 +77,12 @@ export function InputStep({
   initialValues: init,
   gridServicesOffered, // grid-services hook
   showCapacityTariff, // capacity-tariff hook
+  meterDataReferenceYear, // meter-data hook
 }: Props) {
   const t = useT();
   const [gridServices, setGridServices] = useState(Boolean(init?.gridServices)); // grid-services hook
   const [capacityTariff, setCapacityTariff] = useState(Boolean(init?.capacityTariff)); // capacity-tariff hook
+  const [meter, setMeter] = useState<MeterSummary | null>(init?.meterSummary ?? null); // meter-data hook
   const catalogPv = pvProducts.length > 0;
   const initPreset = init ? presetFor(init) : { index: 1, customKwh: "" };
   const initBattery = init ? products.find((p) => p.name === init.batteryName) : undefined;
@@ -190,6 +197,9 @@ export function InputStep({
       batteryPriceDkk: batteryPriceValue,
       ...(gridServicesOffered && gridServices ? { gridServices: true } : {}), // grid-services hook
       ...(showCapacityTariff && capacityTariff ? { capacityTariff: true } : {}), // capacity-tariff hook
+      ...(meterDataReferenceYear && meter
+        ? { meterSeries: meter.series, meterSummary: meter } // meter-data hook
+        : {}),
     });
   }
 
@@ -324,6 +334,15 @@ export function InputStep({
             </button>
           )}
         </div>
+
+        {meterDataReferenceYear ? ( // meter-data hook
+          <MeterDataUpload
+            referenceYear={meterDataReferenceYear}
+            hasPv={hasPv}
+            value={meter}
+            onChange={setMeter}
+          />
+        ) : null}
       </fieldset>
 
       <fieldset className="bc-fieldset">

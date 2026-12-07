@@ -38,6 +38,7 @@ step-by-step implementation kept in `tests/reference_loop.py`;
 from __future__ import annotations
 
 import dataclasses
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from functools import lru_cache
 
@@ -50,6 +51,7 @@ from .components.pv import pv_generation
 from .data import STEP_HOURS, data_dir, load_defaults, load_spot
 from .degradation import AgingPath, equivalent_full_cycles
 from .dispatch import DispatchStrategy, PriceOptimizedStrategy, SelfConsumptionStrategy
+from .meter_data import series_digest  # meter-data hook
 from .models import ConsumptionSpec, PVSpec, SimulationRequest, SiteSpec, TaxScenario
 from .prices import PriceSet, build_prices, elafgift_for_year, vat_factor
 
@@ -669,14 +671,36 @@ def _pv_load(token: tuple, n: int, pv_key: tuple | None, cons_key: tuple):
     return _frozen(pv_generation(pv_spec, n)), _frozen(consumption_series(_cons_spec(cons_key), n))
 
 
+# meter-data hook: uploaded series by content digest, so the household-load
+# caches (_pv_load, _plan_and_context, _evening_peak) are keyed on the series
+# itself, never only on the profile/annual kWh. Bounded like those caches.
+_METER_SERIES: OrderedDict[str, tuple[float, ...]] = OrderedDict()
+_METER_SERIES_MAX = 64
+
+
 def _cons_key(spec: ConsumptionSpec) -> tuple:
-    return (float(spec.annual_kwh), spec.profile, spec.ev_charging, float(spec.ev_km_per_year))
+    key = (float(spec.annual_kwh), spec.profile, spec.ev_charging, float(spec.ev_km_per_year))
+    if spec.consumption_series is None:
+        return key
+    digest = series_digest(spec.consumption_series)  # meter-data hook
+    _METER_SERIES[digest] = tuple(spec.consumption_series)
+    _METER_SERIES.move_to_end(digest)
+    while len(_METER_SERIES) > _METER_SERIES_MAX:
+        _METER_SERIES.popitem(last=False)
+    return (*key, digest)
 
 
 def _cons_spec(cons_key: tuple) -> ConsumptionSpec:
-    annual, profile, ev_charging, ev_km = cons_key
+    annual, profile, ev_charging, ev_km = cons_key[:4]
+    series = None
+    if len(cons_key) > 4:  # meter-data hook: rebuild from the digest's series
+        series = list(_METER_SERIES[cons_key[4]])
     return ConsumptionSpec(
-        annual_kwh=annual, profile=profile, ev_charging=ev_charging, ev_km_per_year=ev_km
+        annual_kwh=annual,
+        profile=profile,
+        ev_charging=ev_charging,
+        ev_km_per_year=ev_km,
+        consumption_series=series,
     )
 
 
