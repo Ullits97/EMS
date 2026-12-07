@@ -55,6 +55,26 @@ def fetch_hourly_kwh_per_kwp(lat: float, lon: float, azimuth: float, tilt: int) 
     return pd.Series(power_w / 1000.0, index=ts)  # W -> kWh per hour
 
 
+def align_hourly_to_index(hourly: pd.Series, idx: pd.DatetimeIndex) -> np.ndarray:
+    """Map a UTC-stamped hourly series [kWh/h] onto the local 15-min reference
+    index [kWh/step], matching by UTC (month, day, hour) so the PVGIS year
+    and the reference year may differ, and local DST never shifts the sun.
+
+    (Positional hour-of-year mapping would put UTC hours on local CET/CEST
+    clock slots, shifting production 1-2 h early.)
+    """
+    src = hourly.index.tz_convert("UTC").floor("h")
+    src_key = src.strftime("%m-%d %H")
+    lookup = pd.Series(hourly.to_numpy(dtype=float), index=src_key)
+    lookup = lookup[~lookup.index.duplicated()]
+    dst_key = idx.tz_convert("UTC").floor("h").strftime("%m-%d %H")
+    values = lookup.reindex(dst_key).to_numpy()
+    if np.isnan(values).any():
+        missing = sorted(set(dst_key[np.isnan(values)]))[:5]
+        raise SystemExit(f"PVGIS data missing hours for reference index, e.g. {missing}")
+    return values / 4.0  # hourly energy spread evenly over four 15-min steps
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--year", type=int, default=DEFAULT_REFERENCE_YEAR)
@@ -70,13 +90,7 @@ def main() -> None:
             fetch_hourly_kwh_per_kwp(args.lat, args.lon, az, args.tilt) for az in azimuths
         ]
         hourly = sum(series_list) / len(series_list)
-        # Map the fetched year onto the reference index by hour-of-year, then
-        # upsample hourly -> 15-min by dividing by 4.
-        values = hourly.to_numpy()
-        hours_needed = len(idx) // 4
-        if len(values) < hours_needed:
-            raise SystemExit(f"PVGIS returned {len(values)} hours, need {hours_needed}")
-        per_step = np.repeat(values[:hours_needed], 4) / 4.0
+        per_step = align_hourly_to_index(hourly, idx)
         out[f"kwh_per_kwp_{name}"] = per_step
         print(f"{name}: {per_step.sum():.0f} kWh/kWp/yr")
 
