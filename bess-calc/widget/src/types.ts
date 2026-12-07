@@ -2,6 +2,7 @@
 
 import type { GdprPublic } from "./gdprTypes"; // GDPR
 import type { FinancingOffer, FinancingResult, FinancingSpec } from "./financingTypes"; // financing hook
+import type { GridServicesRequest, GridServicesResult } from "./gridServices"; // grid-services hook
 
 export interface BatterySpec {
   name: string;
@@ -38,6 +39,7 @@ export interface SimulationRequest {
   site: { price_area: "DK1" | "DK2"; dso: string; dso_display_name?: string | null };
   scenario: { tax_scenario: string };
   financing?: FinancingSpec; // financing hook (optional)
+  grid_services?: GridServicesRequest; // grid-services hook, omitted when off
 }
 
 export interface SavingsBreakdown {
@@ -148,6 +150,7 @@ export interface SimulationResult {
   pv_economics: PVEconomics | null;
   package_economics: PackageEconomics | null;
   financing?: FinancingResult; // financing hook (only when requested)
+  grid_services?: GridServicesResult; // grid-services hook, absent when off
   sensitivity?: SensitivityAnalysis | null;
   evening_peak_kw: number;
   sizing_hints: string[];
@@ -180,6 +183,7 @@ export interface TenantCatalog {
   languages?: string[]; // >1 entry: widget shows a language toggle
   gdpr?: GdprPublic; // GDPR: only present when the tenant configures it
   financing?: FinancingOffer; // financing hook (only when the tenant offers it)
+  grid_services_offered?: boolean; // grid-services hook, absent when off
 }
 
 export interface LeadContact {

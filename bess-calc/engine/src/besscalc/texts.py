@@ -184,6 +184,39 @@ TEXTS: dict[str, dict[str, str]] = {
             "Besparelsen er den samme beregnede (vejledende) besparelse som ovenfor og er ikke "
             "garanteret; ydelsen på lånet skal betales uanset den faktiske besparelse."
         ),
+        # grid-services hook (besscalc/grid_services.py, opt-in scenario)
+        "gs_not_verified": " (ikke verificeret)",
+        "gs_scenario": (
+            "Netydelser via aggregator er et SCENARIE med stor usikkerhed: indtægten bygger på "
+            "syntetiske kapacitetspriser{verified}, ikke på Energinets markedsdata. Priserne "
+            "svinger kraftigt time for time og er faldet markant, efterhånden som flere batterier "
+            "byder ind — de kan falde yderligere. Indtægten er ikke garanteret og indgår ikke i "
+            "besparelse, tilbagebetalingstid eller nutidsværdi ovenfor."
+        ),
+        "gs_reservation": (
+            "Netydelser – {label}: {reserved_kw} kW ({share_pct} % af batteriets "
+            "effekt) og SoC-båndet {band_low}–{band_high} % reserveres "
+            "i {hours} timer/døgn. Husstandens styring får resten "
+            "({household_kw} kW, {household_kwh} kWh brugbar); den "
+            "mistede besparelse er beregnet med en ekstra simulering af det reducerede batteri."
+        ),
+        "gs_prices": (
+            "Netydelser: kapacitetspris {price_low}–{price_high} kr./MW/time, "
+            "{availability_pct} % tilgængelighed, {owner_pct} % af indtægten "
+            "udbetales til ejeren (resten beholder aggregatoren). Prisfald "
+            "{decline_low_pct} %/år (lav) til {decline_high_pct} %/år (høj) over levetiden."
+        ),
+        "gs_wear": (
+            "Netydelser: ekstra slid fra aktiveringer ({cycles} fulde "
+            "cyklusser/år) er værdisat til ca. {wear} kr./år. Aggregatorens gebyrer, "
+            "bindingsperiode, prækvalifikation, målerkrav og evt. skat af indtægten er ikke "
+            "medregnet."
+        ),
+        "gs_linear": (
+            "Netydelser: tabt husstandsbesparelse er skaleret lineært med andelen af "
+            "reserverede timer (forenkling)."
+        ),
+        "gs_title": "Netydelser via aggregator (scenarie)",
     },
     "en": {
         "disclaimer": (
@@ -357,6 +390,38 @@ TEXTS: dict[str, dict[str, str]] = {
             "The savings are the same calculated (indicative) savings as above and are not "
             "guaranteed; the loan payments are due regardless of the actual savings."
         ),
+        "gs_not_verified": " (not verified)",
+        "gs_scenario": (
+            "Grid services via an aggregator is a SCENARIO with high uncertainty: the revenue is "
+            "based on synthetic capacity prices{verified}, not on Energinet market data. Prices "
+            "fluctuate strongly hour by hour and have fallen markedly as more batteries bid in — "
+            "they may fall further. The revenue is not guaranteed and is not included in the "
+            "savings, payback time or net present value above."
+        ),
+        "gs_reservation": (
+            "Grid services – {label}: {reserved_kw} kW ({share_pct} % of the battery's "
+            "power) and the SoC band {band_low}–{band_high} % are reserved "
+            "for {hours} hours/day. The household control gets the rest "
+            "({household_kw} kW, {household_kwh} kWh usable); the "
+            "lost savings are calculated with an extra simulation of the reduced battery."
+        ),
+        "gs_prices": (
+            "Grid services: capacity price DKK {price_low}–{price_high}/MW/hour, "
+            "{availability_pct} % availability, {owner_pct} % of the revenue "
+            "is paid to the owner (the aggregator keeps the rest). Price decline "
+            "{decline_low_pct} %/year (low) to {decline_high_pct} %/year (high) over the lifetime."
+        ),
+        "gs_wear": (
+            "Grid services: extra wear from activations ({cycles} full "
+            "cycles/year) is valued at approx. DKK {wear}/year. The aggregator's fees, "
+            "binding period, prequalification, metering requirements and any tax on the revenue "
+            "are not included."
+        ),
+        "gs_linear": (
+            "Grid services: lost household savings are scaled linearly with the share of "
+            "reserved hours (simplification)."
+        ),
+        "gs_title": "Grid services via an aggregator (scenario)",
     },
 }
 

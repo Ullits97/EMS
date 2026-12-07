@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from . import ENGINE_VERSION
 from .financing import FinancingResult, FinancingSpec, validate_financing  # financing hook
+from .grid_services_models import GridServicesResult, GridServicesSpec  # grid-services hook
 from .texts import TEXTS
 
 # Hard requirement (SPEC §10): fixed disclaimer, returned in every result.
@@ -122,6 +123,8 @@ class SimulationRequest(BaseModel):
     # --- opt-in feature inputs: each is omitted from dumps (input_echo, cache
     # keys) while None, so requests without them are byte-identical to before.
     financing: FinancingSpec | None = Field(default=None, exclude_if=lambda v: v is None)
+    # grid-services hook: optional aggregator scenario (grid_services.py)
+    grid_services: GridServicesSpec | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def _feature_checks(self) -> SimulationRequest:
@@ -339,3 +342,6 @@ class SimulationResult(BaseModel):
         exclude_if=lambda v: v is None,
         description="Loan vs. savings view; only set when request.financing is given",
     )  # financing hook
+    grid_services: GridServicesResult | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )  # grid-services hook

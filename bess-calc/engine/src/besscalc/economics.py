@@ -17,6 +17,7 @@ from .components.consumption import has_ev, load_split
 from .data import load_defaults, load_reference_meta, load_tariffs, load_taxes
 from .degradation import EOL_SOH, SOH_FLOOR, AgingPath, end_of_life_year
 from .financing import compute_financing  # financing hook
+from .grid_services import with_grid_services  # grid-services hook
 from .models import (
     DegradationSummary,
     PackageEconomics,
@@ -390,6 +391,7 @@ def build_assumptions(
     return assumptions
 
 
+@with_grid_services  # grid-services hook: no-op unless request.grid_services is enabled
 def run_simulation(
     request: SimulationRequest, language: str = DEFAULT_LANGUAGE
 ) -> SimulationResult:

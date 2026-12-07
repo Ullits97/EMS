@@ -51,6 +51,10 @@ financing:
   partner_name: "Demo Finans A/S"
   partner_text_da: "Finansiering formidles af Demo Finans A/S og kræver kreditgodkendelse."
 
+# Optional: show the "Tilmeld netydelser (aggregator)" scenario in the widget
+# (synthetic reserve-price assumptions, see engine config/grid_services.yaml).
+# grid_services_offered: true
+
 products:
   - name: "Kompakt 5 kWh"
     capacity_kwh: 5.0

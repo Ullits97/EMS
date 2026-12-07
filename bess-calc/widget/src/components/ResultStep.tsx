@@ -37,6 +37,7 @@ import type { InputValues } from "./InputStep";
 import type { GdprPublic, LeadConsent } from "../gdprTypes"; // GDPR
 import { FinancingSection } from "./FinancingSection"; // financing hook
 import type { FinancingOffer } from "../financingTypes"; // financing hook
+import { GridServicesCard } from "./GridServicesCard"; // grid-services hook
 
 interface Alternative {
   product: BatterySpec;
@@ -194,6 +195,18 @@ export function ResultStep({
           <span>{hint}</span>
         </div>
       ))}
+
+      {result.grid_services ? ( // grid-services hook
+        <>
+          <h3 className="bc-section-title">{t.gridServices.title}</h3>
+          <GridServicesCard
+            gridServices={result.grid_services}
+            strategy="price_optimized"
+            powerKw={battery.power_kw}
+            lifetimeYears={lifetime}
+          />
+        </>
+      ) : null}
 
       <h3 className="bc-section-title">{t.secWorked}</h3>
       <WorkedExample strategy={strategyB} />

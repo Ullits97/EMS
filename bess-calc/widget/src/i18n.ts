@@ -414,6 +414,34 @@ const da = {
     colCumulative: "Akkumuleret (kr.)*",
     cumulativeNote: "* Akkumuleret netto: besparelser minus ydelser og udbetaling.",
   },
+
+  // Grid services via aggregator (opt-in per tenant: `grid_services_offered`)
+  gridServices: {
+    legend: "Netydelser (valgfrit)",
+    optIn: "Tilmeld netydelser (aggregator)",
+    explain:
+      "En aggregator kan samle mange hjemmebatterier og sælge dem som reserve til Energinet (fx FCR-D), og du får en andel af betalingen. Til gengæld reserveres en del af batteriets effekt og opladning, så det sparer lidt mindre på din elregning. Indtægten er meget usikker, og priserne har været faldende — vi viser den som et separat interval, der ikke indregnes i batteriets besparelse og tilbagebetalingstid.",
+    title: "Netydelser via aggregator (scenarie)",
+    warning: (verified: boolean) =>
+      `Scenarie med stor usikkerhed. Priserne på netydelser svinger kraftigt og er faldet, efterhånden som flere batterier byder ind${verified ? "" : "; beregningen bygger på syntetiske antagelser (ikke verificeret)"}. Beløbet er ikke garanteret og indgår ikke i besparelsen ovenfor.`,
+    netAvg: (years: number) => `Netto ekstra pr. år med netydelser (gns. over ${years} år)`,
+    reservation: (
+      label: string,
+      reservedKw: string,
+      powerKw: string,
+      bandLow: string,
+      bandHigh: string,
+      hhKw: string,
+      hhKwh: string,
+    ) =>
+      `${label}: ${reservedKw} af ${powerKw} kW og opladningsniveauet ${bandLow}–${bandHigh} % reserveres til aggregatoren; din styring bruger resten (${hhKw} kW, ${hhKwh} kWh).`,
+    payoutYear1: (ownerPct: string) => `Udbetaling fra aggregator, år 1 (${ownerPct} % til dig)`,
+    payoutAvg: "Udbetaling, gns. pr. år med faldende priser",
+    lostSavings: "− Mistet besparelse på elregningen (gns. pr. år)",
+    wear: "− Ekstra slid på batteriet (pr. år)",
+    netTotal: "= Netto ekstra pr. år",
+    signedRange: (low: string, high: string) => `${low} til ${high} kr./år`,
+  },
 };
 
 export type Dict = typeof da;
@@ -789,6 +817,25 @@ const en: Dict = {
     colSavings: "Savings (DKK)",
     colCumulative: "Cumulative (DKK)*",
     cumulativeNote: "* Cumulative net: savings minus payments and down payment.",
+  },
+
+  gridServices: {
+    legend: "Grid services (optional)",
+    optIn: "Sign up for grid services (aggregator)",
+    explain:
+      "An aggregator can pool many home batteries and sell them as reserve capacity to Energinet (e.g. FCR-D), and you receive a share of the payment. In return, part of the battery's power and charge is reserved, so it saves a little less on your electricity bill. The revenue is very uncertain and prices have been falling — we show it as a separate interval that is not included in the battery's savings and payback time.",
+    title: "Grid services via an aggregator (scenario)",
+    warning: (verified) =>
+      `Scenario with high uncertainty. Prices for grid services fluctuate strongly and have fallen as more batteries bid in${verified ? "" : "; the calculation is based on synthetic assumptions (not verified)"}. The amount is not guaranteed and is not included in the savings above.`,
+    netAvg: (years) => `Net extra per year with grid services (average over ${years} years)`,
+    reservation: (label, reservedKw, powerKw, bandLow, bandHigh, hhKw, hhKwh) =>
+      `${label}: ${reservedKw} of ${powerKw} kW and the charge level ${bandLow}–${bandHigh} % are reserved for the aggregator; your control uses the rest (${hhKw} kW, ${hhKwh} kWh).`,
+    payoutYear1: (ownerPct) => `Payout from the aggregator, year 1 (${ownerPct} % to you)`,
+    payoutAvg: "Payout, average per year with falling prices",
+    lostSavings: "− Lost savings on the electricity bill (average per year)",
+    wear: "− Extra battery wear (per year)",
+    netTotal: "= Net extra per year",
+    signedRange: (low, high) => `DKK ${low} to ${high}/year`,
   },
 };
 

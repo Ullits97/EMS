@@ -177,6 +177,8 @@ class TenantConfig(BaseModel):
     privacy_policy_url: str | None = Field(default=None, max_length=2048)
     # financing hook: public loan-example defaults (api/financing_config.py)
     financing: FinancingOffer | None = None
+    # grid-services hook: offer the aggregator scenario opt-in in the widget
+    grid_services_offered: bool = False
 
     @field_validator("allowed_origins")
     @classmethod

@@ -4,6 +4,7 @@ import { useT } from "../i18n";
 import { DSOS, lookupPostcode, resolveSite } from "../postcode";
 import type { BatterySpec, EvCharging, PVProduct } from "../types";
 import { InfoTooltip } from "./InfoTooltip";
+import { GridServicesOptIn } from "./GridServicesOptIn"; // grid-services hook
 
 export interface InputValues {
   postcode: number;
@@ -18,6 +19,7 @@ export interface InputValues {
   pvName?: string; // product name or "auto"; undefined in free-form fallback mode
   batteryName: string; // product name or "auto"
   batteryPriceDkk?: number; // override; only meaningful when batteryName !== "auto"
+  gridServices?: boolean; // grid-services hook: opted in to the aggregator scenario
 }
 
 interface Props {
@@ -26,6 +28,7 @@ interface Props {
   onSubmit: (values: InputValues) => void;
   /** Prefill, e.g. restored from a shared link or a previous submit. */
   initialValues?: InputValues | null;
+  gridServicesOffered?: boolean; // grid-services hook (tenant grid_services_offered)
 }
 
 type FieldId = "postcode" | "kwh" | "kwp" | "pvPrice" | "batteryPrice";
@@ -59,8 +62,15 @@ function presetFor(v: InputValues): { index: number; customKwh: string } {
   return { index: sameProfile >= 0 ? sameProfile : 1, customKwh: String(v.annualKwh) };
 }
 
-export function InputStep({ products, pvProducts, onSubmit, initialValues: init }: Props) {
+export function InputStep({
+  products,
+  pvProducts,
+  onSubmit,
+  initialValues: init,
+  gridServicesOffered, // grid-services hook
+}: Props) {
   const t = useT();
+  const [gridServices, setGridServices] = useState(Boolean(init?.gridServices)); // grid-services hook
   const catalogPv = pvProducts.length > 0;
   const initPreset = init ? presetFor(init) : { index: 1, customKwh: "" };
   const initBattery = init ? products.find((p) => p.name === init.batteryName) : undefined;
@@ -173,6 +183,7 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
       pvName: hasPv && catalogPv ? pvName : undefined,
       batteryName,
       batteryPriceDkk: batteryPriceValue,
+      ...(gridServicesOffered && gridServices ? { gridServices: true } : {}), // grid-services hook
     });
   }
 
@@ -496,6 +507,10 @@ export function InputStep({ products, pvProducts, onSubmit, initialValues: init 
           </div>
         ) : null}
       </fieldset>
+
+      {gridServicesOffered ? ( // grid-services hook
+        <GridServicesOptIn checked={gridServices} onChange={setGridServices} />
+      ) : null}
 
       <button className="bc-button" type="submit">
         {t.submit}

@@ -96,6 +96,7 @@ KNOWN_TOP_KEYS = {
     "gdpr",  # GDPR: require_consent / retention_days (api/gdpr.py)
     "privacy_policy_url",  # GDPR: linked from the consent checkbox
     "financing",  # financing: loan example defaults (api/financing_config.py)
+    "grid_services_offered",  # grid services: aggregator scenario opt-in
 }
 # api_key (plain text) is still accepted by the API for backwards
 # compatibility but flagged: committed config should hold api_key_sha256

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFunnelAnalytics } from "./analytics"; // observability hook
+import { gridServicesRequest } from "./gridServices"; // grid-services hook
 import { ApiClient, errorMessage } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
@@ -282,8 +283,15 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
 
       // Sensitivity roughly doubles runtime, so only the shown combination
       // gets it (one extra run); fall back to the plain result on failure.
+      // grid-services hook: only the shown combination carries the opt-in
+      // scenario (it doubles the run), never the sizing sweep.
+      const gs = gridServicesRequest(values.gridServices);
       const detailed = await client
-        .simulate(buildRequest(values, best.battery, best.pv.spec), true, language)
+        .simulate(
+          { ...buildRequest(values, best.battery, best.pv.spec), ...(gs ? { grid_services: gs } : {}) },
+          true,
+          language,
+        )
         .catch(() => best.result);
 
       setAnnouncement(resultAnnouncement(detailed, best.battery, tl));
@@ -383,6 +391,7 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
             pvProducts={catalog.pv_products}
             initialValues={lastValues}
             onSubmit={(values) => onSubmit(values)}
+            gridServicesOffered={catalog.grid_services_offered} // grid-services hook
           />
         </div>
       ) : null}
