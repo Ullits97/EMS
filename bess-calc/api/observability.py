@@ -347,7 +347,15 @@ _CLIENT_SALT = secrets.token_bytes(16)  # per process; keys are never stored
 
 
 def _client_key(request: Request) -> str:
-    host = request.client.host if request.client else ""
+    from .main import client_ip  # lazy: main imports this module
+
+    # Proxy-aware like every other limiter: behind a reverse proxy all
+    # visitors used to share one 60/min bucket.
+    settings = getattr(request.app.state, "settings", None)
+    if settings is not None:
+        host = client_ip(request, settings)
+    else:
+        host = request.client.host if request.client else ""
     return hashlib.sha256(_CLIENT_SALT + host.encode()).hexdigest()[:16]
 
 

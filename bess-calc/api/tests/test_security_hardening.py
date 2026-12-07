@@ -324,3 +324,26 @@ def test_s9_concurrency_cap_is_off_by_default(monkeypatch):
     assert max_concurrent_sims() == 0
     monkeypatch.setenv("BESSCALC_MAX_CONCURRENT_SIMS", "4")
     assert max_concurrent_sims() == 4
+
+
+# --- S10: analytics event limiter keyed on the real client IP -----------------
+
+
+def test_s10_event_limiter_uses_forwarded_client_ip(tmp_path, monkeypatch):
+    from api import observability
+
+    demo = (tenant_config.TENANTS_DIR / "demo.yaml").read_text(encoding="utf-8")
+    (tmp_path / "insight.yaml").write_text("analytics: true\n" + demo, encoding="utf-8")
+    monkeypatch.setenv("BESSCALC_TENANTS_DIR", str(tmp_path))
+    monkeypatch.setenv("BESSCALC_ANALYTICS_DB", str(tmp_path / "analytics.db"))
+    monkeypatch.setattr(observability, "EVENTS_PER_CLIENT", observability.FixedWindowLimiter(2))
+    tenant_config.load_tenant_config.cache_clear()
+    client = TestClient(create_app(Settings(trust_proxy_headers=True)))
+    url = "/api/v1/tenants/insight/events"
+
+    def post(ip):
+        return client.post(url, json={"event": "widget_loaded"}, headers={"X-Forwarded-For": ip})
+
+    assert [post("203.0.113.1").status_code for _ in range(3)] == [204, 204, 429]
+    assert post("203.0.113.2").status_code == 204  # other visitor, own bucket
+    tenant_config.load_tenant_config.cache_clear()
