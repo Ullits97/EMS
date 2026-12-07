@@ -1,0 +1,85 @@
+# Test-only tenant for widget/e2e/usability-personas.e2e.cjs: every opt-in
+# feature switched on (incl. advanced mode, GDPR consent and meter upload).
+# Fictional installer; never deployed (lives outside api/tenants/).
+branding:
+  name: Solvarme Fyn ApS
+  logo_url: ''
+  primary_color: '#b4500f'
+  secondary_color: '#5a2a08'
+  contact_phone: +45 70 12 34 56
+  contact_email: kontakt@example.test
+  cta_text: Få et gratis tilbud
+  cta_url: mailto:kontakt@example.test?subject=Tilbud%20på%20batteri%20og%20solceller
+default_language: da
+languages:
+- da
+- en
+leads:
+  notify_email: leads@example.test
+  api_key_env: BESSCALC_LEADS_KEY_ALL
+allowed_origins: []
+financing:
+  offered: true
+  default_interest_rate_pct: 6.95
+  terms_years:
+  - 5
+  - 10
+  - 15
+  default_term_years: 10
+  default_down_payment_pct: 0
+  establishment_fee_dkk: 1500
+  partner_name: Demo Finans A/S
+  partner_text_da: Finansiering formidles af Demo Finans A/S og kræver kreditgodkendelse.
+size_comparison: true
+products:
+- name: Kompakt 5 kWh
+  capacity_kwh: 5.0
+  power_kw: 3.0
+  roundtrip_efficiency: 0.93
+  depth_of_discharge: 0.9
+  calendar_degradation_pct_yr: 1.5
+  cycle_life: 6000
+  lifetime_years: 15
+  price_dkk_installed: 32000
+- name: Standard 10 kWh
+  capacity_kwh: 10.0
+  power_kw: 5.0
+  roundtrip_efficiency: 0.92
+  depth_of_discharge: 0.9
+  calendar_degradation_pct_yr: 1.5
+  cycle_life: 6000
+  lifetime_years: 15
+  price_dkk_installed: 52000
+- name: Stor 15 kWh
+  capacity_kwh: 15.0
+  power_kw: 7.5
+  roundtrip_efficiency: 0.92
+  depth_of_discharge: 0.9
+  calendar_degradation_pct_yr: 1.5
+  cycle_life: 6000
+  lifetime_years: 15
+  price_dkk_installed: 72000
+pv_products:
+- name: Lille anlæg
+  kwp: 4.0
+  price_dkk_installed: 40000
+- name: Mellem anlæg
+  kwp: 6.0
+  price_dkk_installed: 54000
+- name: Stort anlæg
+  kwp: 9.0
+  price_dkk_installed: 78000
+privacy_policy_url: https://example.test/privatliv
+gdpr:
+  require_consent: true
+  retention_days: 365
+grid_services_offered: true
+capacity_tariff_scenarios: true
+meter_data_upload: true
+day_view: true
+flex_alternatives: true
+optimal_dispatch: true
+analytics: true
+advanced_mode:
+  enabled: true
+  key_env: BESSCALC_ALL_INSTALLER_KEY

@@ -719,3 +719,18 @@ nothing changes for tenants/requests that don't ask for it.
 - Benchmark: `PYTHONPATH=engine/src python engine/tests/bench_optimal.py`.
 - Cost: adds ~2 s per request on a loaded 4-core machine (4 exact years +
   perfect-foresight reference; other years interpolated). No new dependencies.
+
+## Optional: usability persona review
+
+`docs/usability-review.md` records a five-persona heuristic test of the
+widget (findings by severity, fixes, open decisions). The fixes are small
+widget-only presentation changes (marked `// usability hook`) and need no
+configuration; API requests and responses are unchanged. To re-run the
+persona walkthrough against the all-features test tenant:
+
+```bash
+BESSCALC_TENANTS_DIR=widget/e2e/usability-tenants \
+BESSCALC_INSTALLER_SECRET=local-secret BESSCALC_ALL_INSTALLER_KEY=installer-key-1234 \
+PYTHONPATH=engine/src uvicorn api.main:app --port 8940
+API=http://localhost:8940 node widget/e2e/usability-personas.e2e.cjs
+```
