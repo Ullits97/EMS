@@ -29,7 +29,7 @@ from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
 
 from .leads import LeadCreate, LeadSummary, create_lead, list_leads
 from .notifications import send_lead_notification
-from .simcache import cached_simulation  # opt-in result cache
+from .simcache import cached_simulation  # result cache (BESSCALC_SIM_CACHE_SIZE=0 disables)
 
 TENANTS_DIR = Path(__file__).parent / "tenants"
 WIDGET_DIST = Path(__file__).parent.parent / "widget" / "dist"

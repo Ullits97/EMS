@@ -1,4 +1,4 @@
-"""Opt-in in-memory cache of simulation results.
+"""In-memory cache of simulation results (on by default).
 
 The engine is deterministic, so a result is fully determined by the
 normalized request, the engine version and the bundled config + reference
@@ -6,8 +6,8 @@ data. The cache key covers all of them plus the tenant id; the data
 fingerprint uses (name, size, mtime) of every config/data file so a
 re-ingest or config edit invalidates cached results without a restart.
 
-Off by default. Enable with env vars (read once, on first use):
-    BESSCALC_SIM_CACHE_SIZE   max number of cached results (default 0 = off)
+On by default (512 entries). Configure with env vars (read once, on first use):
+    BESSCALC_SIM_CACHE_SIZE   max number of cached results (default 512; 0 = off)
     BESSCALC_SIM_CACHE_TTL_S  seconds an entry stays valid (default 3600; 0 = no expiry)
 
 Cached values are the SimulationResult objects returned by the engine, so a
@@ -32,6 +32,7 @@ from besscalc.models import SimulationRequest, SimulationResult
 
 SIZE_ENV = "BESSCALC_SIM_CACHE_SIZE"
 TTL_ENV = "BESSCALC_SIM_CACHE_TTL_S"
+DEFAULT_SIZE = 512
 DEFAULT_TTL_S = 3600.0
 
 
@@ -130,7 +131,7 @@ def _env_number(name: str, default: float) -> float:
 
 def cache_from_env() -> SimulationCache:
     return SimulationCache(
-        maxsize=int(_env_number(SIZE_ENV, 0)),
+        maxsize=int(_env_number(SIZE_ENV, DEFAULT_SIZE)),
         ttl_s=_env_number(TTL_ENV, DEFAULT_TTL_S),
     )
 

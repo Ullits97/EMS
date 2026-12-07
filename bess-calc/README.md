@@ -183,13 +183,13 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
 
-## Optional: simulation result cache
+## Simulation result cache
 
 The engine is deterministic, so the API can keep recent `POST /api/v1/simulate`
 results in memory and answer repeated identical calculations in a few ms
-instead of ~1 s. Off by default; enable with env vars:
+instead of ~1 s. On by default; configure with env vars:
 
-- `BESSCALC_SIM_CACHE_SIZE` — max cached results per process (default `0` = off), e.g. `512`.
+- `BESSCALC_SIM_CACHE_SIZE` — max cached results per process (default `512`; `0` = off).
 - `BESSCALC_SIM_CACHE_TTL_S` — entry lifetime in seconds (default `3600`; `0` = no expiry).
 
 The key is the normalized request (defaults filled in, key order ignored) +

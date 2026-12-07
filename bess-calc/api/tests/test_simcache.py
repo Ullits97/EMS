@@ -1,4 +1,4 @@
-"""Opt-in simulation result cache (api/simcache.py)."""
+"""Simulation result cache (api/simcache.py), on by default."""
 
 import copy
 import os
@@ -49,8 +49,19 @@ def _variant(**battery) -> dict:
 # --- behaviour through the API ----------------------------------------------------
 
 
-def test_off_by_default(monkeypatch, counted):
+def test_on_by_default(monkeypatch, counted):
     monkeypatch.delenv(simcache.SIZE_ENV, raising=False)
+    monkeypatch.delenv(simcache.TTL_ENV, raising=False)
+    client.post("/api/v1/simulate", json=VALID_BODY)
+    client.post("/api/v1/simulate", json=VALID_BODY)
+    assert len(counted) == 1  # second identical call served from the cache
+    stats = simcache.get_cache().stats()
+    assert (stats["maxsize"], stats["ttl_s"]) == (512, simcache.DEFAULT_TTL_S)
+    assert (stats["hits"], stats["misses"], stats["size"]) == (1, 1, 1)
+
+
+def test_disabled_with_zero_size(monkeypatch, counted):
+    monkeypatch.setenv(simcache.SIZE_ENV, "0")
     client.post("/api/v1/simulate", json=VALID_BODY)
     client.post("/api/v1/simulate", json=VALID_BODY)
     assert len(counted) == 2
@@ -58,7 +69,7 @@ def test_off_by_default(monkeypatch, counted):
 
 
 def test_miss_and_hit_are_byte_identical_to_uncached(monkeypatch, counted):
-    monkeypatch.delenv(simcache.SIZE_ENV, raising=False)
+    monkeypatch.setenv(simcache.SIZE_ENV, "0")
     uncached = client.post("/api/v1/simulate", json=VALID_BODY)
     assert uncached.status_code == 200
 
@@ -178,7 +189,11 @@ def test_env_config(monkeypatch):
     monkeypatch.setenv(simcache.SIZE_ENV, "nonsense")
     monkeypatch.delenv(simcache.TTL_ENV)
     c = simcache.cache_from_env()
-    assert (c.maxsize, c.ttl_s, c.enabled) == (0, simcache.DEFAULT_TTL_S, False)
+    assert (c.maxsize, c.ttl_s, c.enabled) == (512, simcache.DEFAULT_TTL_S, True)
+    monkeypatch.delenv(simcache.SIZE_ENV)
+    assert simcache.cache_from_env().maxsize == simcache.DEFAULT_SIZE == 512
+    monkeypatch.setenv(simcache.SIZE_ENV, "0")
+    assert not simcache.cache_from_env().enabled
 
 
 def test_concurrent_access_respects_maxsize():
