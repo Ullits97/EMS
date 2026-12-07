@@ -719,3 +719,28 @@ nothing changes for tenants/requests that don't ask for it.
 - Benchmark: `PYTHONPATH=engine/src python engine/tests/bench_optimal.py`.
 - Cost: adds ~2 s per request on a loaded 4-core machine (4 exact years +
   perfect-foresight reference; other years interpolated). No new dependencies.
+
+## Optional: end-to-end browser tests
+
+A Playwright suite in `e2e/` drives the real widget against a locally started
+API. It starts `uvicorn api.main:app` itself (port `E2E_PORT`, default 8880)
+with two test tenants from `e2e/tenants/` — `e2e-plain` (every optional
+feature off) and `e2e-full` (every feature on, incl. GDPR consent, meter data
+upload and installer mode) — and throwaway leads/analytics databases. Nothing
+in `api/tenants/` or `data/` is touched.
+
+```bash
+cd e2e && npm ci
+npx playwright install chromium        # once, if no browser is installed
+npx playwright test --trace off        # all projects
+npx playwright test --project desktop-da -g share   # a subset
+```
+
+Every spec runs in four projects (desktop 1280 px / mobile Pixel 5 × Danish /
+English) and covers: input → result → lead submission (read back through the
+leads API), the report dialog and print stylesheet, the share-link round trip,
+installer login to the "Avanceret" tab, Eloverblik CSV upload, that the plain
+tenant shows no optional sections, axe-core WCAG 2.1 A/AA scans and a
+no-horizontal-scroll check on every screen. The `e2e` job in
+`.github/workflows/bess-calc.yml` runs it in CI. `PYTHON` picks the
+interpreter, `E2E_WORKERS` the number of parallel browsers.

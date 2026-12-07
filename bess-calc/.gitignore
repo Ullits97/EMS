@@ -18,3 +18,8 @@ widget/dist/*
 
 # Built static demo (python standalone/build.py) — regenerated, never committed.
 standalone/dist/
+
+# Playwright e2e output
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/

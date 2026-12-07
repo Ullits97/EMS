@@ -1,0 +1,65 @@
+# E2E test tenant: every optional feature ON.
+# Loaded only by the Playwright suite (BESSCALC_TENANTS_DIR=e2e/tenants).
+branding:
+  name: "Fuld Test Energi"
+  logo_url: ""
+  primary_color: "#1d7a5f"
+  secondary_color: "#123f31"
+  contact_phone: "+45 70 00 00 02"
+  contact_email: "kontakt@full.example"
+  cta_text: "Få et tilbud"
+  cta_url: "mailto:kontakt@full.example"
+
+default_language: da
+languages: [da, en]
+
+leads:
+  notify_email: "leads@full.example"
+  api_key_env: "BESSCALC_E2E_LEADS_KEY"
+
+analytics: true
+privacy_policy_url: "https://full.example/privatliv"
+gdpr:
+  require_consent: true
+  retention_days: 365
+financing:
+  offered: true
+  default_interest_rate_pct: 6.95
+  terms_years: [5, 10, 15]
+  establishment_fee_dkk: 1500
+  partner_name: "Test Finans A/S"
+grid_services_offered: true
+size_comparison: true
+capacity_tariff_scenarios: true
+meter_data_upload: true
+day_view: true
+flex_alternatives: true
+optimal_dispatch: true
+advanced_mode:
+  enabled: true
+  key_env: "BESSCALC_E2E_INSTALLER_KEY"
+
+products:
+  - name: "Kompakt 5 kWh"
+    capacity_kwh: 5.0
+    power_kw: 3.0
+    roundtrip_efficiency: 0.93
+    depth_of_discharge: 0.90
+    calendar_degradation_pct_yr: 1.5
+    cycle_life: 6000
+    lifetime_years: 15
+    price_dkk_installed: 32000
+  - name: "Standard 10 kWh"
+    capacity_kwh: 10.0
+    power_kw: 5.0
+    roundtrip_efficiency: 0.92
+    depth_of_discharge: 0.90
+    calendar_degradation_pct_yr: 1.5
+    cycle_life: 6000
+    lifetime_years: 15
+    price_dkk_installed: 52000
+
+pv_products:
+  - name: "Mellem anlæg"
+    kwp: 6.0
+    price_dkk_installed: 54000
