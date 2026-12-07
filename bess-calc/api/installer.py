@@ -52,6 +52,12 @@ MSG_NOT_ENABLED = "Installatørtilstand er ikke aktiveret for denne forhandler."
 MSG_NO_SECRET = (
     f"Installatørtilstand er slået fra på serveren (miljøvariablen {SECRET_ENV} er ikke sat)."
 )
+MIN_SECRET_LENGTH = 16
+MIN_KEY_LENGTH = 16
+MSG_WEAK_SECRET = (
+    f"Installatørtilstand er slået fra på serveren ({SECRET_ENV} er kortere end "
+    f"{MIN_SECRET_LENGTH} tegn)."
+)
 MSG_NO_KEY = "Installatørtilstand mangler en nøgle i serverens konfiguration."
 MSG_WRONG_KEY = "Forkert installatørnøgle."
 MSG_RATE_LIMIT = "For mange forkerte forsøg. Prøv igen om lidt."
@@ -90,7 +96,9 @@ class AdvancedModeConfig(BaseModel):
         """Hex sha256 of the configured key, from key_sha256 or key_env."""
         if self.key_sha256:
             return self.key_sha256
-        if self.key_env and os.environ.get(self.key_env):
+        # Same rule as the leads key: env keys shorter than 16 chars disable
+        # access (verify is only rate-limited per IP, so short keys are guessable).
+        if self.key_env and len(os.environ.get(self.key_env, "")) >= MIN_KEY_LENGTH:
             return hashlib.sha256(os.environ[self.key_env].encode("utf-8")).hexdigest()
         return None
 
@@ -111,8 +119,10 @@ class InstallerStatus(BaseModel):
 
 
 def _secret() -> bytes | None:
+    """Signing secret, or None when unset or too short to resist guessing
+    (a guessed secret lets anyone mint tokens for every tenant)."""
     value = os.environ.get(SECRET_ENV, "")
-    return value.encode("utf-8") if value else None
+    return value.encode("utf-8") if len(value) >= MIN_SECRET_LENGTH else None
 
 
 def _cfg(tenant) -> AdvancedModeConfig:
@@ -124,7 +134,8 @@ def status_for(tenant) -> InstallerStatus:
     if not cfg.enabled:
         return InstallerStatus(enabled=False, available=False, message=MSG_NOT_ENABLED)
     if _secret() is None:
-        return InstallerStatus(enabled=True, available=False, message=MSG_NO_SECRET)
+        message = MSG_WEAK_SECRET if os.environ.get(SECRET_ENV) else MSG_NO_SECRET
+        return InstallerStatus(enabled=True, available=False, message=message)
     if cfg.expected_digest() is None:
         return InstallerStatus(enabled=True, available=False, message=MSG_NO_KEY)
     return InstallerStatus(enabled=True, available=True)

@@ -129,8 +129,10 @@ Serveren skal have en hemmelighed til at signere adgangsbeviser:
 export BESSCALC_INSTALLER_SECRET="$(openssl rand -hex 32)"
 ```
 
-Er `BESSCALC_INSTALLER_SECRET` ikke sat, er installatørtilstanden slået fra,
-og beregneren viser en tydelig besked. Læg aldrig en nøgle i klartekst i
+Er `BESSCALC_INSTALLER_SECRET` ikke sat (eller kortere end 16 tegn), er
+installatørtilstanden slået fra, og beregneren viser en tydelig besked. En
+nøgle fra `key_env` skal også være mindst 16 tegn; ellers er tilstanden ikke
+tilgængelig. Læg aldrig en nøgle i klartekst i
 repoet; lav hash'en med fx
 `printf '%s' 'min-nøgle' | sha256sum`.
 

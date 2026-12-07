@@ -105,3 +105,24 @@ def test_s2_malformed_installer_token_is_rejected_cleanly(advanced_tenant, token
         headers={"X-Installer-Token": token.encode("utf-8")},  # raw non-ASCII bytes
     )
     assert resp.status_code == 403
+
+
+# --- S3: minimum length for the installer key and signing secret --------------
+
+
+def test_s3_short_installer_key_disables_verify(advanced_tenant, monkeypatch):
+    monkeypatch.setenv("BESSCALC_HARDENING_INSTALLER_KEY", "1234")
+    client = TestClient(create_app(Settings()))
+    status = client.get(f"/api/v1/tenants/{TENANT}/installer").json()
+    assert status["available"] is False and status["message"] == installer.MSG_NO_KEY
+    assert _verify(client, "1234").status_code == 503
+
+
+def test_s3_short_secret_disables_tokens(advanced_tenant, monkeypatch):
+    monkeypatch.setenv(installer.SECRET_ENV, "short")
+    client = TestClient(create_app(Settings()))
+    status = client.get(f"/api/v1/tenants/{TENANT}/installer").json()
+    assert status["available"] is False and status["message"] == installer.MSG_WEAK_SECRET
+    assert _verify(client, INSTALLER_KEY).status_code == 503
+    with pytest.raises(Exception):
+        installer.issue_token(TENANT)
