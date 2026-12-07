@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ApiClient } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
+import { InstallerArea, InstallerLink, useInstallerMode } from "./components/InstallerArea"; // advanced-mode hook
 import { ResultStep } from "./components/ResultStep";
 import { mapPostcode } from "./postcode";
 import type {
@@ -122,6 +123,7 @@ export function App({ tenantId, apiBase }: Props) {
   const [catalog, setCatalog] = useState<TenantCatalog | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ step: "input" });
+  const installer = useInstallerMode(apiBase, tenantId); // advanced-mode hook
 
   useEffect(() => {
     client
@@ -196,6 +198,7 @@ export function App({ tenantId, apiBase }: Props) {
           </p>
         </div>
       </header>
+      <InstallerArea installer={installer} catalog={catalog} /* advanced-mode hook */ />
 
       {catalogError ? (
         <p className="bc-error">Kunne ikke kontakte beregningstjenesten: {catalogError}</p>
@@ -239,6 +242,7 @@ export function App({ tenantId, apiBase }: Props) {
           onBack={() => setPhase({ step: "input" })}
         />
       ) : null}
+      <InstallerLink installer={installer} /* advanced-mode hook */ />
     </div>
   );
 }

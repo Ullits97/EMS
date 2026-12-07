@@ -297,7 +297,12 @@ def assumption_lines(adv: AdvancedOverrides, ctx: "AdvancedContext") -> list[str
         else:
             group, name = p.key.split(".", 1)
             phrase = _LABELS[(group, name)][1]
-        lines.append(f"Avanceret: {phrase} sat til {_fmt_value(p.value, p.unit)}.")
+        text = _fmt_value(p.value, p.unit)
+        if isinstance(p.value, bool):
+            lines.append(f"Avanceret: {phrase}: {text}.")
+        else:
+            end = "" if text.endswith(".") else "."
+            lines.append(f"Avanceret: {phrase} sat til {text}{end}")
     lines.extend(ctx.notes)
     return lines
 
