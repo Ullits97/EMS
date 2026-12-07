@@ -110,6 +110,37 @@ widget bundle built from source in a Node stage. Lead captures go to
 `/app/var/leads.db` (`BESSCALC_LEADS_DB`); mount a volume there to keep them.
 Override the reference data with `BESSCALC_DATA_DIR` plus a mounted volume.
 
+## Standalone browser demo (no server)
+
+`standalone/` is a serverless version of the demo for sharing as a static
+page: the unchanged `widget/dist/widget.js` runs against a fetch shim
+(`standalone/shim.js`) that answers every API call the widget makes
+(`/catalog`, `/simulate`, `POST`/`GET /leads`) in-page, using a JavaScript
+port of the engine (`standalone/engine.js`).
+
+```bash
+cd widget && npm run build && cd ..      # only if widget source changed
+python standalone/build.py               # -> standalone/dist/ (gitignored, ~4.7 MB)
+python -m http.server 8000 -d standalone/dist   # open http://localhost:8000/
+```
+
+- `build.py` exports the reference data and config through the engine's own
+  loaders (`reference.json` = config + tenant catalog, `reference-data.json` =
+  Float64 arrays as base64, since some static hosts refuse `.bin` files) and
+  copies the page, engine, shim and widget bundle. `--tenant <id>` picks
+  another `api/tenants/<id>.yaml`; `--out` another folder.
+- Publish by uploading the folder's six files to any static host (GitHub
+  Pages, Netlify, S3, a claude.ai artifact with the data files as supporting
+  files). It must be served over HTTP(S); `file://` blocks the data fetches.
+- Leads are kept in memory in the browser tab only; the page says so in
+  Danish next to the lead form and lists them in a "Demo-indbakke". Nothing
+  is sent anywhere. `GET /leads` in the shim takes `X-Leads-Key: demo`.
+- The JS engine must stay in lockstep with `besscalc`:
+  `engine/tests/test_standalone_parity.py` runs it under Node on the golden
+  cases, edge cases and seeded random configs and compares every result
+  field with the Python engine (1e-9 relative, 1e-6 absolute near zero;
+  skipped without `node`; `BESSCALC_PARITY_RANDOM=25` for a wider sweep). Port any engine change to `engine.js` in the same commit.
+
 ## Layout
 
 ```
@@ -118,6 +149,7 @@ data/        reference-year Parquets (committed) + raw downloads (ignored) + lea
 ingestion/   one-off data-fetch/build scripts (runtime never calls the network)
 api/         FastAPI app + per-tenant YAML config (api/tenants/<id>.yaml)
 widget/      React 18 + Vite embeddable widget + embed/demo.html
+standalone/  serverless browser demo: JS engine port, fetch shim, build script
 ```
 
 ## Multi-tenant

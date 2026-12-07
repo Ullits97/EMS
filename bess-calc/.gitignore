@@ -12,3 +12,6 @@ widget/node_modules/
 !widget/dist/
 widget/dist/*
 !widget/dist/widget.js
+
+# Built static demo (python standalone/build.py) — regenerated, never committed.
+standalone/dist/
