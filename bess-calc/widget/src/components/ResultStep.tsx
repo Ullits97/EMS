@@ -263,7 +263,12 @@ export function ResultStep({
       ) : null}
 
       <h3 className="bc-section-title">Standard vs. prisoptimeret styring</h3>
-      <div className="bc-table-wrap">
+      <div
+        className="bc-table-wrap"
+        tabIndex={0}
+        role="region"
+        aria-label="Standard vs. prisoptimeret styring"
+      >
         <table className="bc-table">
           <thead>
             <tr>

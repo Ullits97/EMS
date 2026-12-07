@@ -118,9 +118,6 @@ export async function expectNoA11yViolations(
   const results = await new AxeBuilder({ page })
     .include(include)
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-    // Known issue on main, fixed in the next commit: the result tables'
-    // horizontal scroll containers cannot be reached by keyboard.
-    .disableRules(["scrollable-region-focusable"])
     .analyze();
   const summary = results.violations.map(
     (v) =>

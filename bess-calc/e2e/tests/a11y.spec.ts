@@ -49,6 +49,20 @@ test("accessibility and layout of input, result and lead screens", async ({ page
   await expectNoA11yViolations(page, "result");
   await expectNoHorizontalScroll(page, "result");
 
+  // Wide tables scroll inside their own region; keyboard users must be able
+  // to focus that region to scroll it (WCAG 2.1.1).
+  const regions = page.locator(".bc-table-wrap");
+  await expect(regions).toHaveCount(4);
+  for (const region of await regions.all()) {
+    await expect(region).toHaveAttribute("tabindex", "0");
+    await expect(region).toHaveRole("region");
+    await expect(region).toHaveAccessibleName(/\S/);
+  }
+  await regions.first().focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(regions.first()).toBeFocused();
+
   await page.locator("#bc-lead-email").fill("a11y@example.com");
   await page.getByRole("button", { name: T.leadSubmit }).click();
   await expect(page.getByText(T.leadThanks)).toBeVisible();
