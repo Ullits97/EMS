@@ -71,3 +71,37 @@ def test_s1_installer_lookups_do_not_grow_failure_table(advanced_tenant):
     assert len(installer.limiter) == 0
     _verify(client, "wrong-key-wrong-key", ip="192.0.2.200")
     assert len(installer.limiter) == 1
+
+
+# --- S2: malformed X-Installer-Token must be a 403, never a 500 ---------------
+
+
+ADVANCED_REQUEST = {
+    "battery": {
+        "name": "Standard 10 kWh",
+        "capacity_kwh": 10,
+        "power_kw": 5,
+        "roundtrip_efficiency": 0.92,
+        "depth_of_discharge": 0.9,
+        "lifetime_years": 2,
+        "price_dkk_installed": 52000,
+    },
+    "consumption": {"annual_kwh": 4500, "profile": "base"},
+    "site": {"price_area": "DK2", "dso": "radius"},
+    "advanced": {"battery": {"roundtrip_efficiency_pct": 88}},
+}
+
+
+@pytest.mark.parametrize(
+    "token",
+    ["abc.déf", "aé.b", "x" * 600 + ".y", "a.b.c", ".", "abc."],
+)
+def test_s2_malformed_installer_token_is_rejected_cleanly(advanced_tenant, token):
+    assert installer.token_valid(token, TENANT) is False
+    client = TestClient(create_app(Settings()), raise_server_exceptions=False)
+    resp = client.post(
+        "/api/v1/simulate",
+        json={"tenant_id": TENANT, "request": ADVANCED_REQUEST},
+        headers={"X-Installer-Token": token.encode("utf-8")},  # raw non-ASCII bytes
+    )
+    assert resp.status_code == 403

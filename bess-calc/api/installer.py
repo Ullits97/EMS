@@ -59,6 +59,8 @@ MSG_TOKEN_REQUIRED = "Avancerede parametre kræver installatøradgang (gyldig X-
 
 _ENV_NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,127}$")
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")
+MAX_TOKEN_LENGTH = 512
 
 
 class AdvancedModeConfig(BaseModel):
@@ -150,6 +152,9 @@ def token_valid(token: str | None, tenant_id: str, now: float | None = None) -> 
     secret = _secret()
     if not token or secret is None or token.count(".") != 1:
         return False
+    # Untrusted header: non-ASCII made encode()/compare_digest() raise (500).
+    if len(token) > MAX_TOKEN_LENGTH or not _TOKEN_RE.match(token):
+        return False
     payload, sig = token.split(".")
     expected = _b64(hmac.new(secret, payload.encode("ascii"), hashlib.sha256).digest())
     if not hmac.compare_digest(sig, expected):
@@ -157,6 +162,8 @@ def token_valid(token: str | None, tenant_id: str, now: float | None = None) -> 
     try:
         data = json.loads(_unb64(payload))
     except (ValueError, json.JSONDecodeError):
+        return False
+    if not isinstance(data, dict):
         return False
     current = now if now is not None else time.time()
     return data.get("t") == tenant_id and int(data.get("exp", 0)) > current
