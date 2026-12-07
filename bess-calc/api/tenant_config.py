@@ -196,6 +196,9 @@ class TenantConfig(BaseModel):
     advanced_mode: AdvancedModeConfig | None = None
     # optimal-dispatch hook: offer strategy C ("Optimeret styring (avanceret)")
     optimal_dispatch: bool = False
+    # quotes hook: "Send tilbud" customer links from the advanced tab (api/quotes.py)
+    quotes: bool = False
+    quote_terms: list[str] = Field(default=[], max_length=12)  # extra Danish conditions
 
     @field_validator("allowed_origins")
     @classmethod

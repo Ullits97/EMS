@@ -19,6 +19,7 @@ Endpoints:
     GET  /api/v1/data-status   (data provenance: synthetic flag, spot years, config verification)
     GET  /api/v1/tenants/{tenant_id}/installer         (advanced mode status, opt-in)
     POST /api/v1/tenants/{tenant_id}/installer/verify  (installer key -> X-Installer-Token)
+    POST /api/v1/tenants/{tenant_id}/quotes, /tilbud/{token}, /api/v1/quotes/...  (quotes, opt-in)
 Plus a convenience static mount of the built widget + demo page when
 widget/dist exists (demo mode only).
 
@@ -85,6 +86,7 @@ from .gdpr_routes import build_gdpr_router  # GDPR
 from .installer import TOKEN_HEADER, install_advanced_mode, require_installer  # advanced-mode hook
 from .notifications import send_lead_notification
 from .optimal import OPTIMAL_NOT_ENABLED, run_optimal, wants_optimal  # optimal-dispatch hook
+from .quotes import install_quotes  # quotes hook
 from .observability import install_observability
 from .ratelimit import RateLimiter, retry_after_header
 from .settings import RateLimit, Settings
@@ -412,6 +414,7 @@ class TenantCatalog(BaseModel):
     day_view: bool | None = None  # day-view hook
     flex_alternatives: bool | None = None  # flex-alternatives hook
     optimal_dispatch: bool | None = None  # optimal-dispatch hook
+    quotes: bool | None = None  # quotes hook
 
     @model_serializer(mode="wrap")
     def _omit_features_unless_on(self, handler):
@@ -436,6 +439,7 @@ OPTIONAL_CATALOG_FEATURES: tuple[str, ...] = (
     "day_view",  # day-view hook
     "flex_alternatives",  # flex-alternatives hook
     "optimal_dispatch",  # optimal-dispatch hook
+    "quotes",  # quotes hook
 )
 
 
@@ -606,6 +610,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
     install_observability(app)  # observability hook (opt-in logs/metrics/analytics)
     install_advanced_mode(app, _tenant)  # advanced-mode hook: installer endpoints
+    install_quotes(app, _tenant, require_leads_key)  # quotes hook: "Send tilbud" links
 
     def _check_opt_ins(
         cfg: TenantConfig,
@@ -706,6 +711,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             day_view=cfg.day_view or None,  # day-view hook
             flex_alternatives=cfg.flex_alternatives or None,  # flex-alternatives hook
             optimal_dispatch=cfg.optimal_dispatch or None,  # optimal-dispatch hook
+            quotes=cfg.quotes or None,  # quotes hook
             default_language=cfg.default_language,
             languages=cfg.ui_languages,
         )

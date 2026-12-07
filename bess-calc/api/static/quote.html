@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Dit tilbud</title>
+<style>
+  :root {
+    --bg: #f4f6f5;
+    --surface: #ffffff;
+    --text: #1b2421;
+    --muted: #5b6763;
+    --border: #d5dcd9;
+    --primary: #1d7a5f;
+    --primary-ink: #ffffff;
+    --soft: #eef4f1;
+    --danger: #b3261e;
+    --focus: #0b57d0;
+    --ok: #17703f;
+    --ok-bg: #def3e6;
+    --warn: #8a5a00;
+    --warn-bg: #fbf0d9;
+    --radius: 12px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand img { max-height: 44px; max-width: 160px; }
+  .brand-name { font-weight: 700; font-size: 1.05rem; }
+  .contact { color: var(--muted); font-size: .92rem; text-align: right; }
+  .contact a { color: inherit; }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 4px; }
+  h2 { font-size: 1.1rem; margin: 0 0 12px; }
+  .muted { color: var(--muted); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+  .chip { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .85rem; font-weight: 600; background: var(--soft); color: var(--primary); }
+  .chip[data-status="accepted"] { background: var(--ok-bg); color: var(--ok); }
+  .chip[data-status="expired"] { background: var(--warn-bg); color: var(--warn); }
+  .title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .price-card { border-top: 4px solid var(--primary); }
+  .price-total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .price-total .amount { font-size: 2rem; font-weight: 700; color: var(--primary); white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 8px 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; font-weight: normal; }
+  tr:last-child td, tr:last-child th { border-bottom: 0; }
+  td.num { text-align: right; white-space: nowrap; padding-left: 12px; }
+  th[scope="row"] { color: var(--muted); padding-right: 12px; }
+  ul.products { list-style: none; margin: 0; padding: 0; }
+  ul.products li { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  ul.products li:last-child { border-bottom: 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+  .stat { background: var(--soft); border-radius: 10px; padding: 12px; }
+  .stat .label { font-size: .85rem; color: var(--muted); }
+  .stat .value { font-size: 1.15rem; font-weight: 700; }
+  .note { white-space: pre-line; margin: 0; }
+  ol.terms { margin: 0; padding-left: 20px; }
+  ol.terms li { margin-bottom: 6px; }
+  .disclaimer { background: var(--warn-bg); border-radius: 10px; padding: 12px 14px; font-size: .95rem; }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+  button { font: inherit; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 10px 18px; min-height: 44px; cursor: pointer; }
+  button.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); font-weight: 600; }
+  button:disabled { opacity: .6; cursor: default; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  form.panel { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .field { margin-bottom: 12px; }
+  label.lbl { display: block; font-weight: 600; margin-bottom: 4px; }
+  input[type="text"], textarea { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--text); }
+  textarea { min-height: 110px; resize: vertical; }
+  .check { display: flex; gap: 10px; align-items: flex-start; }
+  .check input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+  .error { color: var(--danger); margin: 8px 0 0; }
+  .success { background: var(--ok-bg); color: var(--ok); border-radius: 10px; padding: 12px 14px; font-weight: 600; }
+  .center { text-align: center; padding: 48px 16px; }
+  footer { color: var(--muted); font-size: .85rem; text-align: center; margin-top: 24px; }
+  @media (max-width: 640px) {
+    .wrap { padding: 16px 12px 40px; }
+    h1 { font-size: 1.35rem; }
+    .grid2, .stats { grid-template-columns: 1fr; }
+    .contact { text-align: left; }
+    .price-total .amount { font-size: 1.6rem; }
+    .actions button { flex: 1 1 100%; }
+  }
+  @media print {
+    body { background: #fff; }
+    .actions, form.panel { display: none !important; }
+    .card { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="loading" class="center muted" role="status">Henter tilbud …</div>
+  <div id="failed" class="card center" hidden>
+    <h1>Tilbuddet kunne ikke vises</h1>
+    <p id="failed-msg" class="muted"></p>
+  </div>
+
+  <div id="quote" hidden>
+    <header class="top">
+      <div class="brand">
+        <img id="logo" alt="" hidden>
+        <span class="brand-name" id="installer-name"></span>
+      </div>
+      <div class="contact" id="installer-contact"></div>
+    </header>
+
+    <div class="title-row">
+      <div>
+        <h1 id="title">Tilbud</h1>
+        <div class="muted" id="dates"></div>
+      </div>
+      <span class="chip" id="status"></span>
+    </div>
+
+    <section class="card price-card" aria-labelledby="price-h">
+      <div class="price-total">
+        <h2 id="price-h" style="margin:0">Samlet pris inkl. moms</h2>
+        <span class="amount" id="price-total"></span>
+      </div>
+      <table aria-label="Prisoversigt" style="margin-top:8px"><tbody id="price-rows"></tbody></table>
+    </section>
+
+    <section class="card" aria-labelledby="products-h">
+      <h2 id="products-h">Det får du</h2>
+      <ul class="products" id="products"></ul>
+    </section>
+
+    <section class="card" aria-labelledby="calc-h">
+      <h2 id="calc-h">Beregning for dit hjem</h2>
+      <div class="stats" id="stats"></div>
+      <div class="grid2">
+        <table aria-label="Forudsætninger"><tbody id="calc-inputs"></tbody></table>
+        <p class="muted" id="calc-hint" style="margin:0;font-size:.92rem"></p>
+      </div>
+    </section>
+
+    <section class="card" id="note-card" aria-labelledby="note-h" hidden>
+      <h2 id="note-h">Besked fra installatøren</h2>
+      <p class="note" id="note"></p>
+    </section>
+
+    <section class="card" aria-labelledby="terms-h">
+      <h2 id="terms-h">Betingelser</h2>
+      <ol class="terms" id="terms"></ol>
+    </section>
+
+    <section class="card" id="decide" aria-labelledby="decide-h">
+      <h2 id="decide-h">Vil du gå videre?</h2>
+      <p class="disclaimer" id="disclaimer"></p>
+      <div id="state-msg"></div>
+      <div class="actions" id="actions">
+        <button type="button" class="primary" id="open-accept">Accepter tilbud</button>
+        <button type="button" id="open-question">Stil et spørgsmål</button>
+      </div>
+
+      <form class="panel" id="accept-form" hidden novalidate>
+        <div class="field">
+          <label class="lbl" for="accept-name">Dit fulde navn</label>
+          <input type="text" id="accept-name" autocomplete="name" maxlength="100" required>
+        </div>
+        <div class="field check">
+          <input type="checkbox" id="accept-confirm">
+          <label for="accept-confirm">Jeg har læst tilbuddet og betingelserne og ønsker at gå videre. Jeg er klar over, at accepten ikke i sig selv er en underskrevet kontrakt.</label>
+        </div>
+        <p class="error" id="accept-error" role="alert"></p>
+        <div class="actions">
+          <button type="submit" class="primary" id="accept-submit">Bekræft accept</button>
+          <button type="button" id="accept-cancel">Annullér</button>
+        </div>
+      </form>
+
+      <form class="panel" id="question-form" hidden novalidate>
+        <div class="field">
+          <label class="lbl" for="q-name">Navn (valgfrit)</label>
+          <input type="text" id="q-name" autocomplete="name" maxlength="100">
+        </div>
+        <div class="field">
+          <label class="lbl" for="q-contact">E-mail eller telefon</label>
+          <input type="text" id="q-contact" autocomplete="email" maxlength="254" required>
+        </div>
+        <div class="field">
+          <label class="lbl" for="q-message">Dit spørgsmål</label>
+          <textarea id="q-message" maxlength="2000" required></textarea>
+        </div>
+        <p class="error" id="q-error" role="alert"></p>
+        <div class="actions">
+          <button type="submit" class="primary" id="q-submit">Send spørgsmål</button>
+          <button type="button" id="q-cancel">Annullér</button>
+        </div>
+      </form>
+      <p class="success" id="q-sent" role="status" hidden>Tak – dit spørgsmål er sendt til installatøren, som vender tilbage hurtigst muligt.</p>
+    </section>
+
+    <footer>Tilbuddet er sendt via et personligt link. Del det kun med personer, du stoler på.</footer>
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var nf0 = new Intl.NumberFormat("da-DK", { maximumFractionDigits: 0 });
+  var nf1 = new Intl.NumberFormat("da-DK", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  var dfLong = new Intl.DateTimeFormat("da-DK", { day: "numeric", month: "long", year: "numeric" });
+  var dfTime = new Intl.DateTimeFormat("da-DK", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  function kr(v) { return nf0.format(Math.round(v)) + " kr."; }
+  function range(lo, hi, f, unit) {
+    if (lo == null) return "–";
+    if (hi == null || Math.abs(hi - lo) < 0.05 * Math.max(Math.abs(lo), 1)) return f.format(lo) + unit;
+    return f.format(Math.min(lo, hi)) + "–" + f.format(Math.max(lo, hi)) + unit;
+  }
+  function day(iso) { var d = new Date(iso.length === 10 ? iso + "T12:00:00" : iso); return isNaN(d) ? iso : dfLong.format(d); }
+  function el(tag, attrs, text) {
+    var e = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function row(tbody, label, value, cls) {
+    var tr = el("tr", cls ? { "class": cls } : null);
+    tr.appendChild(el("th", { scope: "row" }, label));
+    tr.appendChild(el("td", { "class": "num" }, value));
+    tbody.appendChild(tr);
+  }
+
+  var token = decodeURIComponent(location.pathname.split("/").filter(Boolean).pop() || "");
+  var apiUrl = "/api/v1/quotes/" + encodeURIComponent(token);
+  var current = null;
+
+  function fail(msg) {
+    $("loading").hidden = true;
+    $("quote").hidden = true;
+    $("failed").hidden = false;
+    $("failed-msg").textContent = msg;
+  }
+  function detail(body, fallback) {
+    if (body && typeof body.detail === "string") return body.detail;
+    if (body && Array.isArray(body.detail)) return "Tjek felterne og prøv igen.";
+    return fallback;
+  }
+
+  function render(q) {
+    current = q;
+    document.documentElement.style.setProperty("--primary", q.installer.primary_color || "#1d7a5f");
+    document.title = "Tilbud fra " + q.installer.name;
+    $("installer-name").textContent = q.installer.name;
+    if (q.installer.logo_url) {
+      var logo = $("logo");
+      logo.onerror = function () { logo.hidden = true; };
+      logo.onload = function () { logo.hidden = false; $("installer-name").hidden = true; };
+      logo.alt = q.installer.name;
+      logo.src = q.installer.logo_url;
+    }
+    var contact = $("installer-contact"); contact.textContent = "";
+    if (q.installer.contact_phone) {
+      contact.appendChild(el("a", { href: "tel:" + q.installer.contact_phone.replace(/\s+/g, "") }, q.installer.contact_phone));
+    }
+    if (q.installer.contact_email) {
+      if (contact.childNodes.length) contact.appendChild(el("br"));
+      contact.appendChild(el("a", { href: "mailto:" + q.installer.contact_email }, q.installer.contact_email));
+    }
+
+    $("title").textContent = q.customer_name ? "Tilbud til " + q.customer_name : "Dit tilbud";
+    $("dates").textContent = "Udstedt " + day(q.created_at) + " · Gyldigt til og med " + day(q.valid_until);
+    $("status").textContent = q.status_label;
+    $("status").setAttribute("data-status", q.status);
+
+    var p = q.price;
+    $("price-total").textContent = kr(p.incl_vat_dkk);
+    var pr = $("price-rows"); pr.textContent = "";
+    if (p.discount_dkk > 0) {
+      row(pr, "Pris før rabat ekskl. moms", kr(p.excl_vat_dkk + p.discount_dkk));
+      row(pr, "Rabat ekskl. moms", "−" + kr(p.discount_dkk));
+    }
+    row(pr, "Pris ekskl. moms", kr(p.excl_vat_dkk));
+    row(pr, "Moms (25 %)", kr(p.vat_dkk));
+
+    var ul = $("products"); ul.textContent = "";
+    q.products.forEach(function (prod) {
+      var li = el("li");
+      li.appendChild(el("strong", null, prod.name));
+      if (prod.detail) { li.appendChild(el("br")); li.appendChild(el("span", { "class": "muted" }, prod.detail)); }
+      ul.appendChild(li);
+    });
+
+    var c = q.calculation, r = c.results, inp = c.inputs;
+    var stats = $("stats"); stats.textContent = "";
+    [
+      ["Forventet besparelse pr. år", range(r.annual_savings_dkk_low, r.annual_savings_dkk_high, nf0, " kr.")],
+      ["Tilbagebetalingstid", r.payback_years_low == null ? "Ikke inden for levetiden" : range(r.payback_years_low, r.payback_years_high, nf1, " år")],
+      ["Nutidsværdi over " + inp.lifetime_years + " år", kr(r.npv_dkk)]
+    ].forEach(function (s) {
+      var d = el("div", { "class": "stat" });
+      d.appendChild(el("div", { "class": "label" }, s[0]));
+      d.appendChild(el("div", { "class": "value" }, s[1]));
+      stats.appendChild(d);
+    });
+    var ci = $("calc-inputs"); ci.textContent = "";
+    row(ci, "Årligt elforbrug", nf0.format(inp.annual_kwh) + " kWh");
+    row(ci, "Batteri", nf1.format(inp.battery_capacity_kwh) + " kWh / " + nf1.format(inp.battery_power_kw) + " kW");
+    row(ci, "Solceller", inp.pv_kwp ? nf1.format(inp.pv_kwp) + " kWp" : "Ingen");
+    row(ci, "Prisområde", inp.price_area === "DK1" ? "Vestdanmark (DK1)" : "Østdanmark (DK2)");
+    row(ci, "Styring", inp.strategy_label);
+    $("calc-hint").textContent = "Beregningen er vejledende og bygger på historiske elpriser" +
+      (c.reference_year ? " (" + c.reference_year + ")" : "") +
+      ", nuværende afgifter og tariffer samt det oplyste forbrug. Den faktiske besparelse afhænger af fremtidige elpriser og dit forbrug.";
+
+    $("note-card").hidden = !q.note;
+    $("note").textContent = q.note || "";
+
+    var terms = $("terms"); terms.textContent = "";
+    q.terms.forEach(function (t) { terms.appendChild(el("li", null, t)); });
+    $("disclaimer").textContent = q.disclaimer;
+
+    var msg = $("state-msg"); msg.textContent = "";
+    if (q.status === "accepted" && q.acceptance) {
+      msg.appendChild(el("p", { "class": "success", role: "status" },
+        "Tilbuddet blev accepteret af " + q.acceptance.name + " den " + dfTime.format(new Date(q.acceptance.accepted_at)) +
+        ". Installatøren kontakter dig for at aftale det videre forløb."));
+    } else if (q.status === "expired") {
+      msg.appendChild(el("p", { "class": "disclaimer" },
+        "Tilbuddet udløb " + day(q.valid_until) + " og kan ikke længere accepteres. Kontakt installatøren, hvis du ønsker et nyt tilbud."));
+    }
+    $("open-accept").hidden = !q.can_accept;
+    if (!q.can_accept) $("accept-form").hidden = true;
+
+    $("loading").hidden = true;
+    $("failed").hidden = true;
+    $("quote").hidden = false;
+  }
+
+  function post(path, payload) {
+    return fetch(apiUrl + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function (resp) {
+      return resp.json().catch(function () { return null; }).then(function (body) {
+        if (!resp.ok) { var e = new Error(detail(body, "Noget gik galt (" + resp.status + "). Prøv igen.")); e.status = resp.status; throw e; }
+        return body;
+      });
+    }, function () { throw new Error("Kunne ikke kontakte serveren. Tjek forbindelsen og prøv igen."); });
+  }
+
+  $("open-accept").addEventListener("click", function () {
+    $("question-form").hidden = true;
+    $("accept-form").hidden = false;
+    $("accept-name").focus();
+  });
+  $("accept-cancel").addEventListener("click", function () { $("accept-form").hidden = true; $("open-accept").focus(); });
+  $("open-question").addEventListener("click", function () {
+    $("accept-form").hidden = true;
+    $("q-sent").hidden = true;
+    $("question-form").hidden = false;
+    $("q-contact").focus();
+  });
+  $("q-cancel").addEventListener("click", function () { $("question-form").hidden = true; $("open-question").focus(); });
+
+  $("accept-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var name = $("accept-name").value.trim();
+    var err = $("accept-error");
+    err.textContent = "";
+    if (!name) { err.textContent = "Skriv dit fulde navn."; $("accept-name").focus(); return; }
+    if (!$("accept-confirm").checked) { err.textContent = "Sæt kryds for at bekræfte, at du ønsker at gå videre."; $("accept-confirm").focus(); return; }
+    var btn = $("accept-submit"); btn.disabled = true;
+    post("/accept", { name: name, confirm: true }).then(function (q) {
+      $("accept-form").hidden = true;
+      render(q);
+      $("state-msg").scrollIntoView({ block: "center" });
+    }, function (e) {
+      err.textContent = e.message;
+      if (e.status === 410 || e.status === 409) load();
+    }).then(function () { btn.disabled = false; });
+  });
+
+  $("question-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var contact = $("q-contact").value.trim(), message = $("q-message").value.trim();
+    var err = $("q-error");
+    err.textContent = "";
+    if (contact.length < 3) { err.textContent = "Skriv din e-mail eller dit telefonnummer, så installatøren kan svare dig."; $("q-contact").focus(); return; }
+    if (!message) { err.textContent = "Skriv dit spørgsmål."; $("q-message").focus(); return; }
+    var btn = $("q-submit"); btn.disabled = true;
+    var payload = { contact: contact, message: message };
+    var name = $("q-name").value.trim();
+    if (name) payload.name = name;
+    post("/question", payload).then(function () {
+      $("question-form").hidden = true;
+      $("q-message").value = "";
+      $("q-sent").hidden = false;
+    }, function (e) { err.textContent = e.message; }).then(function () { btn.disabled = false; });
+  });
+
+  function load() {
+    return fetch(apiUrl, { cache: "no-store" }).then(function (resp) {
+      return resp.json().catch(function () { return null; }).then(function (body) {
+        if (!resp.ok) throw new Error(detail(body, "Tilbuddet kunne ikke hentes (" + resp.status + ")."));
+        render(body);
+      });
+    }).catch(function (e) { fail(e.message || "Tilbuddet kunne ikke hentes."); });
+  }
+  load();
+})();
+</script>
+</body>
+</html>
