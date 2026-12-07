@@ -78,6 +78,9 @@ export function SavingsChart({ strategies }: Props) {
           />
           <Tooltip
             formatter={(value: number | string) => dkk(Number(value))}
+            // Recharts colours tooltip rows with the series colour by default;
+            // the green/amber series fail WCAG contrast as text on white.
+            itemStyle={{ color: AXIS_TEXT }}
             cursor={{ fill: "rgba(0,0,0,0.04)" }}
           />
           <Legend
