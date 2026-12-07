@@ -38,6 +38,7 @@ import type { GdprPublic, LeadConsent } from "../gdprTypes"; // GDPR
 import { FinancingSection } from "./FinancingSection"; // financing hook
 import type { FinancingOffer } from "../financingTypes"; // financing hook
 import { GridServicesCard } from "./GridServicesCard"; // grid-services hook
+import type { ReactNode } from "react"; // size-comparison hook
 
 interface Alternative {
   product: BatterySpec;
@@ -62,6 +63,7 @@ interface Props {
   gdpr?: GdprPublic; // GDPR
   financingOffer?: FinancingOffer; // financing hook
   onSimulate?: (request: SimulationResult["input_echo"]) => Promise<SimulationResult>; // financing hook
+  sizeComparison?: ReactNode; // size-comparison hook: replaces the battery NPV table when set
 }
 
 const DSO_LABELS: Record<string, string> = {
@@ -98,6 +100,7 @@ export function ResultStep({
   gdpr,
   financingOffer, // financing hook
   onSimulate, // financing hook
+  sizeComparison, // size-comparison hook
 }: Props) {
   const t = useT();
   const strategyB = result.strategies.price_optimized;
@@ -230,7 +233,8 @@ export function ResultStep({
         {t.chartCaption(strategyLabel(t, strategyB))}
       </p>
 
-      {alternatives && alternatives.length > 1 ? (
+      {sizeComparison /* size-comparison hook */}
+      {!sizeComparison && alternatives && alternatives.length > 1 ? (
         <>
           <h3 className="bc-section-title">{t.secBatteries}</h3>
           <BatteryComparisonTable alternatives={alternatives} selectedName={battery.name} />

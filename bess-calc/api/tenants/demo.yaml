@@ -55,6 +55,10 @@ financing:
 # (synthetic reserve-price assumptions, see engine config/grid_services.yaml).
 # grid_services_offered: true
 
+# Optional: side-by-side comparison of the recommended battery with its
+# smaller/larger catalog neighbours on the result screen (default false).
+size_comparison: true
+
 products:
   - name: "Kompakt 5 kWh"
     capacity_kwh: 5.0

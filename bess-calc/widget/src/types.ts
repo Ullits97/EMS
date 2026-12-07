@@ -184,6 +184,7 @@ export interface TenantCatalog {
   gdpr?: GdprPublic; // GDPR: only present when the tenant configures it
   financing?: FinancingOffer; // financing hook (only when the tenant offers it)
   grid_services_offered?: boolean; // grid-services hook, absent when off
+  size_comparison?: boolean; // size-comparison hook, absent when off
 }
 
 export interface LeadContact {

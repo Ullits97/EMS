@@ -97,6 +97,7 @@ KNOWN_TOP_KEYS = {
     "privacy_policy_url",  # GDPR: linked from the consent checkbox
     "financing",  # financing: loan example defaults (api/financing_config.py)
     "grid_services_offered",  # grid services: aggregator scenario opt-in
+    "size_comparison",  # size comparison: neighbour battery sizes in the widget
 }
 # api_key (plain text) is still accepted by the API for backwards
 # compatibility but flagged: committed config should hold api_key_sha256

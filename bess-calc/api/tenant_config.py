@@ -179,6 +179,8 @@ class TenantConfig(BaseModel):
     financing: FinancingOffer | None = None
     # grid-services hook: offer the aggregator scenario opt-in in the widget
     grid_services_offered: bool = False
+    # size-comparison hook: neighbour battery sizes side by side in the widget
+    size_comparison: bool = False
 
     @field_validator("allowed_origins")
     @classmethod

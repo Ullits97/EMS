@@ -389,6 +389,7 @@ class TenantCatalog(BaseModel):
     gdpr: GdprPublic | None = None  # GDPR hook: consent checkbox settings
     financing: FinancingOffer | None = None  # financing hook: only when offered
     grid_services_offered: bool | None = None  # grid-services hook
+    size_comparison: bool | None = None  # size-comparison hook
 
     @model_serializer(mode="wrap")
     def _omit_features_unless_on(self, handler):
@@ -405,6 +406,7 @@ OPTIONAL_CATALOG_FEATURES: tuple[str, ...] = (
     "gdpr",  # GDPR hook
     "financing",  # financing hook
     "grid_services_offered",  # grid-services hook
+    "size_comparison",  # size-comparison hook
 )
 
 
@@ -650,6 +652,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             gdpr=gdpr_public(cfg),  # GDPR hook
             financing=financing_offer(cfg),  # financing hook
             grid_services_offered=cfg.grid_services_offered or None,  # grid-services hook
+            size_comparison=cfg.size_comparison or None,  # size-comparison hook
             default_language=cfg.default_language,
             languages=cfg.ui_languages,
         )

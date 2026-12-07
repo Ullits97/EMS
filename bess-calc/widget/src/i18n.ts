@@ -442,6 +442,43 @@ const da = {
     netTotal: "= Netto ekstra pr. år",
     signedRange: (low: string, high: string) => `${low} til ${high} kr./år`,
   },
+
+  // Battery size comparison (opt-in per tenant: `size_comparison`)
+  sizeCompare: {
+    heading: "Hvad hvis du vælger mindre eller større?",
+    ariaLabel: "Sammenligning af batteristørrelser",
+    joinAnd: " og ",
+    intro: (selected: string, others: string) =>
+      `Se ${selected} side om side med ${others} beregnet for din husstand.`,
+    load: "Sammenlign batteristørrelser",
+    loading: "Beregner…",
+    recommended: "Anbefalet",
+    yourChoice: "Dit valg",
+    caption: (count: number, selected: string, label: string) =>
+      `Sammenligning af ${count} batteristørrelser med prisoptimeret styring. ${selected} er markeret som ${label.toLowerCase()}.`,
+    metricCapacity: "Kapacitet / effekt",
+    metricPrice: "Pris installeret",
+    metricSavings: "Besparelse pr. år",
+    metricPayback: "Tilbage­betalingstid",
+    metricNpv: "Nutidsværdi (NPV)",
+    upgradeTitle: "Merværdi ved at opgradere",
+    footnote:
+      "Besparelser over levetiden er summen af de årlige besparelser (ikke tilbagediskonteret). Nutidsværdien tager højde for renten.",
+    amount: (n: string) => `${n} kr.`,
+    costMore: (amount: string) => `koster ${amount}`,
+    costLess: (amount: string) => `koster ${amount} mindre`,
+    costSame: "koster det samme",
+    savesNone: "giver ingen ekstra besparelse over levetiden",
+    savesApprox: (amount: string) => `sparer ca. ${amount} over levetiden`,
+    savesUpTo: (amount: string) => `sparer op til ${amount} over levetiden`,
+    savesRange: (low: string, high: string) => `sparer ${low}–${high} kr. over levetiden`,
+    sentence: (kwh: string, cost: string, saves: string) => `De ekstra ${kwh} ${cost} og ${saves}.`,
+    verdict: {
+      pays_off: "Merbesparelsen dækker merprisen.",
+      maybe: "Merbesparelsen dækker måske merprisen.",
+      does_not_pay_off: "Merbesparelsen dækker ikke merprisen.",
+    },
+  },
 };
 
 export type Dict = typeof da;
@@ -836,6 +873,42 @@ const en: Dict = {
     wear: "− Extra battery wear (per year)",
     netTotal: "= Net extra per year",
     signedRange: (low, high) => `DKK ${low} to ${high}/year`,
+  },
+
+  sizeCompare: {
+    heading: "What if you choose smaller or larger?",
+    ariaLabel: "Comparison of battery sizes",
+    joinAnd: " and ",
+    intro: (selected, others) =>
+      `See ${selected} side by side with ${others}, calculated for your household.`,
+    load: "Compare battery sizes",
+    loading: "Calculating…",
+    recommended: "Recommended",
+    yourChoice: "Your choice",
+    caption: (count, selected, label) =>
+      `Comparison of ${count} battery sizes with price-optimised control. ${selected} is marked as ${label.toLowerCase()}.`,
+    metricCapacity: "Capacity / power",
+    metricPrice: "Installed price",
+    metricSavings: "Savings per year",
+    metricPayback: "Payback time",
+    metricNpv: "Net present value (NPV)",
+    upgradeTitle: "Added value of upgrading",
+    footnote:
+      "Lifetime savings are the sum of the annual savings (not discounted). The net present value takes the interest rate into account.",
+    amount: (n) => `DKK ${n}`,
+    costMore: (amount) => `cost ${amount}`,
+    costLess: (amount) => `cost ${amount} less`,
+    costSame: "cost the same",
+    savesNone: "give no extra savings over the lifetime",
+    savesApprox: (amount) => `save approx. ${amount} over the lifetime`,
+    savesUpTo: (amount) => `save up to ${amount} over the lifetime`,
+    savesRange: (low, high) => `save DKK ${low}–${high} over the lifetime`,
+    sentence: (kwh, cost, saves) => `The extra ${kwh} ${cost} and ${saves}.`,
+    verdict: {
+      pays_off: "The extra savings cover the extra price.",
+      maybe: "The extra savings may cover the extra price.",
+      does_not_pay_off: "The extra savings do not cover the extra price.",
+    },
   },
 };
 

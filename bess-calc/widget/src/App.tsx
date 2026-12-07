@@ -4,6 +4,7 @@ import { gridServicesRequest } from "./gridServices"; // grid-services hook
 import { ApiClient, errorMessage } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
+import { SizeComparison } from "./components/SizeComparison"; // size-comparison hook
 import { dkkPerYearInterval, paybackYearsText, setFormatLanguage } from "./format";
 import { DICTS, LangContext, isLang, type Dict, type Lang } from "./i18n";
 import { resolveSite } from "./postcode";
@@ -442,6 +443,26 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
           gdpr={catalog.gdpr} // GDPR
           financingOffer={catalog.financing} // financing hook
           onSimulate={(request) => client.simulate(request, false, lang)} // financing hook
+          sizeComparison={
+            // size-comparison hook (tenant catalog size_comparison: true)
+            catalog.size_comparison ? (
+              <SizeComparison
+                products={catalog.products}
+                selected={phase.battery}
+                selectedResult={phase.result}
+                known={phase.alternatives}
+                recommended={phase.alternatives != null}
+                simulate={(battery) =>
+                  client.simulate(
+                    // Same household inputs; opt-in scenarios are not re-run per size.
+                    { ...phase.result.input_echo, battery, grid_services: undefined, financing: undefined },
+                    false,
+                    lang,
+                  )
+                }
+              />
+            ) : undefined
+          }
           onSubmitLead={async (contact, consent) => {
             await client.submitLead(contact, phase.result.input_echo, phase.result, consent);
             funnel.track("lead_submitted");
