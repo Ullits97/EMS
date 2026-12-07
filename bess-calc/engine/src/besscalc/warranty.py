@@ -163,7 +163,15 @@ def check_warranty(
         )
 
     b, a = strategies.get("price_optimized"), strategies.get("self_consumption")
-    if b and a and b.expires_by_throughput and not a.expires_by_throughput:
+    # Contrast with self-consumption only when it actually uses the battery
+    # (without PV it is idle, and "0,0 MWh" would read as noise).
+    if (
+        b
+        and a
+        and b.expires_by_throughput
+        and not a.expires_by_throughput
+        and a.throughput_mwh_warranty_period >= 0.05
+    ):
         extra = (
             f" Med {a.label_da.lower()} holder garantien hele perioden "
             f"({_fmt(a.throughput_mwh_warranty_period)} MWh)."

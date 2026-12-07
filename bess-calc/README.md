@@ -97,3 +97,38 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## Optional: Warranty check
+
+Compares each dispatch strategy's predicted battery usage with the
+manufacturer's warranty ("N years or X cycles / Y MWh, whichever comes
+first"). Off by default; when off, catalog and simulate responses are
+unchanged.
+
+Enable per tenant in `api/tenants/<id>.yaml` and add an optional `warranty`
+block to the battery products (the demo tenant ships example terms with the
+flag off):
+
+```yaml
+warranty_check: true
+products:
+  - name: "Standard 10 kWh"
+    # ...existing fields...
+    warranty:
+      years: 10
+      throughput_mwh: 30      # and/or cycles: 6000 (the stricter limit applies)
+      end_capacity_pct: 70    # optional, informative
+```
+
+When the requested battery matches a product with terms, `POST /api/v1/simulate`
+adds a top-level `warranty` object (`besscalc.warranty.WarrantyCheck`): per
+strategy the equivalent full cycles/year, cell-side throughput over the
+warranty period, the share of the limit used, whether the warranty would end
+by throughput before the years run out, and Danish warnings
+(`warnings_da`). The widget shows it as "Batteriets brug og garantien" on the
+result page. Throughput is cell-side discharge (simulated discharge divided by
+the one-way efficiency); one full cycle = `capacity_kwh × depth_of_discharge`;
+price-optimized usage is the unscaled simulation (no realism factor), i.e.
+conservative for the warranty. Invalid terms are logged and ignored. Logic:
+`engine/src/besscalc/warranty.py`, `api/warranty.py`,
+`widget/src/components/WarrantyCheckCard.tsx`.

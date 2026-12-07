@@ -98,6 +98,15 @@ def test_cycle_warning_text(request_pv):
     assert "holder garantien" not in check.warnings_da[1]
 
 
+def test_no_contrast_sentence_when_self_consumption_idle(request_pv):
+    # Without PV, self-consumption never cycles the battery: no "holder garantien (0,0 MWh)".
+    raw = _raw(0.0, 4000.0)
+    check = check_warranty(request_pv, raw, WarrantyTerms(years=10, cycles=3000))
+    assert check.strategies["price_optimized"].expires_by_throughput
+    assert len(check.warnings_da) == 1
+    assert "holder garantien" not in check.warnings_da[0]
+
+
 def test_warranty_years_beyond_lifetime_reuse_last_year(request_pv, one_way):
     raw = _raw(1000.0, 1000.0, years=5)
     check = check_warranty(request_pv, raw, WarrantyTerms(years=8))
