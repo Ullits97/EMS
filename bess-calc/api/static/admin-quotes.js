@@ -71,7 +71,8 @@
       cell("Lead", r.lead_id ? "#" + r.lead_id + (r.lead_name ? " " + r.lead_name : "") : "–");
       cell("Pris inkl. moms", nf0.format(r.price_incl_vat_dkk) + " kr.", "num");
       cell("Gyldig til", fmt(r.valid_until, df));
-      var st = cell("Status", null);
+      // Not "Status": admin.html hides td[data-label="Status"] on phones (leads show a badge elsewhere).
+      var st = cell("Tilbudsstatus", null);
       st.appendChild(el("span", { "class": "qbadge", "data-status": r.status }, r.status_label));
       cell("Åbnet", r.opened_at ? fmt(r.opened_at, dft) + (r.open_count > 1 ? " (" + r.open_count + "×)" : "") : "–");
       cell("Accepteret af", r.accepted_at ? r.accepted_name + ", " + fmt(r.accepted_at, dft) : "–");

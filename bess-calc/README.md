@@ -719,3 +719,37 @@ nothing changes for tenants/requests that don't ask for it.
 - Benchmark: `PYTHONPATH=engine/src python engine/tests/bench_optimal.py`.
 - Cost: adds ~2 s per request on a loaded 4-core machine (4 exact years +
   perfect-foresight reference; other years interpolated). No new dependencies.
+
+## Optional: Send tilbud (customer quote links)
+
+Off by default. Lets an installer send a quote from the **Avanceret** tab as a
+personal link the customer can open, accept or ask about.
+
+- Enable per tenant in `api/tenants/<id>.yaml` (needs `advanced_mode` and, for
+  the admin list, a leads key):
+
+  ```yaml
+  quotes: true
+  quote_terms:            # optional extra Danish conditions on the quote page
+    - "Betaling: 30 % ved bestilling, resten ved aflevering."
+  ```
+
+  The catalog then carries `"quotes": true` and the advanced result screen
+  shows **Send tilbud** (once the quote builder has a price). The installer
+  picks validity date (default 30 days), customer name, optional lead ID and a
+  note, and gets a link `/tilbud/<token>` (shown once; only its SHA-256 is
+  stored).
+- Stored is the customer view only: price incl. 25 % moms (ex-moms, discount,
+  moms), products, a summary of calculation inputs/results, validity and note.
+  The API rejects any other field (cost price, margin, …) with 422.
+- Customer page (Danish): price, products, calculation, conditions, a
+  disclaimer that acceptance is a declaration of intent and **not** a signed
+  contract unless the installer says so, and buttons **Accepter tilbud** (name +
+  checkbox) and **Stil et spørgsmål**. Expired quotes cannot be accepted (410).
+- Status (Sendt / Åbnet / Accepteret / Udløbet), linked lead and customer
+  questions are listed under **Tilbud** in `/admin`.
+- API: `POST /api/v1/tenants/{id}/quotes` (X-Installer-Token),
+  `GET /api/v1/quotes/{token}`, `POST .../accept`, `POST .../question`
+  (rate-limited like leads), `GET /api/v1/tenants/{id}/quotes` (X-Leads-Key).
+  Rows live in the leads SQLite DB (`BESSCALC_LEADS_DB`).
+- Browser check: `node widget/e2e/quotes.e2e.cjs` (see its header for env vars).

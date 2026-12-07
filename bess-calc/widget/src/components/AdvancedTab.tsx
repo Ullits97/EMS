@@ -25,6 +25,7 @@ import { ParamsUsedTable } from "./ParamsUsedTable";
 import { QuoteBreakdown } from "./QuoteBreakdown";
 import { DEFAULT_QUOTE_TEXT, QuoteBuilder, quoteFromText, quoteToText, type QuoteText } from "./QuoteBuilder";
 import { ResultStep } from "./ResultStep";
+import { SendQuotePanel } from "./SendQuotePanel"; // quotes hook
 
 interface Props {
   catalog: TenantCatalog;
@@ -284,6 +285,19 @@ export function AdvancedTab({ catalog, installer }: Props) {
             <h3 className="bc-section-title">{t.quoteTitle}</h3>
             <QuoteBreakdown quote={quoteResult} vatIncluded={quote.vatIncluded} customerView={customerView} />
           </>
+        ) : null}
+        {catalog.quotes ? ( // quotes hook: "Send tilbud" customer link
+          <SendQuotePanel
+            installer={installer}
+            productName={product.name}
+            result={result}
+            strategyKey={strategyKey}
+            strategyLabel={strategyLabel(tAll, chosen)}
+            quote={quoteResult}
+            useQuote={useQuote}
+            includePv={pvOn}
+            onExpired={() => installer.expire(t.expiredOrInvalid)}
+          />
         ) : null}
         <h3 className="bc-section-title">{t.paramsTitle}</h3>
         <ParamsUsedTable effective={effective} used={result.advanced_used ?? []} />

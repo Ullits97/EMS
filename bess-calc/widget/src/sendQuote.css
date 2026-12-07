@@ -1,0 +1,57 @@
+/* quotes hook: "Send tilbud" panel (components/SendQuotePanel.tsx). */
+.bc-sq {
+  margin: 16px 0;
+}
+.bc-sq-card {
+  border: 1px solid var(--bc-border);
+  border-radius: 10px;
+  padding: 16px;
+  background: var(--bc-surface);
+}
+.bc-sq-card .bc-section-title {
+  margin-top: 0;
+}
+.bc-sq-price {
+  font-weight: 600;
+  margin: 8px 0 12px;
+}
+.bc-sq-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0 16px;
+}
+.bc-sq-note {
+  width: 100%;
+  min-height: 90px;
+  resize: vertical;
+  font: inherit;
+  box-sizing: border-box;
+}
+.bc-sq-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+.bc-sq-a {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+.bc-sq-ok {
+  margin: 0 0 8px;
+  font-weight: 600;
+  color: var(--bc-primary);
+}
+.bc-sq-link {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+@media print {
+  .bc-sq {
+    display: none;
+  }
+}

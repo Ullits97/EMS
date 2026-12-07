@@ -201,6 +201,7 @@ export interface TenantCatalog {
   flex_alternatives?: boolean; // flex-alternatives hook, absent when off
   optimal_dispatch?: boolean; // optimal-dispatch hook, absent when off
   size_comparison?: boolean; // size-comparison hook, absent when off
+  quotes?: boolean; // quotes hook: "Send tilbud" in the advanced tab, absent when off
 }
 
 export interface LeadContact {
