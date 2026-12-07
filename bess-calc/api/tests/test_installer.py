@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,6 +24,7 @@ client = TestClient(app)
 DEMO_KEY = "demo-installer-test-key"
 SECRET = "test-secret-0123456789"
 TENANT = "installerdemo"
+PLAIN = "plaindemo"  # demo with advanced mode removed
 
 BODY = {
     "tenant_id": TENANT,
@@ -66,6 +68,9 @@ def configured(tmp_path, monkeypatch):
     (tmp_path / "demo.yaml").write_text(demo, encoding="utf-8")
     extra = "" if "\nadvanced_mode:" in demo else ADVANCED_BLOCK
     (tmp_path / f"{TENANT}.yaml").write_text(demo + extra, encoding="utf-8")
+    plain = yaml.safe_load(demo)
+    plain.pop("advanced_mode", None)
+    (tmp_path / f"{PLAIN}.yaml").write_text(yaml.safe_dump(plain, allow_unicode=True), encoding="utf-8")
     monkeypatch.setenv("BESSCALC_TENANTS_DIR", str(tmp_path))
     monkeypatch.setenv(installer.SECRET_ENV, SECRET)
     monkeypatch.setenv("BESSCALC_DEMO_INSTALLER_KEY", DEMO_KEY)
@@ -220,13 +225,13 @@ def test_simulate_advanced_validation_422_with_token():
 
 
 def test_tenant_without_advanced_mode_rejects():
-    assert client.get("/api/v1/tenants/demo/installer").json()["enabled"] is False
-    resp = client.post("/api/v1/tenants/demo/installer/verify", json={"key": DEMO_KEY})
+    assert client.get(f"/api/v1/tenants/{PLAIN}/installer").json()["enabled"] is False
+    resp = client.post(f"/api/v1/tenants/{PLAIN}/installer/verify", json={"key": DEMO_KEY})
     assert resp.status_code == 403
     # Even a token signed for that tenant is refused when the mode is off.
-    forged = installer.issue_token("demo").token
+    forged = installer.issue_token(PLAIN).token
     body = advanced_body()
-    body["tenant_id"] = "demo"
+    body["tenant_id"] = PLAIN
     resp = client.post("/api/v1/simulate", json=body, headers={"X-Installer-Token": forged})
     assert resp.status_code == 403
 
