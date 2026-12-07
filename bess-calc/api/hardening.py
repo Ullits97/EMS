@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import os
 import re
 from functools import lru_cache
 from pathlib import Path
+from typing import Iterable
 
 _INLINE_SCRIPT_RE = re.compile(r"<script>(.*?)</script>", re.S)
 
@@ -41,3 +43,63 @@ def static_page_csp(path: Path) -> str:
             "frame-ancestors 'none'",
         )
     )
+
+
+# --- weighted rate-limit cost for expensive simulation extras ----------------
+
+# Extra "simulate" rate-limit units per request, on top of the 1 unit every
+# simulation already costs. Roughly the measured extra CPU time relative to
+# a plain simulation, so a client can't multiply its CPU share by switching
+# every opt-in on (the per-tenant catalog flags are UI hints, not enforced).
+EXTRA_COST = {
+    "sensitivity": 2,  # ~3x a plain run
+    "optimal": 3,  # LP dispatch over the year, ~4x
+    "flex_alternatives": 2,  # ~3x
+    "grid_services": 1,
+    "capacity_tariff": 1,
+}
+
+
+def weighting_enabled() -> bool:
+    """On unless BESSCALC_RATE_WEIGHTED=0 (escape hatch)."""
+    return os.environ.get("BESSCALC_RATE_WEIGHTED", "1").strip().lower() not in {"0", "false", "no", "off"}
+
+
+def extra_cost(request, sensitivity: bool = False, optimal: bool = False) -> int:
+    cost = 0
+    if sensitivity:
+        cost += EXTRA_COST["sensitivity"]
+    if optimal:
+        cost += EXTRA_COST["optimal"]
+    if getattr(request, "include_flex_alternatives", False):
+        cost += EXTRA_COST["flex_alternatives"]
+    if getattr(request, "grid_services", None) is not None:
+        cost += EXTRA_COST["grid_services"]
+    if getattr(request, "capacity_tariff", None) is not None:
+        cost += EXTRA_COST["capacity_tariff"]
+    return cost
+
+
+def charge_simulation_extras(
+    http, requests: Iterable, sensitivity: bool = False, optimal: bool = False
+) -> None:
+    """Charge the extra units for expensive opt-ins to the caller's
+    "simulate" bucket; 429 (same shape as the base limiter) when exhausted."""
+    if not weighting_enabled():
+        return
+    units = sum(extra_cost(r, sensitivity, optimal) for r in requests)
+    if units <= 0:
+        return
+    from .main import ApiError, client_ip  # local: main imports this module
+    from .ratelimit import retry_after_header
+
+    state = http.app.state
+    retry = state.limiter.hit(
+        "simulate", client_ip(http, state.settings), state.settings.simulate_rate, cost=units
+    )
+    if retry is not None:
+        raise ApiError(
+            429,
+            "For mange forespørgsler. Vent venligst lidt og prøv igen.",
+            headers={"Retry-After": retry_after_header(retry)},
+        )

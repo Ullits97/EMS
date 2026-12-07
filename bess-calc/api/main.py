@@ -82,7 +82,7 @@ from .leads import (
 from .financing_config import FinancingOffer, financing_offer  # financing hook
 from .gdpr import GdprLeadCreate, GdprPublic, check_consent, gdpr_public, record_consent  # GDPR
 from .gdpr_routes import build_gdpr_router  # GDPR
-from .hardening import static_page_csp  # security hook
+from .hardening import charge_simulation_extras, static_page_csp  # security hook
 from .installer import TOKEN_HEADER, install_advanced_mode, require_installer  # advanced-mode hook
 from .notifications import send_lead_notification
 from .optimal import OPTIMAL_NOT_ENABLED, run_optimal, wants_optimal  # optimal-dispatch hook
@@ -725,6 +725,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         cfg = _tenant(body.tenant_id)
         _check_opt_ins(cfg, [body.request], http, body.tenant_id)
         optimal = wants_optimal(body.strategies)  # optimal-dispatch hook
+        charge_simulation_extras(http, [body.request], body.include_sensitivity, optimal)  # security hook
         if optimal and not cfg.optimal_dispatch:
             raise ApiError(403, OPTIMAL_NOT_ENABLED)
         result, hit = simulate_one(
@@ -748,6 +749,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Sensitivity block only, e.g. for lazy loading after /simulate.
         Shares the result cache with `/simulate?include_sensitivity`."""
         _check_opt_ins(_tenant(body.tenant_id), [body.request], http, body.tenant_id)
+        charge_simulation_extras(http, [body.request], sensitivity=True)  # security hook
         result, hit = simulate_one(body.request, sensitivity=True, language=body.language)
         response.headers["X-Cache"] = "HIT" if hit else "MISS"
         return result.sensitivity
@@ -776,7 +778,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 headers={"Retry-After": retry_after_header(retry)},
             )
         _check_opt_ins(_tenant(body.tenant_id), body.requests, request, body.tenant_id)
-        runs = [simulate_one(item, language=body.language) for item in body.requests]
+        charge_simulation_extras(request, body.requests)  # security hook
+        runs =[simulate_one(item, language=body.language) for item in body.requests]
         response.headers["X-Cache"] = ",".join("HIT" if hit else "MISS" for _, hit in runs)
         return BatchSimulationResponse(results=[result for result, _ in runs])
 

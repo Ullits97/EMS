@@ -226,6 +226,45 @@ def test_s7_csv_neutralises_formula_after_whitespace(text):
     assert csv_safe_text(text).startswith("'")
 
 
+# --- S8: expensive opt-ins cost more rate-limit units -------------------------
+
+
+def _rate_client(limit: int) -> TestClient:
+    from api.settings import RateLimit
+
+    return TestClient(create_app(Settings(simulate_rate=RateLimit(limit, 60))))
+
+
+def test_s8_plain_requests_still_cost_one_unit():
+    client = _rate_client(3)
+    body = {"tenant_id": "demo", "request": PLAIN_REQUEST}
+    assert [client.post("/api/v1/simulate", json=body).status_code for _ in range(4)] == [
+        200,
+        200,
+        200,
+        429,
+    ]
+
+
+def test_s8_sensitivity_costs_extra_units():
+    client = _rate_client(5)
+    body = {"tenant_id": "demo", "request": PLAIN_REQUEST, "include_sensitivity": True}
+    assert client.post("/api/v1/simulate", json=body).status_code == 200  # 3 units
+    resp = client.post("/api/v1/simulate", json=body)  # 3 more > 5
+    assert resp.status_code == 429 and resp.headers["Retry-After"]
+    flex = {"tenant_id": "demo", "request": {**PLAIN_REQUEST, "include_flex_alternatives": True}}
+    client2 = _rate_client(2)
+    assert client2.post("/api/v1/simulate/batch", json={
+        "tenant_id": "demo", "requests": [flex["request"]]}).status_code == 429
+
+
+def test_s8_weighting_can_be_switched_off(monkeypatch):
+    monkeypatch.setenv("BESSCALC_RATE_WEIGHTED", "0")
+    client = _rate_client(2)
+    body = {"tenant_id": "demo", "request": PLAIN_REQUEST, "include_sensitivity": True}
+    assert [client.post("/api/v1/simulate", json=body).status_code for _ in range(2)] == [200, 200]
+
+
 @pytest.mark.parametrize("text", ["Jens Hansen", "Standard 10 kWh", " normal note", ""])
 def test_s7_csv_leaves_plain_text_alone(text):
     from api.leads import csv_safe_text
