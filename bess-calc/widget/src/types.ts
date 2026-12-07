@@ -3,6 +3,7 @@
 import type { GdprPublic } from "./gdprTypes"; // GDPR
 import type { FinancingOffer, FinancingResult, FinancingSpec } from "./financingTypes"; // financing hook
 import type { GridServicesRequest, GridServicesResult } from "./gridServices"; // grid-services hook
+import type { CapacityTariffRequest, CapacityTariffResult } from "./capacityTariff"; // capacity-tariff hook
 
 export interface BatterySpec {
   name: string;
@@ -40,6 +41,7 @@ export interface SimulationRequest {
   scenario: { tax_scenario: string };
   financing?: FinancingSpec; // financing hook (optional)
   grid_services?: GridServicesRequest; // grid-services hook, omitted when off
+  capacity_tariff?: CapacityTariffRequest; // capacity-tariff hook, omitted when off
 }
 
 export interface SavingsBreakdown {
@@ -151,6 +153,7 @@ export interface SimulationResult {
   package_economics: PackageEconomics | null;
   financing?: FinancingResult; // financing hook (only when requested)
   grid_services?: GridServicesResult; // grid-services hook, absent when off
+  capacity_tariff?: CapacityTariffResult; // capacity-tariff hook, absent when off
   sensitivity?: SensitivityAnalysis | null;
   evening_peak_kw: number;
   sizing_hints: string[];
@@ -184,6 +187,8 @@ export interface TenantCatalog {
   gdpr?: GdprPublic; // GDPR: only present when the tenant configures it
   financing?: FinancingOffer; // financing hook (only when the tenant offers it)
   grid_services_offered?: boolean; // grid-services hook, absent when off
+  capacity_tariff_scenarios?: boolean; // capacity-tariff hook, absent when off
+  capacity_tariff_design?: string; // capacity-tariff hook, absent when off
   size_comparison?: boolean; // size-comparison hook, absent when off
 }
 

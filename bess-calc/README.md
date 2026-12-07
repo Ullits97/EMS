@@ -554,3 +554,33 @@ koster X kr. og sparer Y–Z kr. over levetiden"). Off by default.
   and `SizeComparison.css` (stacked cards below 520 px).
 - Lifetime savings in the marginal-value sentence are nominal (undiscounted);
   NPV is shown alongside for the discounted view.
+
+## Optional: Capacity tariff (effektbetaling) scenario
+
+A **hypothetical** what-if for capacity-based grid tariffs (DKK per kW of peak
+demand) that Danish DSOs have discussed for households. No such household
+tariff is in force today; every design and rate in
+`engine/src/besscalc/config/capacity_tariffs.yaml` is illustrative and marked
+`TODO verify` (sources to check are listed in the file). Off by default:
+without the new fields all outputs are unchanged.
+
+- **API/engine:** add `"capacity_tariff": {"design_id": "monthly_peak_17_21", "enabled": true}`
+  to the simulation request (designs: `monthly_peak_17_21`,
+  `winter_monthly_peak_1h_17_21`, `annual_peak_1h`). The result then gets a
+  `capacity_tariff` block (year 1, per strategy: charge without battery / with
+  battery / with peak shaving, peak-shaving savings, lost arbitrage, net extra
+  savings, monthly thresholds and peaks; plus an `extra_savings_dkk_low/high`
+  range for price-optimized dispatch) and Danish assumption lines. The
+  peak-shaving overlay (`engine/src/besscalc/capacity_tariff.py`) runs on top
+  of the normal dispatch plan: it keeps a reserve for the peak window, caps
+  grid import at a per-month threshold chosen by a simple search, and enforces
+  the same energy-balance invariant. It adds roughly 1 s per request.
+- **Widget:** per tenant, in `api/tenants/<id>.yaml`:
+
+  ```yaml
+  capacity_tariff_scenarios: true
+  capacity_tariff_design: monthly_peak_17_21   # optional; default from meta.default_design
+  ```
+
+  The input step then shows a "Vis scenarie med effektbetaling" checkbox, and
+  the result shows one line with the extra savings range.

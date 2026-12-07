@@ -11,6 +11,10 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 from . import ENGINE_VERSION
+from .capacity_tariff_models import (  # capacity-tariff hook
+    CapacityTariffRequest,
+    CapacityTariffResult,
+)
 from .financing import FinancingResult, FinancingSpec, validate_financing  # financing hook
 from .grid_services_models import GridServicesResult, GridServicesSpec  # grid-services hook
 from .texts import TEXTS
@@ -125,6 +129,10 @@ class SimulationRequest(BaseModel):
     financing: FinancingSpec | None = Field(default=None, exclude_if=lambda v: v is None)
     # grid-services hook: optional aggregator scenario (grid_services.py)
     grid_services: GridServicesSpec | None = Field(default=None, exclude_if=lambda v: v is None)
+    # capacity-tariff hook: optional effektbetaling scenario (capacity_tariff.py)
+    capacity_tariff: CapacityTariffRequest | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
 
     @model_validator(mode="after")
     def _feature_checks(self) -> SimulationRequest:
@@ -345,3 +353,6 @@ class SimulationResult(BaseModel):
     grid_services: GridServicesResult | None = Field(
         default=None, exclude_if=lambda v: v is None
     )  # grid-services hook
+    capacity_tariff: CapacityTariffResult | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )  # capacity-tariff hook

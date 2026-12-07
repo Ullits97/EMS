@@ -27,6 +27,7 @@ from .models import (
     SimulationResult,
     StrategyEconomics,
 )
+from .capacity_tariff import apply_capacity_tariff  # capacity-tariff hook
 from .provenance import data_quality_note
 from .simulate import LifetimeRaw, YearRun, make_strategies, simulate_lifetime
 from .texts import DEFAULT_LANGUAGE, format_decimal, format_number, normalize_language, text
@@ -431,7 +432,7 @@ def build_result(
             raw.aging["price_optimized"],
         ),
     }
-    return SimulationResult(
+    result = SimulationResult(
         strategies=result_strategies,
         reference_year=raw.reference_year,
         assumptions=build_assumptions(request, raw, language),
@@ -444,3 +445,5 @@ def build_result(
         sizing_hints=sizing_hints(request, raw, language),
         financing=compute_financing(request, raw, b_headline, b_years, language),  # financing hook
     )
+    # capacity-tariff hook: no-op unless request.capacity_tariff is enabled
+    return apply_capacity_tariff(request, result, language)

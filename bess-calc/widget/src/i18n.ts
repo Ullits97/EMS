@@ -479,6 +479,24 @@ const da = {
       does_not_pay_off: "Merbesparelsen dækker ikke merprisen.",
     },
   },
+  // capacity-tariff hook (CapacityTariffCheckbox / CapacityTariffNote)
+  capacityTariff: {
+    optIn: "Vis scenarie med effektbetaling",
+    tipLabel: "Forklaring: effektbetaling",
+    tip:
+      "Netselskaberne har drøftet at lade husholdninger betale for deres højeste " +
+      "effektforbrug (kW), fx i tidsrummet kl. 17-21. Scenariet er hypotetisk og viser, " +
+      "hvor meget batteriet kunne spare ekstra ved at barbere forbrugstoppene.",
+    title: "Scenarie med effektbetaling (hypotetisk):",
+    saves: (range: string) =>
+      `Hvis netselskabet indfører betaling for spidsbelastning, kan batteriet spare yderligere ${range} om året (år 1).`,
+    noSavings:
+      "Med denne form for effektbetaling giver batteriet ingen ekstra besparelse — den kan tværtimod koste lidt i tabt arbitrage.",
+    charges: (without: string, withBattery: string) =>
+      `Effektbetaling uden batteri: ${without}/år, med batteri: ${withBattery}/år`,
+    lostArbitrage: (amount: string) => `; tabt arbitrage på ${amount} er fratrukket`,
+    footer: "Ingen netselskaber opkræver i dag effektbetaling af husholdninger — se forudsætningerne.",
+  },
 };
 
 export type Dict = typeof da;
@@ -909,6 +927,24 @@ const en: Dict = {
       maybe: "The extra savings may cover the extra price.",
       does_not_pay_off: "The extra savings do not cover the extra price.",
     },
+  },
+  // capacity-tariff hook (CapacityTariffCheckbox / CapacityTariffNote)
+  capacityTariff: {
+    optIn: "Show a scenario with a capacity tariff",
+    tipLabel: "Explanation: capacity tariff",
+    tip:
+      "Grid companies have discussed charging households for their highest power " +
+      "demand (kW), e.g. between 17:00 and 21:00. The scenario is hypothetical and shows " +
+      "how much extra the battery could save by shaving the consumption peaks.",
+    title: "Scenario with a capacity tariff (hypothetical):",
+    saves: (range: string) =>
+      `If the grid company introduces a charge for peak demand, the battery could save an additional ${range} per year (year 1).`,
+    noSavings:
+      "With this kind of capacity tariff the battery gives no extra savings — it may even cost a little in lost arbitrage.",
+    charges: (without: string, withBattery: string) =>
+      `Capacity charge without battery: ${without}/year, with battery: ${withBattery}/year`,
+    lostArbitrage: (amount: string) => `; lost arbitrage of ${amount} has been deducted`,
+    footer: "No grid company charges households a capacity tariff today — see the assumptions.",
   },
 };
 

@@ -5,6 +5,7 @@ import { DSOS, lookupPostcode, resolveSite } from "../postcode";
 import type { BatterySpec, EvCharging, PVProduct } from "../types";
 import { InfoTooltip } from "./InfoTooltip";
 import { GridServicesOptIn } from "./GridServicesOptIn"; // grid-services hook
+import { CapacityTariffCheckbox } from "./CapacityTariffCheckbox"; // capacity-tariff hook
 
 export interface InputValues {
   postcode: number;
@@ -20,6 +21,7 @@ export interface InputValues {
   batteryName: string; // product name or "auto"
   batteryPriceDkk?: number; // override; only meaningful when batteryName !== "auto"
   gridServices?: boolean; // grid-services hook: opted in to the aggregator scenario
+  capacityTariff?: boolean; // capacity-tariff hook: show the effektbetaling scenario
 }
 
 interface Props {
@@ -29,6 +31,7 @@ interface Props {
   /** Prefill, e.g. restored from a shared link or a previous submit. */
   initialValues?: InputValues | null;
   gridServicesOffered?: boolean; // grid-services hook (tenant grid_services_offered)
+  showCapacityTariff?: boolean; // capacity-tariff hook (tenant capacity_tariff_scenarios)
 }
 
 type FieldId = "postcode" | "kwh" | "kwp" | "pvPrice" | "batteryPrice";
@@ -68,9 +71,11 @@ export function InputStep({
   onSubmit,
   initialValues: init,
   gridServicesOffered, // grid-services hook
+  showCapacityTariff, // capacity-tariff hook
 }: Props) {
   const t = useT();
   const [gridServices, setGridServices] = useState(Boolean(init?.gridServices)); // grid-services hook
+  const [capacityTariff, setCapacityTariff] = useState(Boolean(init?.capacityTariff)); // capacity-tariff hook
   const catalogPv = pvProducts.length > 0;
   const initPreset = init ? presetFor(init) : { index: 1, customKwh: "" };
   const initBattery = init ? products.find((p) => p.name === init.batteryName) : undefined;
@@ -184,6 +189,7 @@ export function InputStep({
       batteryName,
       batteryPriceDkk: batteryPriceValue,
       ...(gridServicesOffered && gridServices ? { gridServices: true } : {}), // grid-services hook
+      ...(showCapacityTariff && capacityTariff ? { capacityTariff: true } : {}), // capacity-tariff hook
     });
   }
 
@@ -510,6 +516,10 @@ export function InputStep({
 
       {gridServicesOffered ? ( // grid-services hook
         <GridServicesOptIn checked={gridServices} onChange={setGridServices} />
+      ) : null}
+
+      {showCapacityTariff ? ( // capacity-tariff hook
+        <CapacityTariffCheckbox checked={capacityTariff} onChange={setCapacityTariff} />
       ) : null}
 
       <button className="bc-button" type="submit">

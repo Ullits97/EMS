@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFunnelAnalytics } from "./analytics"; // observability hook
 import { gridServicesRequest } from "./gridServices"; // grid-services hook
+import { capacityTariffAvailable, withCapacityTariff } from "./capacityTariff"; // capacity-tariff hook
 import { ApiClient, errorMessage } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
@@ -243,13 +244,26 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
       go({ step: "loading", done: 0, total: combos.length });
       const tick = () => setPhase((p) => (p.step === "loading" ? { ...p, done: p.done + 1 } : p));
 
+      // Opt-in scenarios ride only on the shown (detailed) run, never on the
+      // sizing sweep: each one adds work to the run.
+      const gs = gridServicesRequest(values.gridServices); // grid-services hook
+      const detailedRequest = (battery: BatterySpec, pv: PVSpec | null): SimulationRequest =>
+        withCapacityTariff(
+          // capacity-tariff hook
+          { ...buildRequest(values, battery, pv), ...(gs ? { grid_services: gs } : {}) },
+          catalog,
+          values.capacityTariff,
+        );
+
       // A single combination gets the sensitivity block right away; in a
       // sweep only the shown (best) combination gets it, in one extra run.
       const single = combos.length === 1;
       const runs = await Promise.all(
         combos.map(async (combo) => {
           const result = await client.simulate(
-            buildRequest(values, combo.battery, combo.pv.spec),
+            single
+              ? detailedRequest(combo.battery, combo.pv.spec)
+              : buildRequest(values, combo.battery, combo.pv.spec),
             single,
             language,
           );
@@ -284,15 +298,8 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
 
       // Sensitivity roughly doubles runtime, so only the shown combination
       // gets it (one extra run); fall back to the plain result on failure.
-      // grid-services hook: only the shown combination carries the opt-in
-      // scenario (it doubles the run), never the sizing sweep.
-      const gs = gridServicesRequest(values.gridServices);
       const detailed = await client
-        .simulate(
-          { ...buildRequest(values, best.battery, best.pv.spec), ...(gs ? { grid_services: gs } : {}) },
-          true,
-          language,
-        )
+        .simulate(detailedRequest(best.battery, best.pv.spec), true, language)
         .catch(() => best.result);
 
       setAnnouncement(resultAnnouncement(detailed, best.battery, tl));
@@ -393,6 +400,7 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
             initialValues={lastValues}
             onSubmit={(values) => onSubmit(values)}
             gridServicesOffered={catalog.grid_services_offered} // grid-services hook
+            showCapacityTariff={capacityTariffAvailable(catalog)} // capacity-tariff hook
           />
         </div>
       ) : null}
@@ -455,7 +463,13 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
                 simulate={(battery) =>
                   client.simulate(
                     // Same household inputs; opt-in scenarios are not re-run per size.
-                    { ...phase.result.input_echo, battery, grid_services: undefined, financing: undefined },
+                    {
+                      ...phase.result.input_echo,
+                      battery,
+                      grid_services: undefined,
+                      financing: undefined,
+                      capacity_tariff: undefined, // capacity-tariff hook
+                    },
                     false,
                     lang,
                   )

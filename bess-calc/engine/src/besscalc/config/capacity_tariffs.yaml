@@ -1,0 +1,74 @@
+# Capacity-based grid tariff ("effektbetaling" / "effekttarif") designs for
+# households — OPTIONAL, HYPOTHETICAL SCENARIO.
+#
+# Danish DSOs and Green Power Denmark have discussed adding a capacity
+# (peak-kW) component to household tariffs on top of today's time-of-use
+# energy tariffs. As of this file's writing NO such household tariff is in
+# force at N1, Radius or Cerius. Every design and rate below is ILLUSTRATIVE,
+# chosen to be of a plausible order of magnitude, and marked "TODO verify".
+# They must not be presented as an actual tariff.
+#
+# Sources to check before relying on any of this:
+#   - Green Power Denmark (formerly Dansk Energi): "Tarifmodel 3.0" and later
+#     tariff-model reports / høringer on capacity elements for C-customers.
+#   - Forsyningstilsynet: decisions and method approvals for DSO tariff models
+#     (search "effektbetaling", "effekttarif", "tarifmodel").
+#   - Each DSO's published price sheet / news (Radius, N1, Cerius), and the
+#     Datahub price list (Energi Data Service dataset "DatahubPricelist").
+#   - Energinet: "Tarifmodel" consultations for transmission-level
+#     capacity/connection charges.
+#
+# Schema per design:
+#   name_da            Danish display name (shown in assumptions).
+#   name_en            English display name (language="en").
+#   description_da     One-line Danish description.
+#   measure            "monthly": charge = sum over months of rate * peak kW in that month
+#                      "annual":  charge = rate * the year's single highest peak kW
+#   averaging_minutes  15 or 60: demand is averaged over this period before taking the max.
+#   window_hours       Local-time hours (half-open "HH-HH", comma-separated) in which
+#                      demand is measured; omit/null = all hours.
+#   months             Months (1-12) in which demand is measured; omit/null = all months.
+#   rate_dkk_per_kw    DKK per kW, EX VAT: per month for "monthly", per year for "annual".
+#   verified           false until checked against a real published tariff.
+#
+# Rates are ex VAT; the engine adds VAT (taxes.yaml vat_rate) like all other
+# buy-side components.
+
+meta:
+  version_date: "2026-12-01" # TODO verify
+  verified: false
+  default_design: monthly_peak_17_21
+
+designs:
+  monthly_peak_17_21:
+    name_da: "Månedlig spidsbelastning kl. 17-21 (hypotetisk)"
+    name_en: "Monthly peak 17-21 (hypothetical)"
+    description_da: "Betaling pr. kW for månedens højeste kvartersforbrug i tidsrummet kl. 17-21."
+    measure: monthly
+    averaging_minutes: 15
+    window_hours: "17-21"
+    months: null
+    rate_dkk_per_kw: 25.0 # TODO verify — illustrative only, DKK/kW/month ex VAT
+    verified: false
+
+  winter_monthly_peak_1h_17_21:
+    name_da: "Vintermåneder: højeste timeforbrug kl. 17-21 (hypotetisk)"
+    name_en: "Winter months: highest hourly demand 17-21 (hypothetical)"
+    description_da: "Betaling pr. kW for månedens højeste timeforbrug kl. 17-21, kun oktober-marts."
+    measure: monthly
+    averaging_minutes: 60
+    window_hours: "17-21"
+    months: [10, 11, 12, 1, 2, 3]
+    rate_dkk_per_kw: 45.0 # TODO verify — illustrative only, DKK/kW/month ex VAT
+    verified: false
+
+  annual_peak_1h:
+    name_da: "Årets højeste timeforbrug, hele døgnet (hypotetisk)"
+    name_en: "Highest hourly demand of the year, all day (hypothetical)"
+    description_da: "Årlig betaling pr. kW for årets højeste timeforbrug, uanset tidspunkt."
+    measure: annual
+    averaging_minutes: 60
+    window_hours: null
+    months: null
+    rate_dkk_per_kw: 300.0 # TODO verify — illustrative only, DKK/kW/year ex VAT
+    verified: false

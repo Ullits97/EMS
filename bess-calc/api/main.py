@@ -61,6 +61,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import tenant_config
+from .capacity_tariff import catalog_fields as capacity_tariff_catalog_fields  # capacity-tariff hook
 from .leads import (
     LeadSummary,
     LeadUpdate,
@@ -390,6 +391,8 @@ class TenantCatalog(BaseModel):
     financing: FinancingOffer | None = None  # financing hook: only when offered
     grid_services_offered: bool | None = None  # grid-services hook
     size_comparison: bool | None = None  # size-comparison hook
+    capacity_tariff_scenarios: bool | None = None  # capacity-tariff hook
+    capacity_tariff_design: str | None = None  # capacity-tariff hook
 
     @model_serializer(mode="wrap")
     def _omit_features_unless_on(self, handler):
@@ -407,6 +410,8 @@ OPTIONAL_CATALOG_FEATURES: tuple[str, ...] = (
     "financing",  # financing hook
     "grid_services_offered",  # grid-services hook
     "size_comparison",  # size-comparison hook
+    "capacity_tariff_scenarios",  # capacity-tariff hook
+    "capacity_tariff_design",  # capacity-tariff hook
 )
 
 
@@ -653,6 +658,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             financing=financing_offer(cfg),  # financing hook
             grid_services_offered=cfg.grid_services_offered or None,  # grid-services hook
             size_comparison=cfg.size_comparison or None,  # size-comparison hook
+            **capacity_tariff_catalog_fields(cfg),  # capacity-tariff hook
             default_language=cfg.default_language,
             languages=cfg.ui_languages,
         )

@@ -217,6 +217,29 @@ TEXTS: dict[str, dict[str, str]] = {
             "reserverede timer (forenkling)."
         ),
         "gs_title": "Netydelser via aggregator (scenarie)",
+        # capacity-tariff hook (besscalc/capacity_tariff.py, opt-in scenario)
+        "ct_per_month": "pr. måned",
+        "ct_per_year": "pr. år",
+        "ct_avg_15": "kvarters",
+        "ct_avg_60": "times",
+        "ct_not_verified": " (ikke verificeret)",
+        "ct_hypothetical": (
+            "Effektbetaling er et HYPOTETISK fremtidigt scenarie: '{name}', "
+            "{rate} kr./kW {per} ekskl. moms, målt som højeste {avg}gennemsnit. Ingen "
+            "netselskaber opkræver i dag effektbetaling af almindelige husholdninger; design og "
+            "sats er illustrative{verified}."
+        ),
+        "ct_overlay": (
+            "Effektbetaling: batteriet holder en reserve klar til spidslastperioden og begrænser "
+            "nettrækket til en grænse, der vælges pr. måned (pr. år ved årlig måling), så "
+            "nettobesparelsen bliver størst. Forbruget antages kendt på forhånd; den lave ende "
+            "af intervallet skalerer effektbesparelsen med realismefaktor {realism}."
+        ),
+        "ct_year1": (
+            "Effektbetaling: tabt arbitrage (reserve, ekstra opladning fra nettet og ekstra tab) "
+            "er fratrukket. Tallene gælder år 1 og indgår ikke i tilbagebetalingstid og "
+            "nutidsværdi."
+        ),
     },
     "en": {
         "disclaimer": (
@@ -422,6 +445,29 @@ TEXTS: dict[str, dict[str, str]] = {
             "reserved hours (simplification)."
         ),
         "gs_title": "Grid services via an aggregator (scenario)",
+        # capacity-tariff hook (besscalc/capacity_tariff.py, opt-in scenario)
+        "ct_per_month": "per month",
+        "ct_per_year": "per year",
+        "ct_avg_15": "15-minute",
+        "ct_avg_60": "hourly",
+        "ct_not_verified": " (not verified)",
+        "ct_hypothetical": (
+            "A capacity tariff is a HYPOTHETICAL future scenario: '{name}', "
+            "DKK {rate}/kW {per} excl. VAT, measured as the highest {avg} average. No grid "
+            "company charges ordinary households a capacity tariff today; design and rate are "
+            "illustrative{verified}."
+        ),
+        "ct_overlay": (
+            "Capacity tariff: the battery keeps a reserve ready for the peak period and limits "
+            "grid import to a cap chosen per month (per year for annual measurement) to "
+            "maximise the net savings. Consumption is assumed known in advance; the low end of "
+            "the range scales the capacity savings by the realism factor {realism}."
+        ),
+        "ct_year1": (
+            "Capacity tariff: lost arbitrage (reserve holding, extra grid charging and extra "
+            "losses) is deducted. The figures apply to year 1 and are not included in the "
+            "payback time or net present value."
+        ),
     },
 }
 

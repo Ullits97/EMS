@@ -181,6 +181,9 @@ class TenantConfig(BaseModel):
     grid_services_offered: bool = False
     # size-comparison hook: neighbour battery sizes side by side in the widget
     size_comparison: bool = False
+    # capacity-tariff hook: offer the hypothetical effektbetaling scenario
+    capacity_tariff_scenarios: bool = False
+    capacity_tariff_design: str | None = None  # default: config meta.default_design
 
     @field_validator("allowed_origins")
     @classmethod
@@ -192,6 +195,13 @@ class TenantConfig(BaseModel):
                 raise ValueError(f"invalid origin {origin!r} (expected scheme://host[:port])")
             cleaned.append(origin)
         return cleaned
+
+    @field_validator("capacity_tariff_design")
+    @classmethod
+    def _known_capacity_design(cls, value: str | None) -> str | None:
+        from .capacity_tariff import check_design  # capacity-tariff hook
+
+        return check_design(value)
 
     @field_validator("privacy_policy_url")
     @classmethod

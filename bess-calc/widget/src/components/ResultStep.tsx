@@ -38,6 +38,7 @@ import type { GdprPublic, LeadConsent } from "../gdprTypes"; // GDPR
 import { FinancingSection } from "./FinancingSection"; // financing hook
 import type { FinancingOffer } from "../financingTypes"; // financing hook
 import { GridServicesCard } from "./GridServicesCard"; // grid-services hook
+import { CapacityTariffNote } from "./CapacityTariffNote"; // capacity-tariff hook
 import type { ReactNode } from "react"; // size-comparison hook
 
 interface Alternative {
@@ -198,6 +199,8 @@ export function ResultStep({
           <span>{hint}</span>
         </div>
       ))}
+
+      <CapacityTariffNote scenario={result.capacity_tariff} /> {/* capacity-tariff hook */}
 
       {result.grid_services ? ( // grid-services hook
         <>
