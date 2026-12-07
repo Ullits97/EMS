@@ -1,12 +1,12 @@
 """Total buy/sell price construction (SPEC §6.6).
 
-buy_price[t]  = (spot[t] + dso_tariff[t] + energinet_flat + elafgift[year] + supplier_markup) * (1 + VAT)
+buy_price[t]  = (spot[t] + dso_tariff[t] + energinet[year] + elafgift[year] + supplier_markup) * (1 + VAT)
 sell_price[t] = spot[t] - feed_in_fees
 
 For the savings decomposition the buy price is split into two components
 (both incl. VAT):
   spot_component     = (spot + supplier_markup) * (1 + VAT)
-  tariff_tax_component = (dso_tariff + energinet_flat + elafgift) * (1 + VAT)
+  tariff_tax_component = (dso_tariff + energinet[year] + elafgift[year]) * (1 + VAT)
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from .data import DataError, load_taxes, load_tariffs
+from .data import DataError, load_defaults, load_taxes, load_tariffs
 from .models import SiteSpec, TaxScenario
 
 WINTER_MONTHS = frozenset({10, 11, 12, 1, 2, 3})
@@ -69,22 +69,48 @@ def dso_tariff_series(index: pd.DatetimeIndex, dso: str) -> np.ndarray:
     return np.where(winter, rates["winter"][hours], rates["summer"][hours])
 
 
-def energinet_flat() -> float:
+def _config_value(entry: dict | float) -> float:
+    """A config number, either plain or a {value, source, verified, ...} entry."""
+    if isinstance(entry, dict):
+        return float(entry["value"])
+    return float(entry)
+
+
+def _for_year(timeline: dict | float, year: int) -> float:
+    """Year-indexed config value: an explicit year wins, else "default".
+    A plain number (or a single metadata entry) applies to every year."""
+    if isinstance(timeline, dict) and "value" not in timeline:
+        return _config_value(timeline.get(year, timeline["default"]))
+    return _config_value(timeline)
+
+
+def energinet_flat(year: int | None = None) -> float:
+    """Energinet system + net tariff [DKK/kWh ex VAT] for a calendar year
+    (default: simulation year 1, `start_year` in defaults.yaml)."""
+    if year is None:
+        year = int(load_defaults()["start_year"])
     cfg = load_tariffs()["energinet"]
-    return float(cfg["system_tariff_dkk_kwh"]) + float(cfg["transmission_tariff_dkk_kwh"])
+    return _for_year(cfg["system_tariff_dkk_kwh"], year) + _for_year(
+        cfg["transmission_tariff_dkk_kwh"], year
+    )
 
 
 def elafgift_for_year(scenario: TaxScenario, year: int) -> float:
     timeline = load_taxes()["elafgift_dkk_kwh"][scenario]
-    return float(timeline.get(year, timeline["default"]))
+    return _for_year(timeline, year)
 
 
-def feed_in_fees() -> float:
-    return float(load_taxes()["feed_in_fees_dkk_kwh"])
+def feed_in_fees(dso: str | None = None) -> float:
+    """Sell-side fees [DKK/kWh]: Energinet production tariff plus, given a
+    DSO, its feed-in tariff (`feed_in_tariff_dkk_kwh` in tariffs.yaml)."""
+    fees = _config_value(load_taxes()["feed_in_fees_dkk_kwh"])
+    if dso is not None:
+        fees += _config_value(load_tariffs()["dsos"][dso].get("feed_in_tariff_dkk_kwh", 0.0))
+    return fees
 
 
 def vat_factor() -> float:
-    return 1.0 + float(load_taxes()["vat_rate"])
+    return 1.0 + _config_value(load_taxes()["vat_rate"])
 
 
 @dataclass(frozen=True)
@@ -109,12 +135,12 @@ def build_prices(
     vat = vat_factor()
 
     dso = dso_tariff_series(index, site.dso)
-    grid_flat = energinet_flat() + elafgift_for_year(tax_scenario, year)
+    grid_flat = energinet_flat(year) + elafgift_for_year(tax_scenario, year)
 
     spot_component = (spot_arr + site.supplier_markup_dkk_kwh) * vat
     tariff_tax_component = (dso + grid_flat) * vat
     buy = spot_component + tariff_tax_component
-    sell = spot_arr - feed_in_fees()
+    sell = spot_arr - feed_in_fees(site.dso)
     return PriceSet(
         buy=buy,
         sell=sell,

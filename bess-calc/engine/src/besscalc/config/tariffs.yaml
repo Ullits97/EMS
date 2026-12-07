@@ -1,47 +1,148 @@
 # Grid tariffs, DKK/kWh EX VAT.
 #
-# ALL RATES BELOW ARE PLACEHOLDERS (realistic order of magnitude, based on
-# publicly known 2024/25 C-customer time-of-use levels) and are marked
-# "TODO verify". Populate from each DSO's published price sheet or a
-# DatahubPricelist export BEFORE results are shown to anyone. (SPEC §6.4)
+# Verified 2026-12-07 against Energi Data Service "DatahubPricelist"
+# (Energinet's public copy of the DataHub price list; prices in DKK/kWh ex
+# VAT), https://api.energidataservice.dk/dataset/DatahubPricelist — see
+# docs/rate-verification.md for the full table. (SPEC §6.4)
+#
+# Provenance per value: source, valid_from, valid_to, verified, note. A rate
+# is either a plain number or a mapping {value, source, ...}; DSO blocks carry
+# the provenance of their price sheet next to `bands` (ignored by the engine).
 #
 # Season convention: winter = Oct-Mar, summer = Apr-Sep (Danish DSO standard).
 # Hours are local time (Europe/Copenhagen), half-open ranges "HH-HH".
+# The engine applies ONE DSO tariff to every lifetime year (real terms): the
+# 2026 tariff in force on the retrieval date is used.
 
 meta:
-  version_date: "2026-01-01" # TODO verify: set to the DSO price-sheet date actually used
-  verified: false
+  version_date: "2026-04-01" # Radius/Cerius 2026 tariff from 1/4 2026; N1 from 1/1 2026
+  verified: true
 
 energinet:
-  # Flat adders applied to all consumption, DKK/kWh ex VAT.
-  system_tariff_dkk_kwh: 0.051 # TODO verify
-  transmission_tariff_dkk_kwh: 0.074 # TODO verify
+  # Flat adders applied to all consumption, DKK/kWh ex VAT. Year-indexed like
+  # elafgift in taxes.yaml: an explicit simulation year wins, "default"
+  # applies to every other year.
+  system_tariff_dkk_kwh:
+    2026:
+      value: 0.072
+      source: &energinet_src >-
+        Energi Data Service DatahubPricelist, GLN 5790000432752 (Energinet),
+        ChargeTypeCode 41000 "Systemtarif" / 40000 "Transmissions nettarif",
+        https://api.energidataservice.dk/dataset/DatahubPricelist?filter={"GLN_Number":["5790000432752"]}
+        (retrieved 2026-12-07)
+      valid_from: "2026-01-01"
+      valid_to: "2026-12-31"
+      verified: true
+    2027:
+      value: 0.049
+      source: *energinet_src
+      valid_from: "2027-01-01"
+      valid_to: "2027-12-31"
+      verified: true
+    default:
+      value: 0.049
+      source: *energinet_src
+      valid_from: "2028-01-01"
+      valid_to: null
+      verified: false
+      note: &energinet_default_note >-
+        Assumption: the 2027 tariff held flat (real terms) from 2028; no
+        later tariffs are published.
+  transmission_tariff_dkk_kwh:
+    2026:
+      value: 0.043
+      source: *energinet_src
+      valid_from: "2026-01-01"
+      valid_to: "2026-12-31"
+      verified: true
+    2027:
+      value: 0.056
+      source: *energinet_src
+      valid_from: "2027-01-01"
+      valid_to: "2027-12-31"
+      verified: true
+    default:
+      value: 0.056
+      source: *energinet_src
+      valid_from: "2028-01-01"
+      valid_to: null
+      verified: false
+      note: *energinet_default_note
 
 dsos:
   radius:
     display_name: "Radius Elnet"
+    source: >-
+      Energi Data Service DatahubPricelist, GLN 5790000705689 (Radius Elnet A/S),
+      ChargeTypeCode DT_C_01 "Nettarif C" (retrieved 2026-12-07)
+    valid_from: "2026-04-01"
+    valid_to: "2026-12-31"
+    verified: true
+    note: >-
+      Summer = 1/4-30/9 2026 sheet, winter = 1/10-31/12 2026 sheet. Jan-Mar 2026
+      still had the 2025 tariff (0.0976/0.2929/0.8788); from 1/1 2027:
+      0.115933/0.3478/1.043399 winter, 0.115933/0.1739/0.452139 summer.
+    feed_in_tariff_dkk_kwh:
+      value: 0.004158
+      source: DatahubPricelist, GLN 5790000705689, ChargeTypeCode DT_C_I "Nettarif indfødning C"
+      valid_from: "2026-04-01"
+      valid_to: "2026-12-31"
+      verified: true
     bands:
-      - { season: winter, name: low, hours: "00-06", rate_dkk_kwh: 0.1101 } # TODO verify
-      - { season: winter, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.3302 } # TODO verify
-      - { season: winter, name: peak, hours: "17-21", rate_dkk_kwh: 0.9907 } # TODO verify
-      - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.1101 } # TODO verify
-      - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.1651 } # TODO verify
-      - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.4295 } # TODO verify
+      - { season: winter, name: low, hours: "00-06", rate_dkk_kwh: 0.106175 }
+      - { season: winter, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.318524 }
+      - { season: winter, name: peak, hours: "17-21", rate_dkk_kwh: 0.955573 }
+      - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.106175 }
+      - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.159262 }
+      - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.414082 }
   n1:
     display_name: "N1"
+    source: >-
+      Energi Data Service DatahubPricelist, GLN 5790001089030 (N1 A/S - 131),
+      ChargeTypeCode CD "Nettarif C" (retrieved 2026-12-07); N1 A/S - 344
+      (GLN 5790000611003, T-C-F-T-TD) has the same rates rounded to 4 decimals
+    valid_from: "2026-01-01"
+    valid_to: "2026-12-31"
+    verified: true
+    note: >-
+      N1 A/S - 016 (GLN 5790002502699) had higher rates until 30/6 2026 and
+      the same rates from 1/7 2026. From 1/1 2027: 0.098327/0.29498/0.884941
+      winter, 0.098327/0.14749/0.383474 summer.
+    feed_in_tariff_dkk_kwh:
+      value: 0.011157
+      source: DatahubPricelist, GLN 5790001089030, ChargeTypeCode "C INDF" "Nettarif indfødning C"
+      valid_from: "2026-01-01"
+      valid_to: "2026-12-31"
+      verified: true
     bands:
-      - { season: winter, name: low, hours: "00-06", rate_dkk_kwh: 0.0842 } # TODO verify
-      - { season: winter, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.2526 } # TODO verify
-      - { season: winter, name: peak, hours: "17-21", rate_dkk_kwh: 0.7578 } # TODO verify
-      - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.0842 } # TODO verify
-      - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.1263 } # TODO verify
-      - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.3284 } # TODO verify
+      - { season: winter, name: low, hours: "00-06", rate_dkk_kwh: 0.087854 }
+      - { season: winter, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.263563 }
+      - { season: winter, name: peak, hours: "17-21", rate_dkk_kwh: 0.79069 }
+      - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.087854 }
+      - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.131782 }
+      - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.342632 }
   cerius:
     display_name: "Cerius"
+    source: >-
+      Energi Data Service DatahubPricelist, GLN 5790000705184 (Cerius A/S),
+      ChargeTypeCode 30TR_C_ET "Nettarif C" (retrieved 2026-12-07)
+    valid_from: "2026-04-01"
+    valid_to: "2026-12-31"
+    verified: true
+    note: >-
+      Summer = 1/4-30/9 2026 sheet, winter = 1/10-31/12 2026 sheet. Jan-Mar 2026
+      still had the 2025 tariff (0.106463/0.319389/0.958167); from 1/1 2027:
+      0.123319/0.369957/1.109871 winter, 0.123319/0.184978/0.480944 summer.
+    feed_in_tariff_dkk_kwh:
+      value: 0.008429
+      source: DatahubPricelist, GLN 5790000705184, ChargeTypeCode 30_C_I "Nettarif indfødning C"
+      valid_from: "2026-04-01"
+      valid_to: "2026-12-31"
+      verified: true
     bands:
-      - { season: winter, name: low, hours: "00-06", rate_dkk_kwh: 0.1156 } # TODO verify
-      - { season: winter, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.3467 } # TODO verify
-      - { season: winter, name: peak, hours: "17-21", rate_dkk_kwh: 1.0401 } # TODO verify
-      - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.1156 } # TODO verify
-      - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.1734 } # TODO verify
-      - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.4507 } # TODO verify
+      - { season: winter, name: low, hours: "00-06", rate_dkk_kwh: 0.115336 }
+      - { season: winter, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.346008 }
+      - { season: winter, name: peak, hours: "17-21", rate_dkk_kwh: 1.038025 }
+      - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.115336 }
+      - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.173004 }
+      - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.449811 }

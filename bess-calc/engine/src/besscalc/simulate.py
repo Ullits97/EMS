@@ -25,7 +25,7 @@ from .components.pv import pv_generation
 from .data import STEP_HOURS, load_defaults, load_spot
 from .dispatch import DispatchStrategy, PriceOptimizedStrategy, SelfConsumptionStrategy
 from .models import SimulationRequest
-from .prices import PriceSet, build_prices, elafgift_for_year, vat_factor
+from .prices import PriceSet, build_prices, elafgift_for_year, energinet_flat, vat_factor
 
 
 class EnergyBalanceError(RuntimeError):
@@ -89,8 +89,8 @@ def build_year_plan(
     """Concatenate per-day slot permissions into full-year lists.
 
     Buy-price *rankings* within a day are invariant across simulation years
-    (elafgift shifts the whole year by a constant), so one plan per strategy
-    serves the whole lifetime.
+    (elafgift and the Energinet tariff shift the whole year by a constant),
+    so one plan per strategy serves the whole lifetime.
     """
     n = len(buy)
     bounds = list(day_starts) + [n]
@@ -276,6 +276,7 @@ def simulate_lifetime(request: SimulationRequest) -> LifetimeRaw:
     vat = vat_factor()
     year1_prices = build_prices(spot, request.site, request.scenario.tax_scenario, start_year)
     elafgift_y1 = elafgift_for_year(request.scenario.tax_scenario, start_year)
+    energinet_y1 = energinet_flat(start_year)
 
     strategies = make_strategies(defaults, request.battery.roundtrip_efficiency)
     plans = {
@@ -289,7 +290,10 @@ def simulate_lifetime(request: SimulationRequest) -> LifetimeRaw:
 
     for year_offset in range(request.battery.lifetime_years):
         sim_year = start_year + year_offset
-        delta = (elafgift_for_year(request.scenario.tax_scenario, sim_year) - elafgift_y1) * vat
+        delta = (
+            (elafgift_for_year(request.scenario.tax_scenario, sim_year) - elafgift_y1)
+            + (energinet_flat(sim_year) - energinet_y1)
+        ) * vat
         if delta == 0.0:
             prices = year1_prices
         else:
