@@ -32,21 +32,26 @@ Average, not marginal, intensity is used — the marginal plant that actually
 responds to a household's demand shift can be much dirtier or cleaner; that
 limitation is stated in the notes returned to the user.
 
-The battery flows are reproduced with the same plans, Battery physics and
-step rule as ``simulate.run_year`` (year 1, undegraded). A test pins the
-replay's charge/discharge totals to run_year's, so dispatch changes there
-that are not mirrored here fail loudly.
+The battery flows (year 1, undegraded) come from the engine's own per-step
+dispatch trace when ``simulate`` exposes one (``build_dispatch_context`` +
+``dispatch_year``); otherwise they are replayed here with the same plans,
+Battery physics and step rule as ``simulate.run_year``. A test pins the
+flows' charge/discharge totals to run_year's, so dispatch changes that are
+not reflected here fail loudly.
 """
 
 from __future__ import annotations
 
+import inspect
 import json
 from functools import cache
 
 import numpy as np
+import pandas as pd
 import yaml
 from pydantic import BaseModel, Field
 
+from . import simulate as _sim
 from .components.battery import GRID, PV, Battery
 from .components.consumption import consumption_series
 from .components.pv import pv_generation
@@ -54,7 +59,6 @@ from .data import (
     CONFIG_DIR,
     STEP_HOURS,
     DataError,
-    _read_parquet,
     _to_series,
     data_dir,
     load_defaults,
@@ -126,7 +130,13 @@ def load_co2_meta() -> dict:
 
 def load_co2_intensity(price_area: str) -> np.ndarray:
     """CO2 intensity [g/kWh] aligned to the spot reference index."""
-    df = _read_parquet(f"co2_{price_area.lower()}.parquet", "fetch_co2.py")
+    path = data_dir() / f"co2_{price_area.lower()}.parquet"
+    if not path.exists():
+        raise DataError(
+            f"CO2 reference dataset missing: {path}. Generate it with "
+            "`python ingestion/fetch_co2.py` (or build_synthetic_co2.py offline)."
+        )
+    df = pd.read_parquet(path)
     series = _to_series(df, "co2_g_per_kwh")
     index = load_spot(price_area).index
     aligned = series.reindex(index)
@@ -183,6 +193,38 @@ def replay_flows(
     return c_pv_out, c_g_out, d_out
 
 
+def battery_flows(
+    pv: np.ndarray, load: np.ndarray, plan: YearPlan, battery: Battery
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Per-step (c_pv, c_grid, discharge), bus side, from the engine's own
+    dispatch trace if available, else from `replay_flows`."""
+    build_ctx = getattr(_sim, "build_dispatch_context", None)
+    dispatch = getattr(_sim, "dispatch_year", None)
+    if build_ctx is None or dispatch is None:
+        return replay_flows(pv, load, plan, battery)
+    trace = dispatch(build_ctx(pv, load, plan), battery)
+    n = len(load)
+    out = (np.zeros(n), np.zeros(n), np.zeros(n))
+    t = np.asarray(trace.t, dtype=np.int64)
+    for arr, values in zip(out, (trace.c_pv, trace.c_g, trace.d)):
+        arr[t] = values
+    return out
+
+
+def _strategies(request: SimulationRequest, defaults: dict) -> list:
+    """Same strategy set as simulate_lifetime builds for this battery."""
+    bat = request.battery
+    params = inspect.signature(make_strategies).parameters
+    if "power_kw" in params and "usable_kwh" in params:
+        return make_strategies(
+            defaults,
+            bat.roundtrip_efficiency,
+            power_kw=bat.power_kw,
+            usable_kwh=bat.capacity_kwh * bat.depth_of_discharge,
+        )
+    return make_strategies(defaults, bat.roundtrip_efficiency)
+
+
 def _weighted_avg(energy: np.ndarray, intensity: np.ndarray) -> float | None:
     total = float(energy.sum())
     return float(energy @ intensity / total) if total > 1e-9 else None
@@ -219,10 +261,10 @@ def estimate_co2(
 
     upper: dict[str, dict] = {}
     labels: dict[str, str] = {}
-    for strategy in make_strategies(defaults, request.battery.roundtrip_efficiency):
+    for strategy in _strategies(request, defaults):
         plan = build_year_plan(prices.buy, pv, load, day_starts, strategy)
         battery = Battery(request.battery, 1.0, STEP_HOURS)
-        c_pv, c_g, d = replay_flows(pv, load, plan, battery)
+        c_pv, c_g, d = battery_flows(pv, load, plan, battery)
         charge = c_pv + c_g
         eff = battery.efficiency
         upper[strategy.name] = {

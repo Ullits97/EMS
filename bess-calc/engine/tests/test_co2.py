@@ -6,14 +6,14 @@ from __future__ import annotations
 import besscalc.co2 as co2mod
 import numpy as np
 import pytest
-from besscalc.co2 import estimate_co2, replay_flows
+from besscalc.co2 import _strategies, battery_flows, estimate_co2
 from besscalc.components.battery import Battery
 from besscalc.components.consumption import consumption_series
 from besscalc.components.pv import pv_generation
 from besscalc.data import STEP_HOURS, load_defaults, load_spot
 from besscalc.economics import run_simulation
 from besscalc.prices import build_prices
-from besscalc.simulate import _day_start_indices, build_year_plan, make_strategies, run_year
+from besscalc.simulate import _day_start_indices, build_year_plan, run_year
 
 
 def _year1_inputs(request):
@@ -34,10 +34,10 @@ def test_replay_matches_run_year(fixture, request):
     defaults, spot, pv, load, prices = _year1_inputs(req)
     day_starts = _day_start_indices(spot.index)
     tol = float(defaults["energy_balance_tolerance_kwh"])
-    for strategy in make_strategies(defaults, req.battery.roundtrip_efficiency):
+    for strategy in _strategies(req, defaults):
         plan = build_year_plan(prices.buy, pv, load, day_starts, strategy)
         run = run_year(pv, load, prices, plan, Battery(req.battery, 1.0, STEP_HOURS), tol)
-        c_pv, c_g, d = replay_flows(pv, load, plan, Battery(req.battery, 1.0, STEP_HOURS))
+        c_pv, c_g, d = battery_flows(pv, load, plan, Battery(req.battery, 1.0, STEP_HOURS))
         assert (c_pv + c_g).sum() == pytest.approx(run.charge_kwh, abs=1e-6)
         assert d.sum() == pytest.approx(run.discharge_kwh, abs=1e-6)
         # import change is exactly c_grid - d
