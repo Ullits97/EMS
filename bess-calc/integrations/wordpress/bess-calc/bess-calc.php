@@ -141,7 +141,7 @@ function bess_calc_field_tenant()
         '<input type="text" class="regular-text" id="%1$s" name="%1$s" value="%2$s" /><p class="description">%3$s</p>',
         esc_attr(BESS_CALC_OPTION_TENANT),
         esc_attr(get_option(BESS_CALC_OPTION_TENANT, 'demo')),
-        esc_html__('Bruges når kortkoden ikke angiver tenant="…".', 'bess-calc')
+        esc_html__('Bruges, når kortkoden ikke angiver tenant="…".', 'bess-calc')
     );
 }
 

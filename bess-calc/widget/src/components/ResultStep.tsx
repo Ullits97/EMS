@@ -44,6 +44,7 @@ import { DayViewSection } from "./DayViewSection"; // day-view hook
 import { FlexAlternativesSection } from "./FlexAlternativesSection"; // flex-alternatives hook
 import { daySamplesOf } from "../dayView/types"; // day-view hook
 import type { ReactNode } from "react"; // size-comparison hook
+import { InfoTooltip } from "./InfoTooltip"; // copy-review: headline explanations
 
 interface Alternative {
   product: BatterySpec;
@@ -166,7 +167,10 @@ export function ResultStep({
           <span className="bc-stat-value">{savingsInterval(strategyB)}</span>
         </div>
         <div className="bc-stat">
-          <span className="bc-stat-label">{t.payback}</span>
+          <span className="bc-stat-label">
+            {t.payback}{" "}
+            <InfoTooltip id="bc-tip-payback" label={t.paybackTipLabel}>{t.paybackTip}</InfoTooltip>
+          </span>
           <span className="bc-stat-value">{paybackInterval(strategyB, lifetime, t)}</span>
           <PriceUncertaintyNote
             interval={result.sensitivity?.price_uncertainty}
@@ -176,7 +180,8 @@ export function ResultStep({
         </div>
         <div className="bc-stat">
           <span className="bc-stat-label">
-            {t.npvAfter(lifetime, battery.name)}
+            {t.npvAfter(lifetime, battery.name)}{" "}
+            <InfoTooltip id="bc-tip-npv" label={t.npvTipLabel}>{t.npvTip}</InfoTooltip>
           </span>
           <span
             className={

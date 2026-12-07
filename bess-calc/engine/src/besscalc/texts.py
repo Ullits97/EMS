@@ -134,7 +134,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "sens_driver_spot": "Spotpriser ±30%",
         "sens_driver_tariffs": "Nettariffer ±20%",
         "sens_driver_tax": "Afgiftsscenarie",
-        "sens_driver_discount_rate": "Diskonteringsrente ±2 pp.",
+        "sens_driver_discount_rate": "Diskonteringsrente ±2 procentpoint",
         "sens_intro": (
             "Følsomhedsanalyse: hvert scenarie ændrer én forudsætning ad gangen; alt andet er "
             "som i hovedberegningen (samme referenceår, forbrug, solceller og batteri)."
@@ -195,7 +195,7 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "gs_reservation": (
             "Netydelser – {label}: {reserved_kw} kW ({share_pct} % af batteriets "
-            "effekt) og SoC-båndet {band_low}–{band_high} % reserveres "
+            "effekt) og ladetilstanden {band_low}–{band_high} % reserveres "
             "i {hours} timer/døgn. Husstandens styring får resten "
             "({household_kw} kW, {household_kwh} kWh brugbar); den "
             "mistede besparelse er beregnet med en ekstra simulering af det reducerede batteri."
@@ -236,7 +236,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "af intervallet skalerer effektbesparelsen med realismefaktor {realism}."
         ),
         "ct_year1": (
-            "Effektbetaling: tabt arbitrage (reserve, ekstra opladning fra nettet og ekstra tab) "
+            "Effektbetaling: mistet gevinst fra prisforskelle (reserve, ekstra opladning fra nettet og ekstra tab) "
             "er fratrukket. Tallene gælder år 1 og indgår ikke i tilbagebetalingstid og "
             "nutidsværdi."
         ),
@@ -250,7 +250,7 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "md_pv_caveat": (
             "Bemærk: Hvis solcellerne allerede var installeret i måleperioden, viser "
-            "Eloverblik kun køb fra nettet (forbruget efter solcellernes eget forbrug). "
+            "Eloverblik kun køb fra nettet (det forbrug, solcellerne ikke selv dækkede). "
             "Beregningen lægger solcelleproduktionen oven i, så egetforbruget og dermed "
             "besparelsen kan være undervurderet."
         ),
@@ -260,7 +260,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "dv_max_spread": "Størst prisforskel",
         "dv_note": (
             "Eksempeldage fra beregningens første år. Prisoptimeret styring er vist med "
-            "kendte day-ahead-priser (før realismefaktoren)."
+            "kendte elpriser for næste døgn (day-ahead-priser) og uden fradrag for "
+            "realismefaktoren."
         ),
         # flex-alternatives hook (besscalc/flex_alternatives.py, opt-in analysis)
         "fx_ev_label": "Prisstyret opladning af elbil",
@@ -288,7 +289,7 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "fx_ev_note": "Ladningen flyttes til de billigste timer mellem kl. {start} og {end}.",
         "fx_hp_note": (
-            "Op til {share}% af varmepumpens forbrug flyttes højst {hours} timer "
+            "Op til {share} % af varmepumpens forbrug flyttes højst {hours} timer "
             "(husets varmelager)."
         ),
         "fx_total_note": "Begge dele styres efter elprisen, uden batteri.",
@@ -298,15 +299,15 @@ TEXTS: dict[str, dict[str, str]] = {
         "fx_join_and": " og ",
         "fx_interval_approx": "ca. {value} kr./år",
         "fx_interval": "{low}–{high} kr./år",
-        "fx_cost_none": "uden ekstra udstyr",
-        "fx_cost_some": "for ca. {cost} kr",
+        "fx_cost_none": "uden ekstra udstyr.",
+        "fx_cost_some": "for ca. {cost} kr.",
         "fx_summary": (
-            "Prisstyring af {what} sparer {flex} {cost}. Batteriet alene sparer {battery} for "
+            "Prisstyring af {what} sparer {flex} {cost} Batteriet alene sparer {battery} for "
             "{price} kr.; oven i den billige fleksibilitet sparer det {after}."
         ),
         "fx_captures_most": (
             " Ærligt råd: Den billige fleksibilitet står for størstedelen af værdien (ca. "
-            "{share}%). Start med at styre {what} efter elprisen – et batteri giver derefter "
+            "{share} %). Start med at styre {what} efter elprisen – et batteri giver derefter "
             "kun ca. {after} kr./år ekstra."
         ),
         "fx_complements": (
@@ -314,7 +315,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "hinanden."
         ),
         "fx_retains": (
-            " Batteriet beholder ca. {retained}% af sin værdi, også når {what} styres efter prisen."
+            " Batteriet beholder ca. {retained} % af sin værdi, også når {what} styres efter prisen."
         ),
         "fx_payback_first": (
             " Målt på tilbagebetalingstid er prisstyring det klart billigste første skridt."
@@ -325,13 +326,14 @@ TEXTS: dict[str, dict[str, str]] = {
             "døgn (middag til middag)."
         ),
         "fx_hp_assumption": (
-            "Varmepumpe: op til {share}% af forbruget (ca. {kwh} kWh/år i alt) kan flyttes "
+            "Varmepumpe: op til {share} % af forbruget (ca. {kwh} kWh/år i alt) kan flyttes "
             "højst {hours} timer frem eller tilbage inden for samme døgn; et kvarter kan højst "
-            "få {boost}% ekstra. Ekstra varmetab ved forskydning og komfortgrænser er ikke "
+            "få {boost} % ekstra. Ekstra varmetab ved forskydning og komfortgrænser er ikke "
             "modelleret i detaljer."
         ),
         "fx_range": (
-            "Øvre ende af intervallet antager kendte day-ahead-priser og fuld fleksibilitet; "
+            "Øvre ende af intervallet antager kendte elpriser for næste døgn (day-ahead-priser) "
+            "og fuld fleksibilitet; "
             "nedre ende er ganget med realismefaktor {realism} og en tilgængelighedsfaktor "
             "(elbil {ev_avail}, varmepumpe {hp_avail})."
         ),
@@ -341,8 +343,8 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "fx_costs": (
             "Udgifter: prisstyret elbilopladning {ev_cost} kr. (de fleste nye ladebokse kan det "
-            "i forvejen), styring af varmepumpe {hp_cost} kr. Tilbagebetaling over samme "
-            "horisont ({horizon} år) som batteriet."
+            "i forvejen), styring af varmepumpe {hp_cost} kr. Tilbagebetalingstiden beregnes over "
+            "samme horisont ({horizon} år) som batteriet."
         ),
         "fx_comparison": (
             "Batteriet sammenlignes med prisoptimeret styring; 'oven i' er batteriets "
@@ -365,7 +367,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "adv_phrase_battery_cycle_life": "batteriets cykluslevetid (til 80 %)",
         "adv_label_battery_calendar_degradation_pct_yr": "Kalenderdegradering",
         "adv_phrase_battery_calendar_degradation_pct_yr": "batteriets kalenderdegradering",
-        "adv_label_battery_end_of_life_pct": "Levetidsgrænse (SoH)",
+        "adv_label_battery_end_of_life_pct": "Levetidsgrænse (restkapacitet)",
         "adv_phrase_battery_end_of_life_pct": "batteriets levetidsgrænse",
         "adv_label_battery_price_dkk": "Batteripris",
         "adv_phrase_battery_price_dkk": "batteriprisen",
@@ -405,8 +407,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "adv_phrase_household_annual_kwh": "husstandens årsforbrug",
         "adv_label_household_profile": "Forbrugsprofil",
         "adv_phrase_household_profile": "forbrugsprofilen",
-        "adv_label_grid_price_area": "Elområde",
-        "adv_phrase_grid_price_area": "elområdet",
+        "adv_label_grid_price_area": "Elprisområde",
+        "adv_phrase_grid_price_area": "elprisområdet",
         "adv_label_grid_dso": "Netselskab",
         "adv_phrase_grid_dso": "netselskabet",
         "adv_label_grid_tax_scenario": "Afgiftsscenarie",
@@ -430,7 +432,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "adv_yes": "ja",
         "adv_no": "nej",
         "adv_clock": "kl. {hour:02d}",
-        "adv_unit_cycles": "cykler",
+        "adv_unit_cycles": "cyklusser",
         "adv_unit_pct_yr": "%/år",
         "adv_unit_dkk": "kr.",
         "adv_unit_years": "år",
@@ -439,8 +441,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "adv_unit_dkk_kwh": "kr./kWh",
         "adv_value_self_consumption": "standardstyring (egetforbrug)",
         "adv_value_price_optimized": "prisoptimeret styring",
-        "adv_value_low_2026_27": "lav elafgift 2026-27",
-        "adv_value_normalized_post_2027": "normaliseret elafgift",
+        "adv_value_low_2026_27": "nedsat elafgift 2026–27, derefter fuld sats",
+        "adv_value_normalized_post_2027": "fuld elafgift alle år",
         "adv_tariff_label": "Nettarif {band}",
         "adv_tariff_phrase": "nettariffen ({band})",
         "adv_band_winter_low": "vinter lav",
@@ -452,9 +454,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "adv_note_eol": "Avanceret: når batteriets restkapacitet falder under {pct} %, regnes det som udtjent og giver ingen besparelse resten af perioden (udskiftning er ikke medregnet).",
         "adv_note_warranty": "Avanceret: beregningsperioden ({years} år) er længere end garantien ({warranty} år).",
         "adv_note_power": "Avanceret: styringen planlægger med ladeeffekten; afladningen begrænses af afladeeffekten.",
-        "adv_note_pv_approx": "Avanceret: solcelleproduktionen er tilnærmet — azimut afrundes til nærmeste profil ({orientation}) og hældningen skalerer årsudbyttet med faktor {factor} i forhold til profilens 35°.",
+        "adv_note_pv_approx": "Avanceret: solcelleproduktionen er tilnærmet – azimut afrundes til nærmeste profil ({orientation}) og hældningen skalerer årsudbyttet med faktor {factor} i forhold til profilens 35°.",
         "adv_note_inverter": "Avanceret: solcelleproduktion over inverterbegrænsningen afskæres (tabes) kvarter for kvarter, ca. {kwh} kWh/år.",
-        "adv_note_no_export": "Avanceret: eksport ikke tilladt — overskydende solcellestrøm afregnes til 0 kr. (svarer til nulstilling/afskæring).",
+        "adv_note_no_export": "Avanceret: eksport ikke tilladt – overskydende solcellestrøm afregnes til 0 kr. (svarer til nulstilling/afskæring).",
         "adv_note_composed": "Avanceret: forbruget er sammensat af grundprofil ({base} kWh/år){parts}.",
         "adv_part_ev": " + elbil ({kwh} kWh/år)",
         "adv_part_hp": " + varmepumpe ({kwh} kWh/år)",
@@ -463,7 +465,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "strategy_optimal": "Optimeret styring (avanceret)",  # optimal-dispatch hook
         "optimal_plan": "{label}: batteriet planlægges med matematisk optimering (dynamisk programmering) hver dag kl. {hour}, når næste døgns spotpriser offentliggøres (planlægningshorisont 11–35 timer). Kendte tariffer, afgifter og moms indgår; batteriet eksporterer fortsat ikke til nettet.",  # optimal-dispatch hook
         "optimal_forecast": "{label} bygger på prognoser: solcelleproduktion med vejrprognosefejl (ca. ±{sigma_pct} % pr. døgn) og forbrug ud fra de seneste {days} dages mønster. I drift følger batteriet det faktiske forbrug.",  # optimal-dispatch hook
-        "optimal_wear": "{label} medregner en slidomkostning på {wear} kr. pr. kWh afladet, så batteriet ikke cykles for ubetydelige prisforskelle. Batteriets aldring (kalender + cyklusser) beregnes som for de øvrige styringer.",  # optimal-dispatch hook
+        "optimal_wear": "{label} medregner en slidomkostning på {wear} kr. pr. kWh afladet, så batteriet ikke slides for ubetydelige prisforskelle. Batteriets aldring (kalender + cyklusser) beregnes som for de øvrige styringer.",  # optimal-dispatch hook
         "optimal_realism": "Gevinsten ved {label_lower} er skaleret med realismefaktor {factor} (styringsudfald, større prognosefejl m.m.); intervallet viser både skaleret og uskaleret værdi. Med perfekt forudsigelse ville besparelsen i år 1 teoretisk være {perfect} kr.",  # optimal-dispatch hook
         "optimal_sampled": "{label} er beregnet præcist for år {years}; øvrige år er interpoleret lineært.",  # optimal-dispatch hook
     },

@@ -19,6 +19,8 @@ import re
 import smtplib
 from email.message import EmailMessage
 
+from besscalc.texts import format_number
+
 from .leads import LeadContact, LeadSummary
 
 logger = logging.getLogger("bess-calc.notifications")
@@ -53,22 +55,28 @@ def build_message(
 
 
 def _format_body(lead_id: int, contact: LeadContact, summary: LeadSummary) -> str:
-    pv_line = f"{summary.pv_kwp:.1f} kWp" if summary.pv_kwp else "Ingen solceller"
-    payback = (
-        f"{summary.payback_years_low}-{summary.payback_years_high} år"
-        if summary.payback_years_low is not None
-        else "over batteriets levetid"
-    )
+    def n(value: float, decimals: int = 0) -> str:  # Danish number format: 12.345,6
+        return format_number("da", value, decimals)
+
+    pv_line = f"{n(summary.pv_kwp, 1)} kWp" if summary.pv_kwp else "Ingen solceller"
+    if summary.payback_years_low is None:
+        payback = "over batteriets levetid"
+    elif summary.payback_years_high is None:
+        payback = f"{n(summary.payback_years_low, 1)} år eller mere"
+    else:
+        low, high = summary.payback_years_low, summary.payback_years_high
+        payback = f"{n(low, 1)}–{n(high, 1)} år"
+    savings = f"{n(summary.annual_savings_dkk_low)}–{n(summary.annual_savings_dkk_high)}"
     return (
         f"Nyt lead fra batteriberegneren (id {lead_id})\n\n"
         f"Navn: {contact.name or '-'}\n"
         f"Telefon: {contact.phone or '-'}\n"
-        f"Email: {contact.email or '-'}\n\n"
-        f"Forbrug: {summary.annual_kwh:.0f} kWh/år\n"
+        f"E-mail: {contact.email or '-'}\n\n"
+        f"Forbrug: {n(summary.annual_kwh)} kWh/år\n"
         f"Solceller: {pv_line}\n"
         f"Batteri: {summary.battery_name}\n"
-        f"Besparelse: {summary.annual_savings_dkk_low:.0f}-{summary.annual_savings_dkk_high:.0f} kr./år\n"
-        f"Nutidsværdi: {summary.npv_dkk:.0f} kr.\n"
+        f"Besparelse: {savings} kr./år\n"
+        f"Nutidsværdi: {n(summary.npv_dkk)} kr.\n"
         f"Tilbagebetalingstid: {payback}\n"
     )
 

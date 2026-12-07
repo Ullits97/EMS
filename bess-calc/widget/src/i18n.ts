@@ -65,7 +65,7 @@ const da = {
   postcode: "Postnummer",
   postcodeTipLabel: "Forklaring: postnummer",
   postcodeTip:
-    "Postnummeret bestemmer dit netselskab og elprisområde (DK1/DK2), som påvirker tariffer og elpris i beregningen.",
+    "Postnummeret bestemmer dit netselskab og dit elprisområde (DK1 vest for Storebælt, DK2 øst for Storebælt). Begge påvirker elprisen og nettariffen i beregningen.",
   postcodePlaceholder: "fx 8000",
   gridArea: (label: string) => `Netområde: ${label}`,
   household: "Husstandstype",
@@ -76,7 +76,7 @@ const da = {
     house_hp: "Hus med varmepumpe (9.000 kWh/år)",
     house_ev_hp: "Hus med elbil og varmepumpe (12.500 kWh/år)",
   },
-  customKwh: "Årsforbrug (kWh) — valgfrit, overstyrer husstandstypen",
+  customKwh: "Årsforbrug (kWh) – valgfrit, erstatter husstandstypens forbrug",
   customKwhToggle: "Kender du dit præcise årsforbrug? Angiv det her →",
   legendPv: "Solceller",
   hasPv: "Jeg har (eller får) solceller",
@@ -91,16 +91,16 @@ const da = {
   installedPrice: "Installeret pris (kr.)",
   pvPriceTipLabel: "Forklaring: solcellepris",
   catalogPriceTip:
-    "Forudfyldt med katalogprisen — ret den, hvis du vil tilpasse tilbuddet til kunden.",
-  pvKwp: "Solcelleanlæg (kWp)",
-  pvPriceOptional: "Installeret pris for solcelleanlæg (kr.) — valgfrit",
+    "Forudfyldt med katalogprisen. Ret den, hvis du har fået et tilbud med en anden pris.",
+  pvKwp: "Solcelleanlæggets størrelse (kWp)",
+  pvPriceOptional: "Installeret pris for solcelleanlæg (kr.) – valgfrit",
   pvPriceFreeformTip:
-    "Angiv prisen for at se om solceller alene betaler sig, uafhængigt af batteriet.",
+    "Angiv prisen for at se, om solceller alene betaler sig, uafhængigt af batteriet.",
   pvPricePlaceholder: "fx 54000",
   legendBattery: "Batteri",
   battery: "Batteri",
   batteryRecommendTip:
-    'Beregneren afprøver alle batteristørrelser i kataloget og vælger den, der giver den højeste nutidsværdi (NPV) over batteriets levetid. Står solceller også på "anbefal størrelse", afprøves alle kombinationer samlet.',
+    'Beregneren afprøver alle batteristørrelser i kataloget og vælger den, der giver den højeste nutidsværdi over batteriets levetid. Står solceller også på »Anbefal størrelse«, afprøves alle kombinationer samlet.',
   batteryPriceTipLabel: "Forklaring: batteripris",
   submit: "Beregn besparelse",
 
@@ -113,24 +113,31 @@ const da = {
   paybackNever: (lifetime: number) => `over ${lifetime} år (batteriets levetid)`,
   npvAfter: (lifetime: number, name: string) => `Nutidsværdi efter ${lifetime} år (${name})`,
   upTo: (value: string) => ` til ${value}`,
+  paybackTipLabel: "Forklaring: tilbagebetalingstid",
+  paybackTip:
+    "Tilbagebetalingstiden er det antal år, der går, før de samlede besparelser på elregningen har betalt batteriets installerede pris.",
+  npvTipLabel: "Forklaring: nutidsværdi",
+  npvTip:
+    "Nutidsværdien lægger alle besparelser over batteriets levetid sammen, omregnet til hvad de er værd i dag, og trækker prisen fra. Er den over 0 kr., tjener batteriet mere ind, end det koster – også når man tager højde for renten.",
   secWorked: "Sådan hænger tallene sammen (år 1)",
   secPvAlone: "Giver solceller alene mening?",
   secSystems: "Ingen anlæg vs. kun solceller vs. solceller + batteri",
   secSources: "Hvor kommer besparelsen fra? (kr., år 1)",
   chartSelf: "Egetforbrug",
   chartTariff: "Tarifbesparelse",
-  chartArbitrage: "Arbitrage",
-  chartCaption: (label: string) => `Bjælken for '${label}' svarer til tallene ovenfor.`,
+  chartArbitrage: "Prisforskelle",
+  chartCaption: (label: string) =>
+    `Bjælken for »${label}« svarer til tallene ovenfor. Egetforbrug: du bruger din egen solcellestrøm i stedet for at sælge den billigt og købe dyrt senere. Tarifbesparelse: batteriet dækker forbruget i de timer, hvor nettariffen er højest. Prisforskelle: batteriet lader, når strømmen er billig, og bruger den, når den er dyr.`,
   secBatteries: "Sammenligning af batteristørrelser (nutidsværdi)",
   secPvSizes: "Sammenligning af solcellestørrelser (nutidsværdi)",
-  secPackage: "Samlet pakke-økonomi (solceller + batteri)",
-  secStrategies: "Standard vs. prisoptimeret styring",
+  secPackage: "Samlet økonomi for pakken (solceller + batteri)",
+  secStrategies: "Standardstyring vs. prisoptimeret styring",
   recommended: "Anbefalet",
   savingsYear1: "Besparelse år 1",
   avgSavings: (lifetime: number) => `Gns. årlig besparelse (${lifetime} år)`,
-  npv: "Nutidsværdi (NPV)",
+  npv: "Nutidsværdi",
   yourInputs: "Dine indtastninger",
-  priceArea: "Elområde",
+  priceArea: "Elprisområde",
   priceAreaText: (area: string, dso: string) => `${area} · netselskab ${dso}`,
   consumption: "Forbrug",
   consumptionText: (kwh: string, profile: string) => `${kwh} kWh/år (${profile})`,
@@ -139,11 +146,11 @@ const da = {
   noPv: "Ingen solceller",
   taxScenario: "Afgiftsscenarie",
   assumptions: "Forudsætninger",
-  referenceFooter: (year: number, version: string) => `Referenceår ${year} · motor v${version}`,
+  referenceFooter: (year: number, version: string) => `Referenceår ${year} · beregnerversion ${version}`,
 
   // WorkedExample / PV / package cards / comparison tables
   billWithoutBattery: "Din elregning uden batteri (år 1)",
-  billWithBattery: (label: string) => `Din elregning med batteri (${label}, år 1)`,
+  billWithBattery: (label: string) => `Din elregning med batteri (${label.toLowerCase()}, år 1)`,
   savingsYear1Total: "= Besparelse år 1",
   pvPriceMissing:
     "Angiv installeret pris for solcelleanlægget i formularen for at se, om solceller alene betaler sig, uafhængigt af batteriet.",
@@ -159,7 +166,7 @@ const da = {
   billYear1: "Elregning (år 1)",
   savingsVsNone: "Besparelse vs. ingen anlæg",
   capacity: "Kapacitet",
-  priceInstalled: "Pris installeret",
+  priceInstalled: "Installeret pris",
   npvPackage: "Nutidsværdi (samlet pakke)",
   npvPvAlone: "Nutidsværdi (solceller alene)",
 
@@ -169,7 +176,7 @@ const da = {
   leadTitle: "Vil du kontaktes om et tilbud?",
   leadName: "Navn",
   leadPhone: "Telefon",
-  leadEmail: "Email",
+  leadEmail: "E-mail",
   leadConsent: (name: string) =>
     `Ved at sende accepterer du, at ${name} kontakter dig baseret på disse oplysninger.`,
   leadSending: "Sender…",
@@ -197,7 +204,7 @@ const da = {
     `Resultat klar for ${battery}: besparelse ${savings}, tilbagebetalingstid ${payback}.`,
   progressLabel: "Beregninger gennemført",
   progress: (done: number, total: number) => `${done} af ${total} kombinationer beregnet`,
-  slow: "Det tager lidt længere end normalt — vi regner stadig. Du behøver ikke at genindlæse siden.",
+  slow: "Det tager lidt længere end normalt – vi regner stadig. Du behøver ikke at genindlæse siden.",
   backToInput: "Tilbage til indtastning",
 
   // Input validation
@@ -239,15 +246,15 @@ const da = {
   recommendedSuffix: (label: string) => `${label} (anbefalet)`,
 
   // Lead form validation
-  leadPhoneOrEmail: "Udfyld telefon eller email (eller begge).",
-  leadNeedContact: "Angiv telefonnummer eller email, så vi kan kontakte dig.",
+  leadPhoneOrEmail: "Udfyld telefon eller e-mail (eller begge).",
+  leadNeedContact: "Angiv telefonnummer eller e-mail, så vi kan kontakte dig.",
   leadPhoneInvalid: "Telefonnummeret skal have mindst 8 cifre.",
-  leadEmailInvalid: "Emailadressen ser ikke rigtig ud (fx navn@mail.dk).",
+  leadEmailInvalid: "E-mailadressen ser ikke rigtig ud (fx navn@mail.dk).",
 
   // Savings chart (screen-reader summary)
   chartSummaryLead: "Søjlediagram over besparelsen i år 1.",
   chartSummaryRow: (name: string, self: string, tariff: string, arbitrage: string) =>
-    `${name}: egetforbrug ${self}, tarifbesparelse ${tariff}, arbitrage ${arbitrage}.`,
+    `${name}: egetforbrug ${self}, tarifbesparelse ${tariff}, prisforskelle ${arbitrage}.`,
 
   // Price uncertainty (sensitivity) notes
   puWith: "Med prisusikkerhed:",
@@ -260,7 +267,7 @@ const da = {
   sensTitle: "Følsomhed: hvad hvis priserne bliver anderledes?",
   sensLead: (n: number) =>
     `Elpriser og tariffer kendes ikke for de næste ${n} år. Her ændres én forudsætning ad gangen, og vi viser, hvor meget nutidsværdien (prisoptimeret styring) flytter sig. Den længste bjælke er den største usikkerhed.`,
-  sensSummaryPayback: "Samlet med prisusikkerhed: tilbagebetaling",
+  sensSummaryPayback: "Samlet med prisusikkerhed: tilbagebetalingstid",
   sensSummaryNpv: "nutidsværdi",
   sensLower: "Lavere end hovedberegningen",
   sensHigher: "Højere end hovedberegningen",
@@ -273,16 +280,16 @@ const da = {
   // Battery life section
   lifeTitle: "Batteriets levetid",
   lifeLead: (calPct: string, thresholdPct: string) =>
-    `Et batteri mister kapacitet på to måder: med alderen (${calPct} om året) og hver gang det lades op og ud. Prisoptimeret styring bruger batteriet mere og slider det derfor hurtigere. ${thresholdPct} kapacitet er typisk grænsen i producentens garanti; beregningen regner videre med den lavere kapacitet.`,
+    `Et batteri mister kapacitet på to måder: med alderen (${calPct} om året) og hver gang det lades op og ud (én fuld op- og afladning kaldes en cyklus). Prisoptimeret styring bruger batteriet mere og slider det derfor hurtigere. ${thresholdPct} kapacitet er typisk grænsen i producentens garanti; beregningen regner videre med den lavere kapacitet.`,
   lifeThreshold: (value: string) => `${value} %-grænse`,
   lifeChartLabel: (summary: string) => `Batteriets kapacitet over tid. ${summary}.`,
   lifeSummary: (label: string, pct: string, n: number) => `${label}: fra 100 % til ${pct} efter ${n} år`,
   lifeSummaryEol: (pct: string, year: number) => `, når ${pct} i år ${year}`,
   lifeStart: "start",
   lifeAfterYear: (i: number) => `efter år ${i}`,
-  lifeCyclesTitle: "Opladninger pr. år",
+  lifeCyclesTitle: "Fulde cyklusser pr. år",
   lifeCycles: (year1: string, avg: string) =>
-    `ca. ${year1} fulde cyklusser i år 1, ${avg} i snit`,
+    `ca. ${year1} i år 1, ${avg} i snit pr. år`,
   lifeRemainingTitle: (n: number) => `Restkapacitet efter ${n} år`,
   lifeRemaining: (pct: string, kwh: string, capacity: string) =>
     `${pct} (ca. ${kwh} af ${capacity} kWh)`,
@@ -304,7 +311,7 @@ const da = {
   share: {
     saveReport: "Gem / print rapport",
     copyLink: "Kopiér link til resultatet",
-    copied: "Linket er kopieret. Det gemmer dine indtastninger — ikke dine kontaktoplysninger.",
+    copied: "Linket er kopieret. Det gemmer dine indtastninger – ikke dine kontaktoplysninger.",
     copyManually: "Kopiér linket herunder:",
     dialogLabel: "Rapport til udskrift",
     pdfHint: "Vælg “Gem som PDF” i udskriftsdialogen for at gemme rapporten.",
@@ -347,12 +354,12 @@ const da = {
     billWith: "Elregning med batteri (år 1)",
     ofWhichSelf: "Heraf egetforbrug",
     ofWhichTariff: "Heraf tarifbesparelse",
-    ofWhichArbitrage: "Heraf arbitrage",
+    ofWhichArbitrage: "Heraf prisforskelle",
     intervalNote:
       "Intervallerne spænder fra en forsigtig vurdering af den prisoptimerede styring til den teoretiske øvre grænse med perfekt prisviden.",
     pvAlone: "Solceller alene",
     footer: (name: string, date: string, year: number, version: string) =>
-      `${name} · udarbejdet ${date} · referenceår ${year} · motor v${version}`,
+      `${name} · udarbejdet ${date} · referenceår ${year} · beregnerversion ${version}`,
   },
 
   // GDPR (opt-in per tenant: consent checkbox on the lead form)
@@ -421,7 +428,7 @@ const da = {
     legend: "Netydelser (valgfrit)",
     optIn: "Tilmeld netydelser (aggregator)",
     explain:
-      "En aggregator kan samle mange hjemmebatterier og sælge dem som reserve til Energinet (fx FCR-D), og du får en andel af betalingen. Til gengæld reserveres en del af batteriets effekt og opladning, så det sparer lidt mindre på din elregning. Indtægten er meget usikker, og priserne har været faldende — vi viser den som et separat interval, der ikke indregnes i batteriets besparelse og tilbagebetalingstid.",
+      "En aggregator kan samle mange hjemmebatterier og sælge dem som reserve til Energinet (fx FCR-D), og du får en andel af betalingen. Til gengæld reserveres en del af batteriets effekt og opladning, så det sparer lidt mindre på din elregning. Indtægten er meget usikker, og priserne har været faldende – vi viser den som et separat interval, der ikke indregnes i batteriets besparelse og tilbagebetalingstid.",
     title: "Netydelser via aggregator (scenarie)",
     warning: (verified: boolean) =>
       `Scenarie med stor usikkerhed. Priserne på netydelser svinger kraftigt og er faldet, efterhånden som flere batterier byder ind${verified ? "" : "; beregningen bygger på syntetiske antagelser (ikke verificeret)"}. Beløbet er ikke garanteret og indgår ikke i besparelsen ovenfor.`,
@@ -435,7 +442,7 @@ const da = {
       hhKw: string,
       hhKwh: string,
     ) =>
-      `${label}: ${reservedKw} af ${powerKw} kW og opladningsniveauet ${bandLow}–${bandHigh} % reserveres til aggregatoren; din styring bruger resten (${hhKw} kW, ${hhKwh} kWh).`,
+      `${label}: ${reservedKw} af ${powerKw} kW og ladetilstanden ${bandLow}–${bandHigh} % reserveres til aggregatoren; din styring bruger resten (${hhKw} kW, ${hhKwh} kWh).`,
     payoutYear1: (ownerPct: string) => `Udbetaling fra aggregator, år 1 (${ownerPct} % til dig)`,
     payoutAvg: "Udbetaling, gns. pr. år med faldende priser",
     lostSavings: "− Mistet besparelse på elregningen (gns. pr. år)",
@@ -458,13 +465,13 @@ const da = {
     caption: (count: number, selected: string, label: string) =>
       `Sammenligning af ${count} batteristørrelser med prisoptimeret styring. ${selected} er markeret som ${label.toLowerCase()}.`,
     metricCapacity: "Kapacitet / effekt",
-    metricPrice: "Pris installeret",
+    metricPrice: "Installeret pris",
     metricSavings: "Besparelse pr. år",
     metricPayback: "Tilbage­betalingstid",
-    metricNpv: "Nutidsværdi (NPV)",
+    metricNpv: "Nutidsværdi",
     upgradeTitle: "Merværdi ved at opgradere",
     footnote:
-      "Besparelser over levetiden er summen af de årlige besparelser (ikke tilbagediskonteret). Nutidsværdien tager højde for renten.",
+      "Besparelser over levetiden er summen af de årlige besparelser (ikke tilbagediskonteret). Nutidsværdien tager højde for, at en krone sparet om mange år er mindre værd end en krone i dag.",
     amount: (n: string) => `${n} kr.`,
     costMore: (amount: string) => `koster ${amount}`,
     costLess: (amount: string) => `koster ${amount} mindre`,
@@ -486,17 +493,17 @@ const da = {
     tipLabel: "Forklaring: effektbetaling",
     tip:
       "Netselskaberne har drøftet at lade husholdninger betale for deres højeste " +
-      "effektforbrug (kW), fx i tidsrummet kl. 17-21. Scenariet er hypotetisk og viser, " +
-      "hvor meget batteriet kunne spare ekstra ved at barbere forbrugstoppene.",
+      "effektforbrug (kW), fx i tidsrummet kl. 17–21. Scenariet er hypotetisk og viser, " +
+      "hvor meget batteriet kunne spare ekstra ved at skære toppen af forbruget.",
     title: "Scenarie med effektbetaling (hypotetisk):",
     saves: (range: string) =>
-      `Hvis netselskabet indfører betaling for spidsbelastning, kan batteriet spare yderligere ${range} om året (år 1).`,
+      `Hvis netselskabet indfører effektbetaling, kan batteriet spare yderligere ${range} om året (år 1).`,
     noSavings:
-      "Med denne form for effektbetaling giver batteriet ingen ekstra besparelse — den kan tværtimod koste lidt i tabt arbitrage.",
+      "Med denne form for effektbetaling giver batteriet ingen ekstra besparelse – den kan tværtimod koste lidt, fordi batteriet udnytter prisforskellene mindre.",
     charges: (without: string, withBattery: string) =>
       `Effektbetaling uden batteri: ${without}/år, med batteri: ${withBattery}/år`,
-    lostArbitrage: (amount: string) => `; tabt arbitrage på ${amount} er fratrukket`,
-    footer: "Ingen netselskaber opkræver i dag effektbetaling af husholdninger — se forudsætningerne.",
+    lostArbitrage: (amount: string) => `; mistet gevinst fra prisforskelle (${amount}) er fratrukket`,
+    footer: "Ingen netselskaber opkræver i dag effektbetaling af husholdninger – se forudsætningerne.",
   },
   // meter-data hook (MeterDataUpload / meterData.ts)
   meter: {
@@ -510,7 +517,7 @@ const da = {
     ],
     privacy:
       "Filen læses kun i din browser. Kun selve forbruget pr. time sendes til beregningen " +
-      "— ikke målepunkt-id, navn eller adresse.",
+      "– ikke målepunkt-id, navn eller adresse.",
     fileLabel: "Vælg CSV-fil fra Eloverblik",
     reading: "Læser filen…",
     excel: "Excel-filer kan ikke læses direkte. Gem filen som CSV og prøv igen.",
@@ -541,19 +548,19 @@ const da = {
     errNegative: "Filen indeholder negative værdier (produktion?).",
     errResolution: "Ukendt tidsopløsning i filen.",
     errNoValid: "Filen indeholder ingen gyldige måleværdier.",
-    errUnreadable: "Mange linjer i filen kunne ikke læses — er det den rigtige fil?",
+    errUnreadable: "Mange linjer i filen kunne ikke læses – er det den rigtige fil?",
     errTooManyMissing: (pct: string) =>
       `Der mangler for mange måleværdier (${pct} % af de seneste 12 måneder). Hent timedata for et helt år og prøv igen.`,
-    errTooHigh: "Filen indeholder urealistisk høje værdier — er enheden kWh (ikke Wh)?",
+    errTooHigh: "Filen indeholder urealistisk høje værdier – er enheden kWh (ikke Wh)?",
     errZero: "Forbruget i filen summerer til 0 kWh.",
-    errAnnualTooHigh: "Årsforbruget i filen er urealistisk højt — er enheden kWh?",
+    errAnnualTooHigh: "Årsforbruget i filen er urealistisk højt – er enheden kWh?",
     errNoUsable: "Filen indeholder ingen brugbare måleværdier.",
-    warnTooLong: "Filen dækker mere end 12 måneder — kun de seneste 12 måneder bruges.",
+    warnTooLong: "Filen dækker mere end 12 måneder – kun de seneste 12 måneder bruges.",
     warnFilled: (hours: string, pct: string) =>
       `${hours} manglede (${pct} %) og er udfyldt ud fra dit typiske døgnforbrug.`,
     warnMissing: (pct: string, hours: string) =>
       `Bemærk: ${pct} % af måleværdierne mangler (${hours}). De er udfyldt ud fra dit typiske døgnforbrug, men resultatet bliver mere usikkert.`,
-    warnDuplicates: (n: string) => `${n} dublerede måleværdier blev ignoreret.`,
+    warnDuplicates: (n: string) => `${n} dobbelte måleværdier blev ignoreret.`,
   },
   // day-view hook (DayViewSection / DayChart / dayView/caption.ts)
   dayView: {
@@ -614,7 +621,7 @@ const da = {
     colAlternative: "Alternativ",
     colSavings: "Besparelse pr. år",
     colCost: "Udgift",
-    colPayback: "Tilbagebetaling",
+    colPayback: "Tilbagebetalingstid",
     immediately: "Straks (ingen udgift)",
     notRelevant: (notes: string) => `Ikke relevant for dig: ${notes}`,
   },
@@ -658,7 +665,7 @@ const da = {
       "heat_pump.annual_kwh": "Varmepumpens årsforbrug",
       "household.annual_kwh": "Årsforbrug (uden elbil og varmepumpe)",
       "household.profile": "Forbrugsprofil",
-      "grid.price_area": "Elområde",
+      "grid.price_area": "Elprisområde",
       "grid.dso": "Netselskab",
       "grid.tax_scenario": "Afgiftsscenarie",
       "grid.supplier_markup_dkk_kwh": "Leverandørtillæg",
@@ -687,14 +694,14 @@ const da = {
       "economics.realism_factor": "Andel af den prisoptimerede gevinst, der regnes som realistisk.",
     } as Record<string, string>,
     options: {
-      "household.profile:base": "Standard husstand",
+      "household.profile:base": "Standardhusstand",
       "household.profile:base_ev": "Standard + elbil (indbygget)",
       "household.profile:base_hp": "Standard + varmepumpe (indbygget)",
       "household.profile:base_ev_hp": "Standard + elbil + varmepumpe (indbygget)",
       "grid.price_area:DK1": "DK1 (Jylland/Fyn)",
       "grid.price_area:DK2": "DK2 (Sjælland/øerne)",
-      "grid.tax_scenario:low_2026_27": "Lav elafgift 2026-27, derefter normal",
-      "grid.tax_scenario:normalized_post_2027": "Normal elafgift alle år",
+      "grid.tax_scenario:low_2026_27": "Nedsat elafgift 2026–27, derefter fuld sats",
+      "grid.tax_scenario:normalized_post_2027": "Fuld elafgift alle år",
       "economics.strategy:price_optimized": "Prisoptimeret styring",
       "economics.strategy:self_consumption": "Standardstyring (egetforbrug)",
     } as Record<string, string>,
@@ -702,7 +709,7 @@ const da = {
       kwh: "kWh",
       kw: "kW",
       pct: "%",
-      cycles: "cykler",
+      cycles: "cyklusser",
       pct_yr: "%/år",
       dkk: "kr.",
       years: "år",
@@ -782,7 +789,7 @@ const da = {
     badJson: "Filen er ikke gyldig JSON.",
     notScenario: "Filen er ikke et scenarie fra batteriberegneren.",
     newerVersion: "Scenariet er fra en nyere version af beregneren.",
-    textHeader: (product: string) => `Batteriberegning — udgangspunkt: ${product}`,
+    textHeader: (product: string) => `Batteriberegning – udgangspunkt: ${product}`,
     textChanged: "Tilpassede parametre:",
     textQuote: (amount: string, vat: string) => `Tilbudspris: ${amount} ${vat}`,
     textDiscount: (amount: string) => `Heraf rabat: ${amount} ekskl. moms`,
@@ -826,7 +833,7 @@ const da = {
     simulateFailed: "Beregningen fejlede",
     // advanced tab (AdvancedTab)
     lockedByQuote: "Styres af tilbuddet nedenfor.",
-    lockedProfile: "Standardprofil — elbil/varmepumpe lægges til separat.",
+    lockedProfile: "Standardprofil – elbil/varmepumpe lægges til separat.",
     exported: "Scenariet er hentet som JSON-fil.",
     imported: (name: string) => `Scenariet "${name}" er indlæst.`,
     importFailed: (msg: string) => `Kunne ikke indlæse: ${msg}`,
@@ -964,6 +971,12 @@ const en: Dict = {
   paybackNever: (lifetime) => `over ${lifetime} years (battery lifetime)`,
   npvAfter: (lifetime, name) => `Net present value after ${lifetime} years (${name})`,
   upTo: (value) => ` to ${value}`,
+  paybackTipLabel: "Explanation: payback period",
+  paybackTip:
+    "The payback period is the number of years before the total savings on your electricity bill have paid for the battery's installed price.",
+  npvTipLabel: "Explanation: net present value",
+  npvTip:
+    "Net present value adds up all savings over the battery's lifetime, converted to what they are worth today, and subtracts the price. Above DKK 0 means the battery earns more than it costs – even after allowing for interest.",
   secWorked: "How the numbers add up (year 1)",
   secPvAlone: "Does solar PV alone make sense?",
   secSystems: "No system vs. solar PV only vs. solar PV + battery",

@@ -111,7 +111,7 @@ async function happyPath(browser, width) {
   if (await page.isVisible(".bc-lead-form")) {
     await page.click(".bc-lead-form button[type=submit]");
     check(
-      (await page.textContent(".bc-lead-form"))?.includes("Angiv telefonnummer eller email"),
+      (await page.textContent(".bc-lead-form"))?.includes("Angiv telefonnummer eller e-mail"),
       `${tag}: empty lead form shows Danish error`,
     );
   }

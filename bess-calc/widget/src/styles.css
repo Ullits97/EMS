@@ -820,3 +820,10 @@
     display: none;
   }
 }
+
+/* copy-review: headline explanations open leftwards so they stay inside narrow cards */
+.bc-stat-label .bc-info-panel {
+  left: auto;
+  right: 0;
+  font-weight: normal;
+}

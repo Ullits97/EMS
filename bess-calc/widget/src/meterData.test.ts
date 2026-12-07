@@ -76,7 +76,7 @@ describe("parseMeterCsv — Eloverblik hourly fixture", () => {
 
   it("drops duplicates and fills small gaps with a warning", () => {
     expect(r.duplicates).toBe(2);
-    expect(r.warnings.some((w) => w.includes("dublerede"))).toBe(true);
+    expect(r.warnings.some((w) => w.includes("dobbelte"))).toBe(true);
     expect(r.warnings.some((w) => w.includes("udfyldt"))).toBe(true);
   });
 

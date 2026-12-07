@@ -576,9 +576,9 @@
     fact(dl, "Forbrug", nf0.format(l.annual_kwh) + " kWh/år" + (l.consumption_profile ? " (" + (PROFILE_LABEL[l.consumption_profile] || l.consumption_profile) + ")" : ""));
     fact(dl, "Solceller", l.pv_kwp == null ? "Ingen" : nf1.format(l.pv_kwp) + " kWp");
     fact(dl, "Batteri", l.battery_name + (l.battery_capacity_kwh ? " · " + nf1.format(l.battery_capacity_kwh) + " kWh" : "") + (l.battery_price_dkk ? " · " + nf0.format(l.battery_price_dkk) + " kr." : ""));
-    fact(dl, "Prisområde", l.price_area);
+    fact(dl, "Elprisområde", l.price_area);
     fact(dl, "Besparelse", fmtSavings(l));
-    fact(dl, "Tilbagebetaling", fmtPayback(l));
+    fact(dl, "Tilbagebetalingstid", fmtPayback(l));
     fact(dl, "Nutidsværdi", nf0.format(l.npv_dkk) + " kr.");
     fact(dl, "Status", null, badge(l.status));
     if (l.updated_at) fact(dl, "Sidst ændret", fmtDate(l.updated_at));

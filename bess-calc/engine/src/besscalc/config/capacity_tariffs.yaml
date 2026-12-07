@@ -41,9 +41,9 @@ meta:
 
 designs:
   monthly_peak_17_21:
-    name_da: "Månedlig spidsbelastning kl. 17-21 (hypotetisk)"
+    name_da: "Månedlig spidsbelastning kl. 17–21 (hypotetisk)"
     name_en: "Monthly peak 17-21 (hypothetical)"
-    description_da: "Betaling pr. kW for månedens højeste kvartersforbrug i tidsrummet kl. 17-21."
+    description_da: "Betaling pr. kW for månedens højeste kvartersforbrug i tidsrummet kl. 17–21."
     measure: monthly
     averaging_minutes: 15
     window_hours: "17-21"
@@ -52,9 +52,9 @@ designs:
     verified: false
 
   winter_monthly_peak_1h_17_21:
-    name_da: "Vintermåneder: højeste timeforbrug kl. 17-21 (hypotetisk)"
+    name_da: "Vintermåneder: højeste timeforbrug kl. 17–21 (hypotetisk)"
     name_en: "Winter months: highest hourly demand 17-21 (hypothetical)"
-    description_da: "Betaling pr. kW for månedens højeste timeforbrug kl. 17-21, kun oktober-marts."
+    description_da: "Betaling pr. kW for månedens højeste timeforbrug kl. 17–21, kun oktober–marts."
     measure: monthly
     averaging_minutes: 60
     window_hours: "17-21"
