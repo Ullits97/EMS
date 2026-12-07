@@ -97,3 +97,40 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## Optional: Tax deduction
+
+Off by default. Lets a tenant show Danish tax effects on the investment:
+**håndværkerfradrag** (labour share of the installation, per-adult annual cap,
+tax value of the deduction) and generic **subsidy/discount lines**. When
+enabled and the user ticks "Medregn håndværkerfradrag", payback and NPV (battery
+strategies, PV-only and the PV+battery package) are computed on the *net*
+investment; the gross figures are returned in `result.tax_deduction.gross_*`.
+
+Enable per tenant in `api/tenants/<id>.yaml`:
+
+```yaml
+tax_deduction: true            # default false
+tax_deduction_settings:        # optional
+  labour_share_battery: 0.15   # labour share of the battery price (default from engine config)
+  labour_share_pv: 0.25
+  subsidies:                   # applied to the battery price
+    - label_da: "Kampagnerabat"
+      amount_dkk: 2000
+    - label_da: "Tilskud"
+      pct_of_battery_price: 5
+```
+
+The catalog then exposes `tax_deduction`, the widget shows a "Fradrag og tilskud"
+block (checkbox + number of adults + disclaimer), and `/simulate` honours a
+`request.tax_deduction = {"haandvaerkerfradrag": true, "adults": 2}` block.
+Labour shares and subsidies always come from the tenant, never the client. With
+the flag off the block is dropped and output is byte-identical.
+
+Dated parameters (cap per person, tax value rate, source, `verified: false`)
+live in `engine/src/besscalc/config/tax_deduction.yaml`. **All values are
+unverified.** Whether a battery qualifies is uncertain: public sources suggest
+only together with a solar installation, so by default (`battery_requires_pv:
+true`) the battery's labour only counts when the request includes PV. Verify
+caps, tax value, battery eligibility and the labour-share assumptions before
+external use.
