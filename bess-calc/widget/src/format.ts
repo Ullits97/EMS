@@ -1,6 +1,10 @@
 export const dkk = (v: number): string => `${Math.round(v).toLocaleString("da-DK")} kr.`;
 
-export const years = (v: number): string =>
+// Plain Danish number (decimal comma, thousands dot), e.g. 7.5 -> "7,5".
+export const num = (v: number, maxDecimals = 1): string =>
+  v.toLocaleString("da-DK", { maximumFractionDigits: maxDecimals });
+
+export const years =(v: number): string =>
   v.toLocaleString("da-DK", { maximumFractionDigits: 1 });
 
 export function dkkInterval(low: number, high: number): string {

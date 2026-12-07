@@ -1,5 +1,5 @@
 import type { PVProduct, SimulationResult } from "../types";
-import { dkk } from "../format";
+import { dkk, num } from "../format";
 
 interface Alternative {
   product: PVProduct;
@@ -47,7 +47,7 @@ export function PVComparisonTable({ alternatives, selectedKwp }: Props) {
                   {product.name}
                   {isSelected ? <span className="bc-badge">Valgt</span> : null}
                 </td>
-                <td>{product.kwp} kWp</td>
+                <td>{num(product.kwp)} kWp</td>
                 <td>{dkk(product.price_dkk_installed)}</td>
                 <td>
                   {dkk(npv)}

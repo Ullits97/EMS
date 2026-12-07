@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { num } from "../format";
 import { mapPostcode } from "../postcode";
 import type { BatterySpec, PVProduct } from "../types";
 import { InfoTooltip } from "./InfoTooltip";
@@ -51,7 +52,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
 
   const preset = HOUSEHOLD_PRESETS[presetIndex];
   const annualKwh = customKwh ? parseFloat(customKwh) : preset.kwh;
-  const kwp = parseFloat(pvKwp);
+  const kwp = parseFloat(pvKwp.replace(",", ".")); // shown with decimal comma
 
   const valid =
     site !== null &&
@@ -202,7 +203,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
                   <option value="auto">Anbefal størrelse (bedste økonomi)</option>
                   {pvProducts.map((p) => (
                     <option key={p.name} value={p.name}>
-                      {p.name} — {p.kwp} kWp ·{" "}
+                      {p.name} — {num(p.kwp)} kWp ·{" "}
                       {p.price_dkk_installed.toLocaleString("da-DK")} kr. installeret
                     </option>
                   ))}
@@ -259,7 +260,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
                   inputMode="decimal"
                   value={pvKwp}
                   onChange={(e) =>
-                    setPvKwp(e.target.value.replace(/[^0-9.,]/g, "").replace(",", "."))
+                    setPvKwp(e.target.value.replace(/[^0-9.,]/g, "").replace(".", ","))
                   }
                 />
               </div>
@@ -322,7 +323,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
             <option value="auto">Anbefal størrelse (bedste økonomi)</option>
             {products.map((p) => (
               <option key={p.name} value={p.name}>
-                {p.name} — {p.capacity_kwh} kWh ·{" "}
+                {p.name} — {num(p.capacity_kwh)} kWh ·{" "}
                 {p.price_dkk_installed.toLocaleString("da-DK")} kr. installeret
               </option>
             ))}
