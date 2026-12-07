@@ -17,7 +17,7 @@ step-by-step implementation; `tests/test_parity.py` pins this):
 * Dispatch (the SoC recursion) is the only sequential part. It does not
   depend on prices, only on the plan, PV/load and the battery, so it runs
   once per distinct (strategy, capacity factor) and is shared across years
-  whose prices differ only by the elafgift shift.
+  whose prices differ only by the flat elafgift/Energinet shift.
 * The recursion visits only steps where something *can* happen: it jumps
   over slots where the battery is empty and cannot charge, or full and
   cannot discharge (precomputed "next candidate" tables). It records only
@@ -47,7 +47,7 @@ from .components.pv import pv_generation
 from .data import STEP_HOURS, data_dir, load_defaults, load_spot
 from .dispatch import DispatchStrategy, PriceOptimizedStrategy, SelfConsumptionStrategy
 from .models import ConsumptionSpec, PVSpec, SimulationRequest, SiteSpec
-from .prices import PriceSet, build_prices, elafgift_for_year, vat_factor
+from .prices import PriceSet, build_prices, elafgift_for_year, energinet_flat, vat_factor
 
 
 class EnergyBalanceError(RuntimeError):
@@ -122,8 +122,8 @@ def build_year_plan(
     """Concatenate per-day slot permissions into full-year arrays.
 
     Buy-price *rankings* within a day are invariant across simulation years
-    (elafgift shifts the whole year by a constant), so one plan per strategy
-    serves the whole lifetime.
+    (elafgift and the Energinet tariff shift the whole year by a constant),
+    so one plan per strategy serves the whole lifetime.
     """
     n = len(buy)
     bounds = list(day_starts) + [n]
@@ -631,6 +631,7 @@ def simulate_lifetime(request: SimulationRequest) -> LifetimeRaw:
 
     vat = vat_factor()
     elafgift_y1 = elafgift_for_year(tax_scenario, start_year)
+    energinet_y1 = energinet_flat(start_year)
 
     strategies = make_strategies(defaults, request.battery.roundtrip_efficiency)
     contexts = {
@@ -643,15 +644,18 @@ def simulate_lifetime(request: SimulationRequest) -> LifetimeRaw:
     no_pv_years: list[float] = []
     zeros = np.zeros(n)
 
-    # Memoised per distinct elafgift shift / capacity factor: years that share
-    # them have identical inputs, hence identical results.
+    # Memoised per distinct elafgift/Energinet shift / capacity factor: years
+    # that share them have identical inputs, hence identical results.
     prices_by_delta: dict[float, tuple[PriceSet, float, float]] = {}
     trace_by_key: dict[tuple[str, float], tuple[DispatchTrace, Battery]] = {}
     run_by_key: dict[tuple[str, float, float], YearRun] = {}
 
     for year_offset in range(request.battery.lifetime_years):
         sim_year = start_year + year_offset
-        delta = (elafgift_for_year(tax_scenario, sim_year) - elafgift_y1) * vat
+        delta = (
+            (elafgift_for_year(tax_scenario, sim_year) - elafgift_y1)
+            + (energinet_flat(sim_year) - energinet_y1)
+        ) * vat
         if delta not in prices_by_delta:
             if delta == 0.0:
                 prices = year1_prices

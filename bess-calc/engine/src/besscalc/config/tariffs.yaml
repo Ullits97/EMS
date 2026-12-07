@@ -13,9 +13,54 @@ meta:
   verified: false
 
 energinet:
-  # Flat adders applied to all consumption, DKK/kWh ex VAT.
-  system_tariff_dkk_kwh: 0.051 # TODO verify
-  transmission_tariff_dkk_kwh: 0.074 # TODO verify
+  # Flat adders applied to all consumption, DKK/kWh ex VAT. Year-indexed like
+  # elafgift in taxes.yaml: an explicit simulation year wins, "default"
+  # applies to every other year (2027 onwards, held flat in 2026 prices —
+  # the engine keeps spot prices at the reference year as well).
+  system_tariff_dkk_kwh:
+    2026:
+      value: 0.072
+      source: &energinet_2026_src >-
+        Energinets tarifkatalog 2026 (systemtarif og nettarif for
+        distributionstilsluttet forbrug),
+        https://www.energinet.dk/media/ikylsqle/energinets-tarifkatalog-2026.pdf —
+        cross-check: Energi Data Service DatahubPricelist, ChargeOwner
+        Energinet Systemansvar A/S, https://www.energidataservice.dk/tso-electricity/DatahubPricelist
+      valid_from: "2026-01-01"
+      valid_to: "2026-12-31"
+      verified: false
+      note: >-
+        Systemtarif 7,2 + nettarif 4,3 = 11,5 øre/kWh in 2026 (rate found
+        consistently by web search; the PDF itself was not opened).
+    default:
+      value: 0.0657
+      source: &energinet_2027_src >-
+        Energinet: "Energinet sænker elforbrugernes tariffer yderligere"
+        (pressemeddelelse 4/9 2026),
+        https://via.ritzau.dk/pressemeddelelse/15138077/energinet-saenker-elforbrugernes-tariffer-yderligere
+      valid_from: "2027-01-01"
+      valid_to: null
+      verified: false
+      note: &energinet_2027_note >-
+        Announced total for 2027: 10,5 øre/kWh (system + net). The split
+        between the two tariffs was not found; it is allocated pro rata to
+        the 2026 split (7,2 : 4,3) — only the sum enters the calculation.
+        Held unchanged after 2027 (assumption; no later tariffs published).
+  transmission_tariff_dkk_kwh:
+    2026:
+      value: 0.043
+      source: *energinet_2026_src
+      valid_from: "2026-01-01"
+      valid_to: "2026-12-31"
+      verified: false
+      note: Nettarif 4,3 øre/kWh in 2026 (see system_tariff_dkk_kwh).
+    default:
+      value: 0.0393
+      source: *energinet_2027_src
+      valid_from: "2027-01-01"
+      valid_to: null
+      verified: false
+      note: *energinet_2027_note
 
 dsos:
   radius:

@@ -34,8 +34,8 @@ def test_buy_price_formula_pinned():
         if b["season"] == "winter" and b["name"] == "peak"
     )
     energinet = (
-        tariffs["energinet"]["system_tariff_dkk_kwh"]
-        + tariffs["energinet"]["transmission_tariff_dkk_kwh"]
+        tariffs["energinet"]["system_tariff_dkk_kwh"][2026]["value"]
+        + tariffs["energinet"]["transmission_tariff_dkk_kwh"][2026]["value"]
     )
     elafgift = load_taxes()["elafgift_dkk_kwh"]["low_2026_27"][2026]
     expected = (0.50 + peak_rate + energinet + elafgift + 0.04) * 1.25
@@ -130,3 +130,63 @@ def test_all_dsos_cover_all_hours():
 
 def test_energinet_flat_positive():
     assert energinet_flat() > 0
+
+
+def test_energinet_tariff_year_indexed():
+    """Energinet system + net tariff: 7.2 + 4.3 = 11.5 øre in 2026,
+    10.5 øre total from 2027 (split pro rata); default year is year 1."""
+    assert energinet_flat(2026) == pytest.approx(0.115)
+    assert energinet_flat(2027) == pytest.approx(0.105)
+    assert energinet_flat(2040) == pytest.approx(0.105)
+    assert energinet_flat() == energinet_flat(2026)
+
+
+def test_energinet_tariff_keeps_source_metadata():
+    cfg = load_tariffs()["energinet"]
+    for key in ("system_tariff_dkk_kwh", "transmission_tariff_dkk_kwh"):
+        for entry in cfg[key].values():
+            assert entry["source"]
+            assert entry["verified"] is False
+            assert entry["valid_from"]
+
+
+def test_build_prices_uses_year_specific_energinet_tariff():
+    idx = _index("2026-06-15 12:00")
+    spot = pd.Series([0.30], index=idx)
+    site = SiteSpec(price_area="DK1", dso="n1")
+    p26 = build_prices(spot, site, "normalized_post_2027", 2026).buy[0]
+    p27 = build_prices(spot, site, "normalized_post_2027", 2027).buy[0]
+    assert p27 - p26 == pytest.approx((0.105 - 0.115) * 1.25)
+
+
+def test_lifetime_years_use_year_specific_energinet_tariff():
+    """Year 2 (2027) prices differ from year 1 by the Energinet step only
+    under a constant-elafgift scenario."""
+    from besscalc.models import (
+        BatterySpec,
+        ConsumptionSpec,
+        ScenarioConfig,
+        SimulationRequest,
+    )
+    from besscalc.simulate import simulate_lifetime
+
+    req = SimulationRequest(
+        battery=BatterySpec(
+            name="T",
+            capacity_kwh=10.0,
+            power_kw=5.0,
+            roundtrip_efficiency=0.92,
+            depth_of_discharge=0.9,
+            calendar_degradation_pct_yr=0.0,
+            lifetime_years=3,
+            price_dkk_installed=40000.0,
+        ),
+        pv=None,
+        consumption=ConsumptionSpec(annual_kwh=5000.0, profile="base"),
+        site=SiteSpec(price_area="DK1", dso="n1"),
+        scenario=ScenarioConfig(tax_scenario="normalized_post_2027"),
+    )
+    raw = simulate_lifetime(req)
+    y1, y2, y3 = raw.no_pv_years
+    assert y2 == pytest.approx(y1 - 5000.0 * 0.01 * 1.25, rel=1e-3)
+    assert y3 == y2
