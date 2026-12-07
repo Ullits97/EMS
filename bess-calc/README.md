@@ -97,3 +97,22 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## Optional: Battery market catalog
+
+Reference data for home batteries sold in Denmark (Huawei LUNA2000, BYD HVS,
+Sungrow SBR, Tesla Powerwall 3, Pylontech, Growatt, SolarEdge, sonnen,
+Enphase) lives in `data/reference/battery_market.yaml`, with a source URL
+and `verified` flag per value. Nothing reads it at runtime; it is used to
+draft a tenant's battery products:
+
+```bash
+python tools/catalog_from_market.py --list
+python tools/catalog_from_market.py --models huawei-luna2000-s0:10,byd-hvs:10.24 \
+    --markup-pct 8 -o /tmp/products.yaml   # paste products: into api/tenants/<id>.yaml
+```
+
+`--format csv` gives the tenant-onboarding `batteries.csv` layout. Prices are
+indicative size-based market bands (installed, incl. moms) — replace them
+with real quotes. Details, summary table and reliability notes:
+[docs/battery-market.md](docs/battery-market.md).

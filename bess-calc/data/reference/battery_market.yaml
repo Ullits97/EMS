@@ -1,0 +1,435 @@
+# Home-battery market reference data — Denmark (residential, LFP).
+#
+# Used by tools/catalog_from_market.py to generate a tenant battery product
+# list (api/tenants/<id>.yaml `products:`). Runtime (API/engine) never reads
+# this file.
+#
+# Conventions
+# - Every value is a mapping {value, source, verified[, note]}.
+#     source   — key into `sources:` below (each has a URL + access date),
+#                or null when nothing was found.
+#     verified — true only when the figure was seen in the manufacturer's own
+#                document (datasheet / warranty letter / official product page)
+#                for that exact model during research. false = third-party
+#                figure, derived (e.g. current x voltage), regional mismatch,
+#                or our estimate. Treat false values as placeholders to check.
+#     value: null — not found; the generator falls back to defaults and warns.
+# - Energy in kWh, power in kW, efficiency/DoD as fraction 0-1.
+# - roundtrip_efficiency_ac is what the engine uses (AC->AC, applied as
+#   sqrt() per direction). For DC-coupled batteries manufacturers quote a
+#   DC (battery-only) figure; the AC value is then derived as
+#   dc x 0.97^2 (two hybrid-inverter passes) and marked verified: false.
+# - Prices: installed, incl. 25 % moms, DKK. Unless an option carries its own
+#   `price_dkk_incl_vat`, the generator uses `price_band` (a size-based
+#   Danish market band, NOT a brand-specific quote).
+#
+# Research date: 2026-12-07. Direct page fetches were blocked in the research
+# environment; values were checked against search-engine extracts of the
+# cited documents. Re-verify against the live PDFs before quoting customers.
+
+schema_version: 1
+researched: "2026-12-07"
+currency: DKK
+eur_dkk: 7.46
+
+defaults:
+  # Used when a model has no value (same as BatterySpec / demo tenant).
+  roundtrip_efficiency_ac: 0.90
+  depth_of_discharge: 0.90
+  calendar_degradation_pct_yr: 1.5
+  cycle_life: 6000
+  lifetime_years: 15
+
+# Indicative installed price, DKK incl. moms, as a function of usable kWh:
+#   low  = fixed_low  + per_kwh_low  * usable_kwh
+#   high = fixed_high + per_kwh_high * usable_kwh
+# Calibrated to the Danish 10 kWh band 50,000-75,000 kr (battery added to a
+# PV install / retrofit, standard installation, no backup). Rounded to 1,000.
+price_band:
+  fixed_low: 20000
+  per_kwh_low: 3000
+  fixed_high: 30000
+  per_kwh_high: 4500
+  rounding: 1000
+  source: dk_band
+  verified: false
+  date: "2026-12-07"
+  note: >-
+    Danish consumer guides (2025-2026) quote 10 kWh installed incl. moms at
+    ~38k (with new PV) / 50-60k / 55-95k / 65-95k kr. Band is the central
+    50-75k kr, scaled by size. Brand premium (sonnen, Tesla, Enphase) is not
+    modelled except where an option has its own price.
+
+sources:
+  dk_band:
+    title: "Danish price guides: smartsolar.dk, byggeli.dk, tomrerne.dk, solcellerapport.dk, varmeskiftet.dk (husbatteri pris 2025/2026)"
+    url: "https://smartsolar.dk/solceller/hjemmebatteri-pris-2026"
+    also:
+      - "https://byggeli.dk/husstandsbatteri-uden-solceller/"
+      - "https://tomrerne.dk/pris/husstandsbatteri/"
+      - "https://solcellerapport.dk/guider/solcellebatteri"
+      - "https://varmeskiftet.dk/husbatteri/"
+    accessed: "2026-12-07"
+  dk_1komma5:
+    title: "1KOMMA5° Danmark — Husbatteri pris 2026 (Sungrow SBR fra 28-32k kr, Enphase IQ 5P fra 32-40k kr; installation/moms uklart)"
+    url: "https://1komma5.com/dk/batterier/husbatteri-pris/"
+    accessed: "2026-12-07"
+  nl_slimster_huawei:
+    title: "Slimster.nl — Huawei thuisbatterij prijzen (LUNA2000-10-S0 €7,500-8,500 incl. installatie)"
+    url: "https://slimster.nl/thuisbatterij/merken/huawei-thuisbatterij/"
+    accessed: "2026-12-07"
+  de_powerwall_price:
+    title: "solaranlage-tipps.de — Tesla Powerwall Alternative 2026 (PW3 DACH €11,000-14,000 installiert)"
+    url: "https://www.solaranlage-tipps.de/blog/tesla-powerwall-alternative-2026"
+    accessed: "2026-12-07"
+  huawei_ds:
+    title: "Huawei LUNA2000-5/10/15-S0 datasheet"
+    url: "https://solar.huawei.com/-/media/Solar/attachment/pdf/apac/datasheet/LUNA2000-5-15-S0.pdf"
+    accessed: "2026-12-07"
+  huawei_warranty:
+    title: "Huawei FusionSolar / Otovo partner deck (LUNA S0 10 years warranty)"
+    url: "https://www.pv-magazine.com/wp-content/uploads/2024/08/Huawei-FusionSolar_Otovo.pdf"
+    accessed: "2026-12-07"
+  byd_hvs_ds:
+    title: "BYD Battery-Box Premium HVS datasheet V1.4 (2024-12)"
+    url: "https://bydbatterybox.com/uploads/downloads/241212_Datasheet_Battery-Box HVS_V1.4_EN-675a34b4e7bfb.pdf"
+    accessed: "2026-12-07"
+  byd_hvs_warranty_eu:
+    title: "BYD Battery-Box Premium HVS&HVM Limited Warranty Europe EN V1.2"
+    url: "https://site.bydbatterybox.com/uploads/downloads/BYD Battery-Box Premium HVS&HVM Limited Warranty-Europe-EN V1.2-61a729716cbb5.pdf"
+    accessed: "2026-12-07"
+  sungrow_sbr_ds:
+    title: "Sungrow SBR064-256 datasheet (BayWa r.e. hosted; V14 2023)"
+    url: "https://solar-distribution.baywa-re.pl/out/media/35_-_shrt-20_EN_DS_SBR_Datasheet_.pdf"
+    accessed: "2026-12-07"
+  tesla_pw3_ds_mt:
+    title: "Tesla Powerwall 3 datasheet (Malta, 230 V, up to 11.04 kW AC)"
+    url: "https://energylibrary.tesla.com/docs/Public/EnergyStorage/Powerwall/3/Datasheet/en-mt/Powerwall-3-Datasheet-MT.pdf"
+    accessed: "2026-12-07"
+  tesla_pw3_ds_uk:
+    title: "Tesla Powerwall 3 datasheet (UK)"
+    url: "https://energylibrary.tesla.com/docs/Public/EnergyStorage/Powerwall/3/Datasheet/en-uk/Powerwall-3-Datasheet-EN.pdf"
+    accessed: "2026-12-07"
+  tesla_warranty_emea:
+    title: "Tesla Powerwall Warranty EN (EMEA)"
+    url: "https://energylibrary.tesla.com/docs/Public/EnergyStorage/Powerwall/General/Warranty/en-emea/Powerwall-Warranty-EN.pdf"
+    accessed: "2026-12-07"
+  pylontech_h3_ds:
+    title: "Pylontech Force H3 datasheet (Segen hosted)"
+    url: "https://portal.segen.co.uk/reseller/docs/Datasheet_Force_H3_EN.pdf"
+    accessed: "2026-12-07"
+  pylontech_h3_thirdparty:
+    title: "whysolar.com.au — Pylontech Force H3 15.36 kWh listing"
+    url: "https://www.whysolar.com.au/products/pylontech-force-h3-15-36kwh"
+    accessed: "2026-12-07"
+  growatt_arkxh_ds:
+    title: "Growatt ARK XH battery system datasheet EN 2024-01"
+    url: "https://cdn.shopify.com/s/files/1/0817/0455/0704/files/ARK_XH_Battery_System_Datasheet_EN_202401.pdf"
+    accessed: "2026-12-07"
+  solaredge_48v_ds:
+    title: "SolarEdge Home Battery 48V datasheet (EU)"
+    url: "https://knowledge-center.solaredge.com/sites/kc/files/se-home-battery-48V%28W%29-datasheet-eng-eu.pdf"
+    accessed: "2026-12-07"
+  solaredge_48v_thirdparty:
+    title: "Solar Traders — SolarEdge Home Battery 48V product page (datasheet summary)"
+    url: "https://www.solartraders.com/en/producers/solaredge/home-battery-48v"
+    accessed: "2026-12-07"
+  sonnen_perf_ds:
+    title: "sonnenBatterie 10 performance datasheet (2024-05)"
+    url: "https://media.sonnengroup.com/363aa7e7-ea1d-43ee-a24b-1b6bf33fb858-sv"
+    accessed: "2026-12-07"
+  enphase_5p_ds:
+    title: "Enphase IQ Battery 5P datasheet"
+    url: "https://www.goodenergy.co.uk/wp-content/uploads/2025/04/Enphase-IQ-battery-datasheet.pdf"
+    accessed: "2026-12-07"
+  enphase_5p_us:
+    title: "Enphase / SunPower IQ Battery 5P page (15-year / 6,000-cycle limited warranty, US)"
+    url: "https://us.sunpower.com/home-solar/solar-battery-storage-enphase-iq-battery-5p"
+    accessed: "2026-12-07"
+  energysage_enphase:
+    title: "EnergySage — Enphase IQ Battery 5P listing (90 % round-trip)"
+    url: "https://www.energysage.com/equipment/solar-batteries/enphase-energy/IQ_Battery_5P-6e697432/"
+    accessed: "2026-12-07"
+
+models:
+  # ---------------------------------------------------------------- Huawei
+  - id: huawei-luna2000-s0
+    brand: Huawei
+    model: LUNA2000-S0
+    coupling: dc
+    chemistry: LFP
+    note: >-
+      Modular 5 kWh blocks. Successor LUNA2000-S1 (7/14/21 kWh) is sold in DK
+      too but is not included (specs not verified).
+    roundtrip_efficiency_dc: {value: null, source: null, verified: false, note: "not stated in datasheet extracts"}
+    roundtrip_efficiency_ac: {value: 0.90, source: null, verified: false, note: "estimate (typical DC-coupled LFP + hybrid inverter)"}
+    depth_of_discharge: {value: 1.0, source: huawei_ds, verified: true, note: "usable energy stated at 100 % DoD"}
+    warranty:
+      years: {value: 10, source: huawei_warranty, verified: true}
+      cycles: {value: null, source: null, verified: false}
+      end_capacity_pct: {value: null, source: null, verified: false, note: "regional warranty letter not checked"}
+    options:
+      - nominal_kwh: {value: 5.0, source: huawei_ds, verified: true}
+        usable_kwh: {value: 5.0, source: huawei_ds, verified: true}
+        charge_kw: {value: 2.5, source: huawei_ds, verified: false, note: "assumed = discharge"}
+        discharge_kw: {value: 2.5, source: huawei_ds, verified: true}
+      - nominal_kwh: {value: 10.0, source: huawei_ds, verified: true}
+        usable_kwh: {value: 10.0, source: huawei_ds, verified: true}
+        charge_kw: {value: 5.0, source: huawei_ds, verified: false, note: "assumed = discharge"}
+        discharge_kw: {value: 5.0, source: huawei_ds, verified: true}
+        price_cross_check: {low: 56000, high: 63000, source: nl_slimster_huawei, verified: false, note: "NL €7,500-8,500 incl. install x 7.46; not Danish"}
+      - nominal_kwh: {value: 15.0, source: huawei_ds, verified: true}
+        usable_kwh: {value: 15.0, source: huawei_ds, verified: true}
+        charge_kw: {value: 5.0, source: huawei_ds, verified: false, note: "assumed = discharge"}
+        discharge_kw: {value: 5.0, source: huawei_ds, verified: true}
+
+  # ------------------------------------------------------------------- BYD
+  - id: byd-hvs
+    brand: BYD
+    model: Battery-Box Premium HVS
+    coupling: dc
+    chemistry: LFP
+    note: >-
+      Power derived as 25 A max output current x nominal voltage; real limit
+      is usually the hybrid inverter. HVS+ variant not included.
+    roundtrip_efficiency_dc: {value: 0.96, source: byd_hvs_ds, verified: true, note: ">= 96 %"}
+    roundtrip_efficiency_ac: {value: 0.90, source: byd_hvs_ds, verified: false, note: "derived 0.96 x 0.97^2"}
+    depth_of_discharge: {value: 1.0, source: byd_hvs_ds, verified: false, note: "usable = nominal in datasheet"}
+    warranty:
+      years: {value: 10, source: byd_hvs_ds, verified: true}
+      cycles: {value: null, source: null, verified: false, note: "throughput-based, see options"}
+      end_capacity_pct: {value: 60, source: byd_hvs_warranty_eu, verified: true, note: "60 % of usable energy, 10 y or min. throughput"}
+    options:
+      - nominal_kwh: {value: 5.12, source: byd_hvs_ds, verified: true}
+        usable_kwh: {value: 5.12, source: byd_hvs_ds, verified: true}
+        charge_kw: {value: 5.1, source: byd_hvs_ds, verified: false, note: "25 A x 204 V"}
+        discharge_kw: {value: 5.1, source: byd_hvs_ds, verified: false, note: "25 A x 204 V"}
+        warranty_throughput_mwh: {value: 15.41, source: byd_hvs_warranty_eu, verified: true}
+      - nominal_kwh: {value: 7.68, source: byd_hvs_ds, verified: true}
+        usable_kwh: {value: 7.68, source: byd_hvs_ds, verified: true}
+        charge_kw: {value: 7.7, source: byd_hvs_ds, verified: false, note: "25 A x 307 V"}
+        discharge_kw: {value: 7.7, source: byd_hvs_ds, verified: false, note: "25 A x 307 V"}
+        warranty_throughput_mwh: {value: 23.12, source: byd_hvs_warranty_eu, verified: true}
+      - nominal_kwh: {value: 10.24, source: byd_hvs_ds, verified: true}
+        usable_kwh: {value: 10.24, source: byd_hvs_ds, verified: true}
+        charge_kw: {value: 10.2, source: byd_hvs_ds, verified: false, note: "25 A x 409 V"}
+        discharge_kw: {value: 10.2, source: byd_hvs_ds, verified: false, note: "25 A x 409 V"}
+        warranty_throughput_mwh: {value: 30.82, source: byd_hvs_warranty_eu, verified: true}
+      - nominal_kwh: {value: 12.8, source: byd_hvs_ds, verified: true}
+        usable_kwh: {value: 12.8, source: byd_hvs_ds, verified: true}
+        charge_kw: {value: 12.8, source: byd_hvs_ds, verified: false, note: "25 A x 512 V"}
+        discharge_kw: {value: 12.8, source: byd_hvs_ds, verified: false, note: "25 A x 512 V"}
+        warranty_throughput_mwh: {value: 38.53, source: byd_hvs_warranty_eu, verified: true}
+
+  # --------------------------------------------------------------- Sungrow
+  - id: sungrow-sbr
+    brand: Sungrow
+    model: SBR
+    coupling: dc
+    chemistry: LFP
+    note: >-
+      SBR096-SBR256: 3.2 kWh modules (3-8 per stack). Power derived as 30 A continuous x
+      nominal voltage; the SH-RT hybrid inverter (5-10 kW) is usually the
+      limit. Some listings say SBR is being replaced (SBH) - check stock.
+    roundtrip_efficiency_dc: {value: null, source: null, verified: false, note: "not found"}
+    roundtrip_efficiency_ac: {value: 0.90, source: null, verified: false, note: "estimate"}
+    depth_of_discharge: {value: 1.0, source: sungrow_sbr_ds, verified: false, note: "datasheet test condition 100 % DoD"}
+    warranty:
+      years: {value: 10, source: sungrow_sbr_ds, verified: true}
+      cycles: {value: null, source: null, verified: false}
+      end_capacity_pct: {value: null, source: null, verified: false}
+    options:
+      - nominal_kwh: {value: 9.6, source: sungrow_sbr_ds, verified: false, note: "3 x 3.2 kWh"}
+        usable_kwh: {value: 9.6, source: sungrow_sbr_ds, verified: false}
+        charge_kw: {value: 5.76, source: sungrow_sbr_ds, verified: false, note: "30 A x 192 V"}
+        discharge_kw: {value: 5.76, source: sungrow_sbr_ds, verified: false, note: "30 A x 192 V"}
+        price_cross_check: {low: 28000, high: 32000, source: dk_1komma5, verified: false, note: "'fra' price, size and whether installation/moms included unclear"}
+      - nominal_kwh: {value: 12.8, source: sungrow_sbr_ds, verified: true}
+        usable_kwh: {value: 12.8, source: sungrow_sbr_ds, verified: false}
+        charge_kw: {value: 7.68, source: sungrow_sbr_ds, verified: false, note: "30 A x 256 V"}
+        discharge_kw: {value: 7.68, source: sungrow_sbr_ds, verified: false, note: "30 A x 256 V"}
+      - nominal_kwh: {value: 16.0, source: sungrow_sbr_ds, verified: true}
+        usable_kwh: {value: 16.0, source: sungrow_sbr_ds, verified: false}
+        charge_kw: {value: 9.6, source: sungrow_sbr_ds, verified: false, note: "30 A x 320 V"}
+        discharge_kw: {value: 9.6, source: sungrow_sbr_ds, verified: false, note: "30 A x 320 V"}
+      - nominal_kwh: {value: 25.6, source: sungrow_sbr_ds, verified: false, note: "8 x 3.2 kWh"}
+        usable_kwh: {value: 25.6, source: sungrow_sbr_ds, verified: false}
+        charge_kw: {value: 10.0, source: sungrow_sbr_ds, verified: false, note: "capped at typical 10 kW SH-RT inverter"}
+        discharge_kw: {value: 10.0, source: sungrow_sbr_ds, verified: false, note: "capped at typical 10 kW SH-RT inverter"}
+
+  # ----------------------------------------------------------------- Tesla
+  - id: tesla-powerwall-3
+    brand: Tesla
+    model: Powerwall 3
+    coupling: ac_hybrid
+    chemistry: LFP
+    note: >-
+      Integrated hybrid inverter, single-phase 230 V in EU datasheets (DK
+      homes are mostly 3-phase; Powerwall 3P is a separate product). AC
+      output configurable up to 11.04 kW; continuous CHARGE up to 5 kW
+      (8 kW with 3 expansions) - the engine's single power_kw uses the lower.
+    roundtrip_efficiency_dc: {value: null, source: null, verified: false}
+    roundtrip_efficiency_ac: {value: 0.89, source: tesla_pw3_ds_mt, verified: true, note: "'solar to battery to home/grid' 89 %"}
+    depth_of_discharge: {value: 1.0, source: tesla_pw3_ds_uk, verified: false, note: "13.5 kWh quoted as nominal = usable"}
+    warranty:
+      years: {value: 10, source: tesla_warranty_emea, verified: true, note: "requires internet connection"}
+      cycles: {value: null, source: tesla_warranty_emea, verified: false, note: "no numeric cap (verified in warranty): unlimited for self-consumption/backup; 37.8 MWh throughput cap for other uses"}
+      end_capacity_pct: {value: 70, source: tesla_warranty_emea, verified: false, note: "80 % listed for DE/NL/UK etc., 70 % for IT/ES/PT; Denmark not in extract - conservative 70"}
+    options:
+      - nominal_kwh: {value: 13.5, source: tesla_pw3_ds_uk, verified: true}
+        usable_kwh: {value: 13.5, source: tesla_pw3_ds_uk, verified: false}
+        charge_kw: {value: 5.0, source: tesla_pw3_ds_uk, verified: true}
+        discharge_kw: {value: 11.04, source: tesla_pw3_ds_mt, verified: true, note: "configurable maximum"}
+        price_dkk_incl_vat: {low: 82000, high: 104000, source: de_powerwall_price, verified: false, note: "DACH €11,000-14,000 installed x 7.46; no Danish figure found"}
+      - nominal_kwh: {value: 27.0, source: tesla_pw3_ds_uk, verified: false, note: "PW3 + 1 Expansion (13.5 kWh)"}
+        usable_kwh: {value: 27.0, source: tesla_pw3_ds_uk, verified: false}
+        charge_kw: {value: 5.0, source: tesla_pw3_ds_uk, verified: false, note: "5 kW, up to 8 kW only with 3 expansions"}
+        discharge_kw: {value: 11.04, source: tesla_pw3_ds_mt, verified: false}
+
+  # ------------------------------------------------------------- Pylontech
+  - id: pylontech-force-h3
+    brand: Pylontech
+    model: Force H3
+    coupling: dc
+    chemistry: LFP
+    note: >-
+      5.12 kWh modules, 2-7 per stack. Power = 50 A x nominal voltage
+      (third-party listing); inverter is usually the limit.
+    roundtrip_efficiency_dc: {value: 0.96, source: pylontech_h3_ds, verified: false, note: "'Efficiency 96 %' from distributor spec sheet"}
+    roundtrip_efficiency_ac: {value: 0.90, source: pylontech_h3_ds, verified: false, note: "derived 0.96 x 0.97^2"}
+    depth_of_discharge: {value: 0.95, source: pylontech_h3_ds, verified: false, note: "distributor spec sheet"}
+    warranty:
+      years: {value: 10, source: pylontech_h3_thirdparty, verified: false}
+      cycles: {value: null, source: null, verified: false}
+      end_capacity_pct: {value: null, source: null, verified: false}
+    options:
+      - nominal_kwh: {value: 10.24, source: pylontech_h3_ds, verified: false, note: "2 x 5.12 kWh"}
+        usable_kwh: {value: 9.73, source: pylontech_h3_ds, verified: false, note: "95 % DoD"}
+        charge_kw: {value: 10.0, source: pylontech_h3_thirdparty, verified: false, note: "~50 A x 204.8 V"}
+        discharge_kw: {value: 10.0, source: pylontech_h3_thirdparty, verified: false}
+      - nominal_kwh: {value: 15.36, source: pylontech_h3_thirdparty, verified: false, note: "3 x 5.12 kWh"}
+        usable_kwh: {value: 14.59, source: pylontech_h3_ds, verified: false, note: "95 % DoD"}
+        charge_kw: {value: 10.0, source: pylontech_h3_thirdparty, verified: false, note: "listing says 15.36 kW continuous; capped at typical 10 kW inverter"}
+        discharge_kw: {value: 10.0, source: pylontech_h3_thirdparty, verified: false}
+      - nominal_kwh: {value: 20.48, source: pylontech_h3_ds, verified: false, note: "4 x 5.12 kWh"}
+        usable_kwh: {value: 19.46, source: pylontech_h3_ds, verified: false, note: "95 % DoD"}
+        charge_kw: {value: 10.0, source: pylontech_h3_thirdparty, verified: false, note: "capped at typical 10 kW inverter"}
+        discharge_kw: {value: 10.0, source: pylontech_h3_thirdparty, verified: false}
+
+  # --------------------------------------------------------------- Growatt
+  - id: growatt-ark-xh
+    brand: Growatt
+    model: ARK XH
+    coupling: dc
+    chemistry: LFP
+    note: >-
+      ARK 2.5H modules: 2.56 kWh (2.3 kWh usable), 3-10 in series. Max current 21 A;
+      ARK 2.5H-A1 succeeded by A2. Power = 21 A x nominal voltage.
+    roundtrip_efficiency_dc: {value: null, source: null, verified: false, note: "not found"}
+    roundtrip_efficiency_ac: {value: 0.90, source: null, verified: false, note: "estimate"}
+    depth_of_discharge: {value: 0.90, source: growatt_arkxh_ds, verified: true}
+    warranty:
+      years: {value: 10, source: growatt_arkxh_ds, verified: true}
+      cycles: {value: null, source: null, verified: false}
+      end_capacity_pct: {value: null, source: null, verified: false}
+    options:
+      - nominal_kwh: {value: 7.68, source: growatt_arkxh_ds, verified: false, note: "3 x 2.56 kWh"}
+        usable_kwh: {value: 6.9, source: growatt_arkxh_ds, verified: false, note: "3 x 2.3 kWh"}
+        charge_kw: {value: 3.2, source: growatt_arkxh_ds, verified: false, note: "21 A x 153.6 V"}
+        discharge_kw: {value: 3.2, source: growatt_arkxh_ds, verified: false}
+      - nominal_kwh: {value: 10.24, source: growatt_arkxh_ds, verified: false, note: "4 x 2.56 kWh"}
+        usable_kwh: {value: 9.2, source: growatt_arkxh_ds, verified: false, note: "4 x 2.3 kWh"}
+        charge_kw: {value: 4.3, source: growatt_arkxh_ds, verified: false, note: "21 A x 204.8 V"}
+        discharge_kw: {value: 4.3, source: growatt_arkxh_ds, verified: false}
+      - nominal_kwh: {value: 15.36, source: growatt_arkxh_ds, verified: false, note: "6 x 2.56 kWh"}
+        usable_kwh: {value: 13.8, source: growatt_arkxh_ds, verified: false, note: "6 x 2.3 kWh"}
+        charge_kw: {value: 6.45, source: growatt_arkxh_ds, verified: false, note: "21 A x 307.2 V"}
+        discharge_kw: {value: 6.45, source: growatt_arkxh_ds, verified: false}
+
+  # ------------------------------------------------------------- SolarEdge
+  - id: solaredge-home-48v
+    brand: SolarEdge
+    model: Home Battery 48V
+    coupling: dc
+    chemistry: LFP
+    note: >-
+      4.6 kWh modules, up to 5 per Home Hub inverter. Per-module power from a
+      retailer summary of the EU datasheet. Software update to 4.85 kWh for
+      Home Hub installs from 2025 not applied here.
+    roundtrip_efficiency_dc: {value: 0.954, source: solaredge_48v_thirdparty, verified: false, note: "'> 95.4 %'; EnergySage says 94.5 %"}
+    roundtrip_efficiency_ac: {value: 0.90, source: solaredge_48v_thirdparty, verified: false, note: "derived 0.954 x 0.97^2"}
+    depth_of_discharge: {value: 1.0, source: solaredge_48v_ds, verified: false, note: "4.6 kWh is usable; nominal not captured"}
+    warranty:
+      years: {value: 10, source: solaredge_48v_ds, verified: true}
+      cycles: {value: null, source: null, verified: false}
+      end_capacity_pct: {value: null, source: null, verified: false}
+    options:
+      - nominal_kwh: {value: 4.6, source: solaredge_48v_ds, verified: true}
+        usable_kwh: {value: 4.6, source: solaredge_48v_ds, verified: true}
+        charge_kw: {value: 2.825, source: solaredge_48v_thirdparty, verified: false}
+        discharge_kw: {value: 4.096, source: solaredge_48v_thirdparty, verified: false}
+      - nominal_kwh: {value: 9.2, source: solaredge_48v_ds, verified: true}
+        usable_kwh: {value: 9.2, source: solaredge_48v_ds, verified: true}
+        charge_kw: {value: 5.65, source: solaredge_48v_thirdparty, verified: false, note: "2 x 2.825"}
+        discharge_kw: {value: 8.19, source: solaredge_48v_thirdparty, verified: false, note: "2 x 4.096"}
+      - nominal_kwh: {value: 13.8, source: solaredge_48v_ds, verified: true}
+        usable_kwh: {value: 13.8, source: solaredge_48v_ds, verified: true}
+        charge_kw: {value: 8.0, source: solaredge_48v_thirdparty, verified: false, note: "3 x 2.825, capped ~8 kW (Home Hub)"}
+        discharge_kw: {value: 8.0, source: solaredge_48v_thirdparty, verified: false, note: "capped ~8 kW (Home Hub)"}
+
+  # ----------------------------------------------------------------- sonnen
+  - id: sonnen-10-performance
+    brand: sonnen
+    model: sonnenBatterie 10 performance
+    coupling: ac
+    chemistry: LFP
+    note: >-
+      AC-coupled with built-in inverter. Premium brand; Danish prices are
+      likely above the generic size band.
+    roundtrip_efficiency_dc: {value: 0.959, source: sonnen_perf_ds, verified: true, note: "max. battery efficiency"}
+    roundtrip_efficiency_ac: {value: 0.906, source: sonnen_perf_ds, verified: false, note: "derived 0.959 x 0.972^2 (max. inverter eff. 97.2 %)"}
+    depth_of_discharge: {value: 0.909, source: sonnen_perf_ds, verified: true, note: "10 of 11 kWh usable"}
+    warranty:
+      years: {value: 10, source: sonnen_perf_ds, verified: true}
+      cycles: {value: 10000, source: sonnen_perf_ds, verified: true, note: "conditions apply"}
+      end_capacity_pct: {value: null, source: null, verified: false}
+    options:
+      - nominal_kwh: {value: 11.0, source: sonnen_perf_ds, verified: true}
+        usable_kwh: {value: 10.0, source: sonnen_perf_ds, verified: true}
+        charge_kw: {value: 7.0, source: sonnen_perf_ds, verified: true}
+        discharge_kw: {value: 7.0, source: sonnen_perf_ds, verified: true}
+      - nominal_kwh: {value: 22.0, source: sonnen_perf_ds, verified: false, note: "10p/22 variant assumed"}
+        usable_kwh: {value: 20.0, source: sonnen_perf_ds, verified: false}
+        charge_kw: {value: 7.0, source: sonnen_perf_ds, verified: false, note: "assumed same inverter"}
+        discharge_kw: {value: 7.0, source: sonnen_perf_ds, verified: false}
+
+  # ---------------------------------------------------------------- Enphase
+  - id: enphase-iq-5p
+    brand: Enphase
+    model: IQ Battery 5P
+    coupling: ac
+    chemistry: LFP
+    note: >-
+      AC-coupled, 6 embedded IQ8D-BAT microinverters per unit; stacks of 1-3
+      shown. Warranty figures are US terms; EU terms may differ.
+    roundtrip_efficiency_dc: {value: null, source: null, verified: false}
+    roundtrip_efficiency_ac: {value: 0.90, source: energysage_enphase, verified: false}
+    depth_of_discharge: {value: 1.0, source: enphase_5p_ds, verified: false, note: "5.0 kWh usable; ~3 % reserve kept internally"}
+    warranty:
+      years: {value: 15, source: enphase_5p_us, verified: true, note: "US"}
+      cycles: {value: 6000, source: enphase_5p_us, verified: true, note: "US"}
+      end_capacity_pct: {value: 60, source: enphase_5p_us, verified: true, note: "US"}
+    options:
+      - nominal_kwh: {value: 5.0, source: enphase_5p_ds, verified: true}
+        usable_kwh: {value: 5.0, source: enphase_5p_ds, verified: true}
+        charge_kw: {value: 3.84, source: enphase_5p_ds, verified: false, note: "US datasheet figure; EU not confirmed"}
+        discharge_kw: {value: 3.84, source: enphase_5p_ds, verified: false}
+        price_cross_check: {low: 32000, high: 40000, source: dk_1komma5, verified: false, note: "'fra' price; installation/moms unclear"}
+      - nominal_kwh: {value: 10.0, source: enphase_5p_ds, verified: false, note: "2 units"}
+        usable_kwh: {value: 10.0, source: enphase_5p_ds, verified: false}
+        charge_kw: {value: 7.68, source: enphase_5p_ds, verified: false}
+        discharge_kw: {value: 7.68, source: enphase_5p_ds, verified: false}
+      - nominal_kwh: {value: 15.0, source: enphase_5p_ds, verified: false, note: "3 units"}
+        usable_kwh: {value: 15.0, source: enphase_5p_ds, verified: false}
+        charge_kw: {value: 11.52, source: enphase_5p_ds, verified: false}
+        discharge_kw: {value: 11.52, source: enphase_5p_ds, verified: false}
