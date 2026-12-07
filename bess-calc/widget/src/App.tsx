@@ -201,12 +201,16 @@ export function App({ tenantId, apiBase }: Props) {
         <p className="bc-error">Kunne ikke kontakte beregningstjenesten: {catalogError}</p>
       ) : null}
 
-      {phase.step === "input" && catalog ? (
-        <InputStep
-          products={catalog.products}
-          pvProducts={catalog.pv_products}
-          onSubmit={onSubmit}
-        />
+      {/* Kept mounted (hidden) while loading/showing the result, so "Ret
+          indtastning" and "Prøv igen" return to the values just entered. */}
+      {catalog ? (
+        <div hidden={phase.step !== "input"}>
+          <InputStep
+            products={catalog.products}
+            pvProducts={catalog.pv_products}
+            onSubmit={onSubmit}
+          />
+        </div>
       ) : null}
 
       {phase.step === "loading" ? (

@@ -141,18 +141,33 @@ test("PV catalog product, chosen battery with edited price and own consumption",
   await expectNoHorizontalScroll(page, "result with PV");
 });
 
-test("'Ret indtastning' returns to the form and recalculates", async ({ page }) => {
+test("'Ret indtastning' returns to the form with the entered values", async ({ page }) => {
   await openWidget(page);
+  await page.locator("#bc-household").selectOption({ index: 2 });
+  await page.getByRole("button", { name: T.ownKwh }).click();
+  await page.locator("#bc-kwh").fill("7500");
+  await page.getByLabel(T.hasPv).check();
+  await page.locator("#bc-pv").selectOption("Lille anlæg");
+  await page.locator("#bc-orient").selectOption("E_W");
   await page.locator("#bc-battery").selectOption("Kompakt 5 kWh");
+  await page.locator("#bc-battery-price").fill("30000");
   await calculate(page, "5000");
   await expect(headline(page)).toContainText("Kompakt 5 kWh");
 
   await page.getByRole("button", { name: T.back }).click();
-  await expect(page.locator("#bc-postcode")).toBeVisible();
   await expect(page.locator(".bc-result")).toHaveCount(0);
+  // Every input is still as entered (main used to reset the whole form).
+  await expect(page.locator("#bc-postcode")).toHaveValue("5000");
+  await expect(page.locator("#bc-household")).toHaveValue("2");
+  await expect(page.locator("#bc-kwh")).toHaveValue("7500");
+  await expect(page.getByLabel(T.hasPv)).toBeChecked();
+  await expect(page.locator("#bc-pv")).toHaveValue("Lille anlæg");
+  await expect(page.locator("#bc-orient")).toHaveValue("E_W");
+  await expect(page.locator("#bc-battery")).toHaveValue("Kompakt 5 kWh");
+  await expect(page.locator("#bc-battery-price")).toHaveValue("30000");
+  await expect(submitButton(page)).toBeEnabled();
 
-  // Change the battery and recalculate: the result follows the new input.
-  await page.locator("#bc-postcode").fill("5000");
+  // Change one input and recalculate: the result follows the new input.
   await page.locator("#bc-battery").selectOption("Standard 10 kWh");
   await submitButton(page).click();
   await expectResult(page);

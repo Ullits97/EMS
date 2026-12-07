@@ -96,9 +96,9 @@ test("failed calculation shows an error and 'Prøv igen' returns to the form", a
   );
   await page.locator("#bc-postcode").fill("8000");
   await submitButton(page).click();
-  await expect(page.locator(".bc-error")).toHaveText("Beregningen fejlede (503)");
+  await expect(page.locator(".bc-error:visible")).toHaveText("Beregningen fejlede (503)");
   await page.getByRole("button", { name: T.retry }).click();
-  await expect(page.locator("#bc-postcode")).toBeVisible();
+  await expect(page.locator("#bc-postcode")).toHaveValue("8000");
 });
 
 test("API rejects bad lead and simulate requests", async ({ request }) => {
