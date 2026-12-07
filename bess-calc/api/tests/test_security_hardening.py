@@ -347,3 +347,19 @@ def test_s10_event_limiter_uses_forwarded_client_ip(tmp_path, monkeypatch):
     assert [post("203.0.113.1").status_code for _ in range(3)] == [204, 204, 429]
     assert post("203.0.113.2").status_code == 204  # other visitor, own bucket
     tenant_config.load_tenant_config.cache_clear()
+
+
+# --- S11: Docker image writes all SQLite files to the app-owned volume --------
+
+
+def test_s11_dockerfile_puts_every_sqlite_db_in_writable_var_dir():
+    import re
+
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert "USER app" in dockerfile and "chown app /app/var" in dockerfile
+    # Every DB path the API reads from the environment must be set to /app/var.
+    env_dbs = set(re.findall(r'BESSCALC_[A-Z_]*_DB\b', (ROOT / "api" / "leads.py").read_text()))
+    env_dbs |= set(re.findall(r'BESSCALC_[A-Z_]*_DB\b', (ROOT / "api" / "analytics.py").read_text()))
+    assert env_dbs == {"BESSCALC_LEADS_DB", "BESSCALC_ANALYTICS_DB"}
+    for name in env_dbs:
+        assert re.search(rf"{name}=/app/var/\S+\.db", dockerfile), name

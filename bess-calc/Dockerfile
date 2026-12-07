@@ -15,7 +15,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PYTHONPATH=/app/engine/src \
-    BESSCALC_LEADS_DB=/app/var/leads.db
+    BESSCALC_LEADS_DB=/app/var/leads.db \
+    BESSCALC_ANALYTICS_DB=/app/var/analytics.db
 
 WORKDIR /app
 COPY requirements.txt ./
