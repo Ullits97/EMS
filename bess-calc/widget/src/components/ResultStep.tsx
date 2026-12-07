@@ -26,6 +26,7 @@ import { SystemComparisonTable } from "./SystemComparisonTable";
 import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
+import type { ReactNode } from "react"; // tax-scenarios hook
 
 interface Alternative {
   product: BatterySpec;
@@ -46,6 +47,7 @@ interface Props {
   leadsEnabled: boolean;
   onSubmitLead: (contact: LeadContact) => Promise<void>;
   onBack: () => void;
+  taxScenarios?: ReactNode; // tax-scenarios hook (opt-in section)
 }
 
 // Validated categorical palette (dataviz reference slots 1-3); the widget
@@ -93,6 +95,7 @@ export function ResultStep({
   leadsEnabled,
   onSubmitLead,
   onBack,
+  taxScenarios, // tax-scenarios hook
 }: Props) {
   const strategyB = result.strategies.price_optimized;
   const strategyA = result.strategies.self_consumption;
@@ -299,6 +302,8 @@ export function ResultStep({
           </tbody>
         </table>
       </div>
+
+      {taxScenarios /* tax-scenarios hook */}
 
       <details className="bc-details">
         <summary>Dine indtastninger</summary>

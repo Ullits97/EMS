@@ -97,3 +97,28 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## Optional: Tax scenarios
+
+Shows how the battery's payback and NPV change under Danish policy scenarios
+for elafgift and Energinet tariffs over its lifetime: **Vedtaget** (as
+legislated: 0,8 øre/kWh in 2026–2027 per Lov nr. 1775 af 29/12/2025, then the
+ordinary rate from 2028), **Lav afgift fortsætter** (the cut made permanent —
+hypothetical) and **Tilbage til tidligere niveau** (2024 elafgift and 2025
+Energinet level from 2028 — hypothetical). Off by default.
+
+- Enable per tenant: set `tax_scenarios: true` in `api/tenants/<id>.yaml`.
+  The widget then shows a Danish section "Hvad hvis elafgiften ændrer sig?"
+  (table, yearly-savings chart, rates with sources) on the result page.
+- Endpoint: `POST /api/v1/tax-scenarios` with the same body as
+  `/api/v1/simulate`. Returns 204 when the tenant has not enabled it. It is
+  kept out of the OpenAPI schema, and `/simulate` and `/catalog` are
+  unchanged.
+- Rates: `engine/src/besscalc/config/tax_scenarios.yaml`. These are dated
+  steps in 2026 prices, ex VAT, and each has a `source` and a `verified` flag.
+  Review the rates marked `verified: false` before external use, and update
+  the file when new rates are published.
+- Method: one lifetime simulation is re-priced exactly. Flat per-kWh charges
+  do not change the battery's dispatch, so only the value of the avoided grid
+  import changes (see `besscalc/tax_scenarios.py`). The DSO tariff is held at
+  `tariffs.yaml` in every bundled scenario.

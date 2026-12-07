@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiClient } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
+import { TaxScenariosSection } from "./components/TaxScenariosSection"; // tax-scenarios hook
 import { mapPostcode } from "./postcode";
 import type {
   BatterySpec,
@@ -237,6 +238,14 @@ export function App({ tenantId, apiBase }: Props) {
             await client.submitLead(contact, phase.result.input_echo, phase.result);
           }}
           onBack={() => setPhase({ step: "input" })}
+          taxScenarios={
+            // tax-scenarios hook: renders nothing unless the tenant enabled it
+            <TaxScenariosSection
+              apiBase={apiBase}
+              tenantId={tenantId}
+              request={phase.result.input_echo}
+            />
+          }
         />
       ) : null}
     </div>

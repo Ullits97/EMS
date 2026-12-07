@@ -1,0 +1,52 @@
+/* Opt-in tax-scenario section (TaxScenariosSection.tsx). */
+
+.bc-tax-scenarios {
+  margin-top: 8px;
+}
+
+.bc-tax-scenarios .bc-chart {
+  margin-top: 12px;
+}
+
+.bc-tax-table td:first-child {
+  white-space: normal;
+  min-width: 150px;
+}
+
+.bc-tax-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 6px;
+  vertical-align: baseline;
+}
+
+.bc-tax-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--bc-warning);
+  border: 1px solid currentColor;
+  vertical-align: middle;
+}
+
+.bc-tax-tag--law {
+  color: var(--bc-primary);
+}
+
+.bc-tax-detail {
+  margin: 10px 0;
+}
+
+.bc-tax-detail p {
+  margin: 4px 0;
+  color: var(--bc-text-2);
+}
+
+.bc-tax-detail a {
+  color: var(--bc-primary);
+}
