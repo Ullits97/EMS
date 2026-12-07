@@ -1,0 +1,24 @@
+/* Optional tax-deduction feature (TaxDeductionFields / TaxDeductionCard). */
+
+.bc-td-subsidies {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  font-size: 14px;
+}
+
+.bc-td-disclaimer {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #52514e;
+}
+
+.bc-td-card .bc-table td:first-child {
+  white-space: nowrap;
+}
+
+.bc-td-callout {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}

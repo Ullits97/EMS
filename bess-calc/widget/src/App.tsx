@@ -3,6 +3,7 @@ import { ApiClient } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { ResultStep } from "./components/ResultStep";
 import { mapPostcode } from "./postcode";
+import { taxDeductionField } from "./taxDeductionTypes"; // tax deduction hook
 import type {
   BatterySpec,
   PVProduct,
@@ -44,6 +45,7 @@ function buildRequest(
     consumption: { annual_kwh: values.annualKwh, profile: values.profile },
     site: { price_area: site.price_area, dso: site.dso },
     scenario: { tax_scenario: "low_2026_27" },
+    ...taxDeductionField(values.taxDeduction), // tax deduction hook
   };
 }
 
@@ -206,6 +208,7 @@ export function App({ tenantId, apiBase }: Props) {
           products={catalog.products}
           pvProducts={catalog.pv_products}
           onSubmit={onSubmit}
+          taxDeductionOffer={catalog.tax_deduction} // tax deduction hook
         />
       ) : null}
 

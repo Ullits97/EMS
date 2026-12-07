@@ -26,6 +26,7 @@ import { SystemComparisonTable } from "./SystemComparisonTable";
 import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
+import { TaxDeductionCard } from "./TaxDeductionCard"; // tax deduction hook
 
 interface Alternative {
   product: BatterySpec;
@@ -167,6 +168,13 @@ export function ResultStep({
           </span>
         </div>
       </div>
+
+      {result.tax_deduction ? ( // tax deduction hook
+        <>
+          <h3 className="bc-section-title">Fradrag og tilskud (nettoinvestering)</h3>
+          <TaxDeductionCard result={result} lifetimeYears={lifetime} />
+        </>
+      ) : null}
 
       <h3 className="bc-section-title">Sådan hænger tallene sammen (år 1)</h3>
       <WorkedExample strategy={strategyB} />

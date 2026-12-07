@@ -2,6 +2,8 @@ import { useState } from "react";
 import { mapPostcode } from "../postcode";
 import type { BatterySpec, PVProduct } from "../types";
 import { InfoTooltip } from "./InfoTooltip";
+import { TaxDeductionFields } from "./TaxDeductionFields"; // tax deduction hook
+import type { TaxDeductionChoice, TaxDeductionOffer } from "../taxDeductionTypes"; // tax deduction hook
 
 export interface InputValues {
   postcode: number;
@@ -14,12 +16,14 @@ export interface InputValues {
   pvName?: string; // product name or "auto"; undefined in free-form fallback mode
   batteryName: string; // product name or "auto"
   batteryPriceDkk?: number; // override; only meaningful when batteryName !== "auto"
+  taxDeduction?: TaxDeductionChoice; // tax deduction hook (only when the tenant offers it)
 }
 
 interface Props {
   products: BatterySpec[];
   pvProducts: PVProduct[];
   onSubmit: (values: InputValues) => void;
+  taxDeductionOffer?: TaxDeductionOffer; // tax deduction hook
 }
 
 const HOUSEHOLD_PRESETS = [
@@ -30,7 +34,7 @@ const HOUSEHOLD_PRESETS = [
   { label: "Hus med elbil og varmepumpe (12.500 kWh/år)", kwh: 12500, profile: "base_ev_hp" },
 ];
 
-export function InputStep({ products, pvProducts, onSubmit }: Props) {
+export function InputStep({ products, pvProducts, onSubmit, taxDeductionOffer }: Props) {
   const catalogPv = pvProducts.length > 0;
 
   const [postcodeText, setPostcodeText] = useState("");
@@ -44,6 +48,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
   const [pvName, setPvName] = useState(catalogPv ? "auto" : "");
   const [batteryName, setBatteryName] = useState("auto");
   const [batteryPrice, setBatteryPrice] = useState("");
+  const [taxChoice, setTaxChoice] = useState<TaxDeductionChoice>({ haandvaerkerfradrag: false, adults: 2 }); // tax deduction hook
 
   const postcode = parseInt(postcodeText, 10);
   const site = Number.isFinite(postcode) ? mapPostcode(postcode) : null;
@@ -90,6 +95,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
       pvName: hasPv && catalogPv ? pvName : undefined,
       batteryName,
       batteryPriceDkk: batteryPriceValue,
+      taxDeduction: taxDeductionOffer ? taxChoice : undefined, // tax deduction hook
     });
   }
 
@@ -348,6 +354,10 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
           </div>
         ) : null}
       </fieldset>
+
+      {taxDeductionOffer ? ( // tax deduction hook
+        <TaxDeductionFields offer={taxDeductionOffer} value={taxChoice} onChange={setTaxChoice} />
+      ) : null}
 
       <button className="bc-button" type="submit" disabled={!valid}>
         Beregn besparelse
