@@ -260,3 +260,11 @@ def run_simulation(request: SimulationRequest) -> SimulationResult:
         pv_economics=_pv_economics(request, raw),
         package_economics=_package_economics(request, raw, b_headline, b_years),
     )
+
+
+# --- tax deduction hook: payback/NPV on the net investment, only when
+# request.tax_deduction is set (otherwise the result is returned untouched) ---
+from .tax_deduction import with_tax_deduction  # noqa: E402
+
+run_simulation = with_tax_deduction(run_simulation)
+# --- end tax deduction hook ---

@@ -1,0 +1,42 @@
+# Optional tax-deduction feature (opt-in; see besscalc/tax_deduction.py).
+#
+# Håndværkerfradrag (grønne ydelser) parameters, dated. EVERY VALUE HERE IS
+# UNVERIFIED and MUST BE CHECKED AGAINST CURRENT LAW (skat.dk / SKM) before
+# results are shown externally. `verified: false` makes the engine add an
+# "ikke verificeret" note to the result's assumptions.
+#
+# Model: the household may deduct labour cost (incl. VAT, not materials) up
+# to cap_per_person_dkk per adult per year from taxable income; the cash
+# value of that deduction is tax_value_rate (skatteværdi, ~25-26% depending
+# on municipality/church tax). The deduction is treated as an upfront
+# reduction of the investment (in reality it arrives via the tax
+# assessment, typically the following year).
+
+haandvaerkerfradrag:
+  periods:
+    - valid_from: 2025-01-01
+      cap_per_person_dkk: 8600 # TODO verify
+      tax_value_rate: 0.26 # TODO verify (skatteværdi, approximate)
+      source: "skat.dk Håndværkerfradrag (beløbsgrænse 2025), opslag 2026-12"
+      verified: false
+    - valid_from: 2026-01-01
+      cap_per_person_dkk: 9000 # TODO verify
+      tax_value_rate: 0.26 # TODO verify (skatteværdi, approximate)
+      source: "skat.dk Håndværkerfradrag (beløbsgrænse 2026), opslag 2026-12"
+      verified: false
+
+  # Labour share of the installed price (incl. VAT). Tenant-overridable in
+  # the tenant YAML (`tax_deduction_settings`). Rough placeholders, not
+  # sourced: the installer's invoice must split labour and materials.
+  labour_share_default:
+    battery: 0.15 # TODO verify per installer
+    pv: 0.25 # TODO verify per installer
+
+  eligibility:
+    # Whether batteries qualify is UNCERTAIN and must be checked. Public
+    # sources (skat.dk wording "solceller, herunder i kombination med
+    # batteri"; a reported Skatterådet ruling) suggest a battery only
+    # qualifies together with a solar installation, not standalone.
+    # With true, the battery's labour only counts when the request has PV.
+    battery_requires_pv: true
+    verified: false

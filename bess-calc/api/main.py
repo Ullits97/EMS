@@ -29,6 +29,9 @@ from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
 
 from .leads import LeadCreate, LeadSummary, create_lead, list_leads
 from .notifications import send_lead_notification
+from .tax_deduction_config import (  # tax deduction hook
+    TaxDeductionOffer, apply_tenant_tax_deduction, tax_deduction_offer,
+)
 
 TENANTS_DIR = Path(__file__).parent / "tenants"
 WIDGET_DIST = Path(__file__).parent.parent / "widget" / "dist"
@@ -70,6 +73,8 @@ class TenantCatalog(BaseModel):
     products: list[BatterySpec]
     pv_products: list[PVProduct] = []
     leads_enabled: bool = False
+    # tax deduction hook: omitted from the response unless the tenant flag is on
+    tax_deduction: TaxDeductionOffer | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class ApiSimulationRequest(BaseModel):
@@ -99,6 +104,7 @@ def load_tenant(tenant_id: str) -> TenantCatalog:
         products=[BatterySpec(**p) for p in raw["products"]],
         pv_products=[PVProduct(**p) for p in raw.get("pv_products", [])],
         leads_enabled=bool(leads_cfg.get("notify_email") or leads_cfg.get("api_key")),
+        tax_deduction=tax_deduction_offer(raw),  # tax deduction hook
     )
 
 
@@ -115,6 +121,8 @@ def get_catalog(tenant_id: str) -> TenantCatalog:
 @app.post("/api/v1/simulate", response_model=SimulationResult)
 def simulate(body: ApiSimulationRequest) -> SimulationResult:
     load_tenant(body.tenant_id)  # 404 on unknown tenant
+    # tax deduction hook: drop/normalize the request block per tenant flag
+    body.request = apply_tenant_tax_deduction(_load_tenant_raw(body.tenant_id), body.request)
     try:
         return run_simulation(body.request)
     except DataError as exc:

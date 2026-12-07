@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from . import ENGINE_VERSION
+from .tax_deduction_models import TaxDeductionResult, TaxDeductionSpec  # tax deduction hook
 
 # Hard requirement (SPEC §10): fixed disclaimer, returned in every result.
 DISCLAIMER = (
@@ -85,6 +86,8 @@ class SimulationRequest(BaseModel):
     consumption: ConsumptionSpec
     site: SiteSpec
     scenario: ScenarioConfig = ScenarioConfig()
+    # tax deduction hook (optional; omitted from output when None)
+    tax_deduction: TaxDeductionSpec | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class SavingsBreakdown(BaseModel):
@@ -165,4 +168,9 @@ class SimulationResult(BaseModel):
     )
     package_economics: PackageEconomics | None = Field(
         default=None, description="Set only when PV is present with a price"
+    )
+    # tax deduction hook (optional; omitted from output when None)
+    tax_deduction: TaxDeductionResult | None = Field(
+        default=None, exclude_if=lambda v: v is None,
+        description="Gross vs. net investment; only set when request.tax_deduction is given",
     )
