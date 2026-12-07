@@ -97,3 +97,44 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## Optional: CO2 impact
+
+Off by default. When enabled for a tenant, `POST /api/v1/simulate` adds a
+top-level `co2` block and the widget shows a small Danish section
+"Klimaeffekt af batteriet (CO2, skøn)". With the flag off, responses are
+byte-identical to before.
+
+Enable per tenant in `api/tenants/<id>.yaml`:
+
+```yaml
+co2: true
+# or override the embodied-CO2 assumption (kg CO2e per kWh capacity):
+co2:
+  enabled: true
+  embodied_kg_per_kwh: 85
+```
+
+What it computes (`engine/src/besscalc/co2.py`), per dispatch strategy, year 1:
+
+- **Operational kg CO2/year** = change in net grid exchange (import minus
+  export) caused by the battery × hourly average CO2 intensity. It can be
+  **positive** (more CO2): losses always add, and price-optimized dispatch
+  follows price, not CO2. The import-only alternative and the average
+  intensity at charge/discharge are included for transparency.
+- **Embodied CO2** = capacity × `embodied_kg_per_kwh` (default 100 kg/kWh in
+  `engine/src/besscalc/config/co2.yaml`, literature-based assumption, TODO
+  verify / prefer the product's EPD), spread over the battery lifetime.
+- Limitations: average (not marginal) intensity; reference-year CO2 profile
+  for all years.
+
+Data: `data/reference/co2_dk1.parquet` / `co2_dk2.parquet` (+ `co2_meta.json`).
+The committed files are **SYNTHETIC** placeholders (the widget and API flag
+them). Replace with real Energi Data Service data for the same year as the
+spot prices:
+
+```bash
+python ingestion/fetch_co2.py --year 2025                       # CO2Emis (5-min -> 15-min)
+python ingestion/fetch_co2.py --year 2025 --dataset DeclarationEmissionHour
+python ingestion/build_synthetic_co2.py                         # offline fallback
+```
