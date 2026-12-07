@@ -97,3 +97,27 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## Optional: Savings tracker
+
+"Faktisk besparelse mod beregnet": after installation, a customer or
+installer uploads metered hourly data and sees realised savings next to what
+the calculator predicts for exactly the same hours and prices — per month,
+with deviation % and likely causes (lower cycling, different consumption,
+price spread). Off by default; with it off nothing else changes.
+
+- Enable per tenant in `api/tenants/<id>.yaml`: `savings_tracker: true`
+  (default `false` → the endpoint returns 404).
+- API: `POST /api/v1/tenants/<id>/savings-tracker` with
+  `{"request": <SimulationRequest>, "csv": "<file text>", "strategy": "price_optimized"}`
+  (not listed in the OpenAPI schema while opt-in).
+- Widget: embed with `data-view="savings-tracker"` on the `#bess-calc` div to
+  show the upload view instead of the calculator.
+- CSV: `timestamp,import_kwh,export_kwh` plus optional `soc_pct` (battery
+  state of charge, 0–100 or 0–1) and `spot_dkk_kwh` (DKK/kWh ex VAT).
+  Comma or semicolon (decimal comma) separated; Danish headers such as
+  `tidspunkt;købt;solgt` work; 15-min data is aggregated to hours.
+  With SoC the no-battery counterfactual is measured; without it, it is
+  estimated from the standard profiles (flagged as a skøn). Without spot,
+  reference-year prices for the same calendar hour are used.
+- Engine: `besscalc.savings_tracker` (`parse_meter_csv`, `track_savings`).

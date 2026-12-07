@@ -1,0 +1,57 @@
+/* Opt-in savings tracker view; builds on the shared .bc-* widget styles. */
+
+.bc-root .bc-st-intro {
+  margin: 0;
+}
+
+.bc-root .bc-st-form .bc-row > .bc-field + .bc-field {
+  margin-top: 0;
+}
+
+.bc-root .bc-st-form .bc-row + .bc-row,
+.bc-root .bc-st-form .bc-row + .bc-check,
+.bc-root .bc-st-form .bc-check + .bc-row {
+  margin-top: 14px;
+}
+
+.bc-root .bc-st-form .bc-check {
+  display: block;
+}
+
+.bc-root .bc-st-muted {
+  color: var(--bc-text-2);
+}
+
+.bc-root .bc-st-negative {
+  color: var(--bc-critical);
+}
+
+.bc-root .bc-st-positive {
+  color: var(--bc-primary);
+}
+
+.bc-root .bc-st-sub {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--bc-text-2);
+}
+
+.bc-root .bc-st-table {
+  margin-top: 12px;
+}
+
+.bc-root .bc-st-table td:not(:first-child),
+.bc-root .bc-st-table th:not(:first-child) {
+  text-align: right;
+}
+
+.bc-root .bc-st-callout--info {
+  background: #eef5f2;
+  border-left: 3px solid var(--bc-primary);
+  color: #1f3a31;
+}
+
+.bc-root .bc-st-impact {
+  font-weight: 400;
+  opacity: 0.85;
+}

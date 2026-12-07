@@ -1,6 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { SavingsTrackerApp } from "./savings-tracker/SavingsTrackerApp"; // optional savings tracker
 import "./styles.css";
 
 // Embed contract (SPEC §9):
@@ -16,7 +17,12 @@ function mount(): void {
   const api = (host.dataset.api ?? "").replace(/\/$/, "");
   createRoot(host).render(
     <React.StrictMode>
+      {/* optional savings tracker: data-view="savings-tracker" */}
+      {host.dataset.view === "savings-tracker" ? (
+        <SavingsTrackerApp tenantId={tenant} apiBase={api} />
+      ) : (
       <App tenantId={tenant} apiBase={api} />
+      )}
     </React.StrictMode>,
   );
 }
