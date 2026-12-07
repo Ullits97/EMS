@@ -18,6 +18,10 @@ leads:
   notify_email: "leads@demoenergi.dk"
   api_key: "demo-leads-key-change-me"
 
+# Opt-in: Danish elafgift/tariff policy scenarios ("Vedtaget", "Lav afgift
+# fortsætter", "Tilbage til tidligere niveau") on the result page. Off by default.
+tax_scenarios: false
+
 products:
   - name: "Kompakt 5 kWh"
     capacity_kwh: 5.0

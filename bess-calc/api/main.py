@@ -29,6 +29,7 @@ from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
 
 from .leads import LeadCreate, LeadSummary, create_lead, list_leads
 from .notifications import send_lead_notification
+from .tax_scenarios import router as tax_scenarios_router  # tax-scenarios hook
 
 TENANTS_DIR = Path(__file__).parent / "tenants"
 WIDGET_DIST = Path(__file__).parent.parent / "widget" / "dist"
@@ -119,6 +120,9 @@ def simulate(body: ApiSimulationRequest) -> SimulationResult:
         return run_simulation(body.request)
     except DataError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+app.include_router(tax_scenarios_router)  # tax-scenarios hook (opt-in per tenant)
 
 
 @app.post("/api/v1/tenants/{tenant_id}/leads")
