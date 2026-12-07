@@ -29,6 +29,7 @@ from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
 
 from .leads import LeadCreate, LeadSummary, create_lead, list_leads
 from .notifications import send_lead_notification
+from .simcache import cached_simulation  # opt-in result cache
 
 TENANTS_DIR = Path(__file__).parent / "tenants"
 WIDGET_DIST = Path(__file__).parent.parent / "widget" / "dist"
@@ -116,7 +117,7 @@ def get_catalog(tenant_id: str) -> TenantCatalog:
 def simulate(body: ApiSimulationRequest) -> SimulationResult:
     load_tenant(body.tenant_id)  # 404 on unknown tenant
     try:
-        return run_simulation(body.request)
+        return cached_simulation(body.tenant_id, body.request, run_simulation)
     except DataError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
