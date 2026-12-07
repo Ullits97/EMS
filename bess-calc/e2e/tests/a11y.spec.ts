@@ -1,8 +1,8 @@
 // axe-core WCAG 2.x A/AA scans and no-horizontal-scroll checks of every
 // screen the widget has: input (all optional fields open, info tooltip,
 // validation error), loading, the fullest result (PV + battery both on
-// "Anbefal størrelse", so every comparison and PV section renders) and
-// the lead form after submission.
+// "Anbefal størrelse", so every comparison and PV section renders), the
+// chart tooltip and the lead form after submission.
 import {
   T,
   expect,
@@ -62,6 +62,13 @@ test("accessibility and layout of input, result and lead screens", async ({ page
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
   await expect(regions.first()).toBeFocused();
+
+  // Chart tooltip text must stay readable.
+  const bar = page.locator(".bc-chart path.recharts-rectangle").first();
+  await bar.scrollIntoViewIfNeeded();
+  await bar.hover();
+  await expect(page.locator(".bc-chart .recharts-tooltip-item").first()).toBeVisible();
+  await expectNoA11yViolations(page, "savings chart tooltip", ".bc-chart");
 
   await page.locator("#bc-lead-email").fill("a11y@example.com");
   await page.getByRole("button", { name: T.leadSubmit }).click();

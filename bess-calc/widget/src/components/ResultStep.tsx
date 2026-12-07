@@ -204,6 +204,8 @@ export function ResultStep({
             <Tooltip
               formatter={(value: number | string) => dkk(Number(value))}
               cursor={{ fill: "rgba(0,0,0,0.04)" }}
+              // Series colors fail WCAG contrast as text on white; keep text dark.
+              itemStyle={{ color: "#2b2b2b" }}
             />
             <Legend wrapperStyle={{ fontSize: 13 }} />
             <Bar
