@@ -34,8 +34,12 @@ def _parse_hours(spec: str) -> set[int]:
     return hours
 
 
-def _band_rates_by_season(dso: str) -> dict[str, np.ndarray]:
-    """Per-season array of 24 hourly rates (DKK/kWh ex VAT) for a DSO."""
+def _band_rates_by_season(
+    dso: str, overrides: dict[str, float] | None = None
+) -> dict[str, np.ndarray]:
+    """Per-season array of 24 hourly rates (DKK/kWh ex VAT) for a DSO.
+
+    `overrides` (advanced mode) replaces band rates by "<season>_<band>"."""
     cfg = load_tariffs()
     try:
         bands = cfg["dsos"][dso]["bands"]
@@ -49,7 +53,10 @@ def _band_rates_by_season(dso: str) -> dict[str, np.ndarray]:
             if not np.isnan(arr[hour]):
                 raise DataError(f"Overlapping tariff bands for {dso} {band['season']} hour {hour}")
         arr_hours = _parse_hours(band["hours"])
-        arr[list(arr_hours)] = float(band["rate_dkk_kwh"])
+        rate = float(band["rate_dkk_kwh"])
+        if overrides:  # advanced-mode hook
+            rate = float(overrides.get(f"{band['season']}_{band['name']}", rate))
+        arr[list(arr_hours)] = rate
     for season, arr in rates.items():
         if np.isnan(arr).any():
             missing = [h for h in range(24) if np.isnan(arr[h])]
@@ -57,13 +64,15 @@ def _band_rates_by_season(dso: str) -> dict[str, np.ndarray]:
     return rates
 
 
-def dso_tariff_series(index: pd.DatetimeIndex, dso: str) -> np.ndarray:
+def dso_tariff_series(
+    index: pd.DatetimeIndex, dso: str, overrides: dict[str, float] | None = None
+) -> np.ndarray:
     """DSO time-of-use tariff (DKK/kWh ex VAT) resolved per 15-min timestamp.
 
     Uses local (Europe/Copenhagen) hour and month, so DST transitions and
     season boundaries resolve naturally.
     """
-    rates = _band_rates_by_season(dso)
+    rates = _band_rates_by_season(dso, overrides)
     hours = index.hour.to_numpy()
     winter = np.isin(index.month.to_numpy(), list(WINTER_MONTHS))
     return np.where(winter, rates["winter"][hours], rates["summer"][hours])
@@ -123,19 +132,37 @@ def build_prices(
     site: SiteSpec,
     tax_scenario: TaxScenario,
     year: int,
+    *,
+    tariff_rates: dict[str, float] | None = None,
+    export_allowed: bool = True,
+    spot_factor: float = 1.0,
+    tariff_factor: float = 1.0,
 ) -> PriceSet:
-    """Construct the SPEC §6.6 price arrays for one simulation year."""
+    """Construct the SPEC §6.6 price arrays for one simulation year.
+
+    The keyword arguments are advanced-mode knobs (engine_options.py): DSO
+    band-rate overrides, unpaid export, and spot / tariff escalation factors
+    (DSO tariff and Energinet scale with `tariff_factor`; elafgift and the
+    supplier markup do not). Their defaults give the regular prices."""
     index = spot.index
     spot_arr = spot.to_numpy(dtype=float)
+    if spot_factor != 1.0:  # advanced-mode hook
+        spot_arr = spot_arr * spot_factor
     vat = vat_factor()
 
-    dso = dso_tariff_series(index, site.dso)
-    grid_flat = energinet_flat(year) + elafgift_for_year(tax_scenario, year)
+    dso = dso_tariff_series(index, site.dso, tariff_rates)
+    energinet = energinet_flat(year)
+    if tariff_factor != 1.0:  # advanced-mode hook
+        dso = dso * tariff_factor
+        energinet = energinet * tariff_factor
+    grid_flat = energinet + elafgift_for_year(tax_scenario, year)
 
     spot_component = (spot_arr + site.supplier_markup_dkk_kwh) * vat
     tariff_tax_component = (dso + grid_flat) * vat
     buy = spot_component + tariff_tax_component
     sell = spot_arr - feed_in_fees()
+    if not export_allowed:  # advanced-mode hook: surplus is not paid for
+        sell = np.zeros_like(spot_arr)
     return PriceSet(
         buy=buy,
         sell=sell,

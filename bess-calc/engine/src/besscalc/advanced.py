@@ -3,9 +3,13 @@
 Opt-in only: `SimulationRequest.advanced` defaults to None, in which case the
 engine never touches this module and every output is byte-identical to the
 plain consumer flow. When the block is present (even empty), the request is
-resolved into an *effective* request plus a small context of physics/price
-knobs that the base models cannot express, and simulated by
-`advanced_sim.simulate_lifetime_advanced`.
+resolved into an *effective* request plus the physics/price knobs that the
+base models cannot express (`engine_options.EngineOptions`), and both go
+through the regular engine path (`economics.run_simulation` ->
+`simulate.simulate_lifetime`), so advanced results get exactly the same
+price, tax/tariff, PV and dispatch modelling as the normal calculation. An
+empty block resolves to the original request with neutral options, i.e.
+identical numbers (pinned by a test).
 
 Units on the wire are installer friendly (percent, kW, hours); every field is
 optional and validated with conservative min/max bounds. Every override that
@@ -22,6 +26,14 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
+
+from .engine_options import (
+    ComposedLoad,
+    EngineOptions,
+    EVCharging,
+    apply_pv_options,
+    ev_series,
+)
 
 if TYPE_CHECKING:  # pragma: no cover
     from .models import SimulationRequest, SimulationResult
@@ -309,7 +321,7 @@ def assumption_lines(adv: AdvancedOverrides, ctx: "AdvancedContext") -> list[str
 
 @dataclass
 class AdvancedContext:
-    """Knobs the base models cannot express, consumed by advanced_sim."""
+    """Knobs the base models cannot express (see `engine_options`)."""
 
     min_soc: float  # fraction of nominal capacity
     max_soc: float
@@ -329,6 +341,7 @@ class AdvancedContext:
     tariff_escalation: float
     strategy: str
     warranty_years: int | None
+    soc_window_set: bool = False  # min/max SoC given explicitly
     notes: list[str] = field(default_factory=list)
 
 
@@ -554,6 +567,7 @@ def resolve(request: "SimulationRequest") -> tuple["SimulationRequest", Advanced
         tariff_escalation=tariff_esc,
         strategy=eco.strategy or "price_optimized",
         warranty_years=b.warranty_years,
+        soc_window_set=b.min_soc_pct is not None or b.max_soc_pct is not None,
         notes=notes,
     )
     return effective, ctx
@@ -572,38 +586,83 @@ def ev_annual_kwh(ev: EVOverrides) -> float:
     return km * per_km
 
 
+def engine_options(effective: "SimulationRequest", ctx: AdvancedContext) -> EngineOptions:
+    """The knobs of `ctx` as regular-engine options (neutral where not set)."""
+    power = effective.battery.power_kw
+    ev = ctx.ev
+    composed = None
+    if ctx.composed_load:
+        composed = ComposedLoad(
+            household_kwh=ctx.household_kwh,
+            ev=None
+            if ev is None
+            else EVCharging(
+                annual_kwh=ev_annual_kwh(ev),
+                charger_kw=ev.charger_kw if ev.charger_kw is not None else EV_DEFAULT_CHARGER_KW,
+                start_hour=(
+                    ev.charge_start_hour if ev.charge_start_hour is not None else EV_DEFAULT_START
+                ),
+                end_hour=ev.charge_end_hour if ev.charge_end_hour is not None else EV_DEFAULT_END,
+            ),
+            heat_pump_kwh=ctx.heat_pump_kwh,
+        )
+    return EngineOptions(
+        soc_window=(ctx.min_soc, ctx.max_soc) if ctx.soc_window_set else None,
+        charge_power_kw=ctx.charge_kw if ctx.charge_kw != power else None,
+        discharge_power_kw=ctx.discharge_kw if ctx.discharge_kw != power else None,
+        cycle_life=ctx.cycle_life,
+        end_of_life=ctx.end_of_life,
+        pv_yield_factor=ctx.pv_factor if effective.pv is not None else 1.0,
+        inverter_limit_kw=ctx.inverter_limit_kw if effective.pv is not None else None,
+        export_allowed=ctx.export_allowed,
+        tariff_rates=tuple(sorted(ctx.tariff_rates.items())),
+        composed_load=composed,
+        spot_escalation=ctx.spot_escalation,
+        tariff_escalation=ctx.tariff_escalation,
+    )
+
+
+def _input_notes(effective: "SimulationRequest", options: EngineOptions) -> list[str]:
+    """Notes about the resolved inputs: PV lost to inverter clipping and an
+    EV charging window too short for the energy at the charger power."""
+    from .components.pv import pv_generation
+    from .data import load_consumption_profile
+
+    notes: list[str] = []
+    index = load_consumption_profile("base").index
+    if effective.pv is not None and options.inverter_limit_kw is not None:
+        pv = apply_pv_options(pv_generation(effective.pv, len(index)), options.pv_yield_factor, None)
+        clipped = apply_pv_options(pv, 1.0, options.inverter_limit_kw)
+        lost = float(pv.sum() - clipped.sum())
+        if lost > 0.5:
+            notes.append(
+                f"Avanceret: inverterbegrænsningen afskærer ca. {_fmt_number(round(lost))} kWh/år."
+            )
+    composed = options.composed_load
+    if composed is not None and composed.ev is not None and ev_series(composed.ev, index)[1]:
+        notes.append(
+            "Avanceret: ladevinduet er for kort til elbilens behov ved den valgte ladeeffekt; "
+            "energien er fordelt jævnt over hele vinduet."
+        )
+    return notes
+
+
 def run_advanced_simulation(request: "SimulationRequest") -> "SimulationResult":
-    """Advanced pipeline: resolve overrides, simulate, build the same result
-    shape as the base pipeline plus `advanced_used`."""
-    from . import economics as eco
-    from .advanced_sim import simulate_lifetime_advanced
-    from .models import SimulationResult
+    """Advanced pipeline: resolve the overrides into a regular request plus
+    engine options, run the regular pipeline, and add the installer echo
+    (`advanced_used`, `effective_input`) and the "Avanceret:" assumptions."""
+    from .economics import run_simulation
 
     effective, ctx = resolve(request)
-    raw = simulate_lifetime_advanced(effective, ctx)
-    realism = effective.scenario.realism_factor
-    strategies = {s.name: s for s in eco.make_strategies()}
-
-    a_years = raw.years["self_consumption"]
-    b_years = raw.years["price_optimized"]
-    b_headline = [eco._blend(b, a, realism) for b, a in zip(b_years, a_years)]
-    result_strategies = {
-        "self_consumption": eco._strategy_economics(
-            "self_consumption", strategies["self_consumption"].label_da, a_years, a_years, effective
-        ),
-        "price_optimized": eco._strategy_economics(
-            "price_optimized", strategies["price_optimized"].label_da, b_headline, b_years, effective
-        ),
-    }
+    options = engine_options(effective, ctx)
+    ctx.notes.extend(_input_notes(effective, options))
+    result = run_simulation(effective, None if options.is_neutral() else options)
     adv = request.advanced or AdvancedOverrides()
-    return SimulationResult(
-        strategies=result_strategies,
-        reference_year=raw.reference_year,
-        assumptions=eco.build_assumptions(effective, raw) + assumption_lines(adv, ctx),
-        input_echo=request,
-        cost_without_pv_dkk_year1=raw.no_pv_years[0],
-        pv_economics=eco._pv_economics(effective, raw),
-        package_economics=eco._package_economics(effective, raw, b_headline, b_years),
-        advanced_used=used_params(adv),
-        effective_input=effective,
+    return result.model_copy(
+        update={
+            "assumptions": result.assumptions + assumption_lines(adv, ctx),
+            "input_echo": request,
+            "advanced_used": used_params(adv),
+            "effective_input": effective,
+        }
     )

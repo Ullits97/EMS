@@ -14,11 +14,12 @@ from pydantic import ValidationError
 
 from besscalc.advanced import (
     AdvancedOverrides,
+    engine_options,
     map_orientation,
     pv_tilt_factor,
     resolve,
 )
-from besscalc.advanced_sim import ev_series
+from besscalc.engine_options import ev_series
 from besscalc.data import load_spot
 from besscalc.economics import run_simulation
 from besscalc.models import (
@@ -96,6 +97,59 @@ def test_empty_advanced_block_gives_identical_numbers():
     assert empty.advanced_used == []
     dumped = json.loads(empty.model_dump_json())
     assert dumped["input_echo"]["advanced"] is not None
+
+
+def _without_advanced(result) -> dict:
+    dumped = json.loads(result.model_dump_json())
+    for key in ("advanced_used", "effective_input"):
+        dumped.pop(key, None)
+    dumped["input_echo"].pop("advanced", None)
+    dumped["assumptions"] = [a for a in dumped["assumptions"] if not a.startswith("Avanceret")]
+    return dumped
+
+
+@pytest.mark.parametrize(
+    "advanced",
+    [
+        {},
+        {"economics": {"strategy": "price_optimized"}},
+        {"pv": {"export_allowed": True}, "economics": {"spot_escalation_pct_yr": 0}},
+    ],
+)
+def test_neutral_overrides_equal_normal_calculation_full_lifetime(advanced):
+    """No effective overrides: the advanced path IS the regular engine path,
+    so the whole result (15-year lifetime, per-year Energinet tariff and
+    elafgift steps included) equals the plain calculation exactly."""
+    req = base_request().model_copy(
+        update={"battery": base_request().battery.model_copy(update={"lifetime_years": 15})}
+    )
+    plain = run_simulation(req)
+    adv_req = req.model_copy(update={"advanced": AdvancedOverrides.model_validate(advanced)})
+    effective, ctx = resolve(adv_req)
+    assert engine_options(effective, ctx).is_neutral()
+    assert effective == req
+    assert _without_advanced(run_simulation(adv_req)) == _without_advanced(plain)
+
+
+def test_advanced_runs_through_regular_simulate_lifetime(monkeypatch):
+    """Overrides become a regular request + EngineOptions for the one engine."""
+    import besscalc.economics as economics
+
+    seen = []
+    real = economics.simulate_lifetime
+
+    def spy(request, options=None):
+        seen.append((request, options))
+        return real(request, options)
+
+    monkeypatch.setattr(economics, "simulate_lifetime", spy)
+    adv = {"battery": {"discharge_power_kw": 3}, "economics": {"tariff_escalation_pct_yr": 2}}
+    req = base_request().model_copy(update={"advanced": AdvancedOverrides.model_validate(adv)})
+    run_simulation(req)
+    (request, options), = seen
+    assert request.advanced is None
+    assert options.discharge_power_kw == 3
+    assert options.tariff_escalation == pytest.approx(0.02)
 
 
 # --- validation --------------------------------------------------------------
@@ -257,9 +311,10 @@ def test_ev_series_respects_window_and_energy():
             )
         }
     )
-    _, ctx = resolve(req)
+    effective, ctx = resolve(req)
     index = load_spot("DK1").index
-    series = ev_series(ctx, index)
+    series, too_short = ev_series(engine_options(effective, ctx).composed_load.ev, index)
+    assert not too_short
     assert series.sum() == pytest.approx(2000.0)
     hours = index.hour.to_numpy()[series > 0]
     assert set(np.unique(hours)) <= {1, 2, 3, 4, 5}

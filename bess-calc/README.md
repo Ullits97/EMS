@@ -215,6 +215,13 @@ export BESSCALC_INSTALLER_SECRET=local-demo-secret BESSCALC_DEMO_INSTALLER_KEY=d
 uvicorn api.main:app --port 8000   # http://localhost:8000/demo?installer=1
 ```
 
-Installer guide (Danish): `docs/advanced-mode.md`. Engine: `besscalc/advanced.py`,
-`besscalc/advanced_sim.py`; API: `api/installer.py`; widget: `src/advanced/`.
+The demo tenant has it enabled (`key_env: BESSCALC_DEMO_INSTALLER_KEY`; no key
+is committed, so set both env vars above).
+
+Installer guide (Danish): `docs/advanced-mode.md`. Engine: `besscalc/advanced.py`
+resolves the overrides into a regular request plus internal
+`besscalc/engine_options.py` knobs and runs the regular engine
+(`run_simulation` -> `simulate_lifetime`), so advanced results use the same
+prices, per-year tariffs/taxes, PV data and dispatch as normal calculations;
+API: `api/installer.py`; widget: `src/advanced/`.
 Widget unit tests: `cd widget && npm test`.

@@ -19,15 +19,32 @@ GRID = "grid"
 
 
 class Battery:
-    def __init__(self, spec: BatterySpec, capacity_factor: float = 1.0, step_hours: float = 0.25):
+    def __init__(
+        self,
+        spec: BatterySpec,
+        capacity_factor: float = 1.0,
+        step_hours: float = 0.25,
+        soc_window: tuple[float, float] | None = None,
+        charge_power_kw: float | None = None,
+        discharge_power_kw: float | None = None,
+    ):
         if not 0 < capacity_factor <= 1:
             raise ValueError("capacity_factor must be in (0, 1]")
         capacity = spec.capacity_kwh * capacity_factor
         self.capacity_kwh = capacity
-        self.soc_min = (1.0 - spec.depth_of_discharge) * capacity
-        self.soc_max = capacity
+        if soc_window is None:
+            self.soc_min = (1.0 - spec.depth_of_discharge) * capacity
+            self.soc_max = capacity
+        else:  # advanced-mode hook: explicit (min, max) SoC window
+            self.soc_min = soc_window[0] * capacity
+            self.soc_max = soc_window[1] * capacity
         self.efficiency = math.sqrt(spec.roundtrip_efficiency)  # per direction
-        self.power_step_kwh = spec.power_kw * step_hours  # energy cap per 15-min step
+        # Energy caps per 15-min step; charge = discharge = power_kw unless the
+        # advanced mode sets them separately.
+        charge_kw = spec.power_kw if charge_power_kw is None else charge_power_kw
+        discharge_kw = spec.power_kw if discharge_power_kw is None else discharge_power_kw
+        self.power_step_kwh = charge_kw * step_hours
+        self.discharge_step_kwh = discharge_kw * step_hours
         # Start empty (at the bottom of the usable window); buckets track usable energy.
         self.soc = self.soc_min
         self.stored_pv = 0.0
@@ -63,7 +80,7 @@ class Battery:
         the delivered energy that originated from PV charging.
         """
         available = self.usable_kwh * self.efficiency
-        delivered = min(energy_bus_kwh, self.power_step_kwh, available)
+        delivered = min(energy_bus_kwh, self.discharge_step_kwh, available)
         if delivered <= 0.0:
             return 0.0, 0.0
         drawn_from_storage = delivered / self.efficiency

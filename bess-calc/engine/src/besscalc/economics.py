@@ -11,6 +11,7 @@ the headline (low) figure; the unscaled run is the upper bound (high).
 from __future__ import annotations
 
 from .data import load_reference_meta, load_tariffs, load_taxes
+from .engine_options import EngineOptions  # advanced-mode hook
 from .models import (
     PackageEconomics,
     PVEconomics,
@@ -225,13 +226,18 @@ def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]
     return assumptions
 
 
-def run_simulation(request: SimulationRequest) -> SimulationResult:
-    """Full pipeline: simulate lifetime, apply realism scaling, build result."""
+def run_simulation(
+    request: SimulationRequest, options: EngineOptions | None = None
+) -> SimulationResult:
+    """Full pipeline: simulate lifetime, apply realism scaling, build result.
+
+    `options`: internal advanced-mode knobs (engine_options.py), set only by
+    advanced.run_advanced_simulation for the resolved request."""
     if request.advanced is not None:  # advanced-mode hook (advanced.py)
         from .advanced import run_advanced_simulation
 
         return run_advanced_simulation(request)
-    raw = simulate_lifetime(request)
+    raw = simulate_lifetime(request, options)
     realism = request.scenario.realism_factor
     strategies = {s.name: s for s in make_strategies()}
 
