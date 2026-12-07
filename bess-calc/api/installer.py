@@ -149,17 +149,26 @@ def _unb64(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
-def issue_token(tenant_id: str, now: float | None = None) -> VerifyResponse:
+def _sign(secret: bytes, payload: str, key_digest: str) -> str:
+    # The signature also covers the tenant's current key digest, so rotating
+    # the installer key revokes every token issued for the old key.
+    message = payload if not key_digest else f"{payload}|{key_digest}"
+    return _b64(hmac.new(secret, message.encode("ascii"), hashlib.sha256).digest())
+
+
+def issue_token(tenant_id: str, now: float | None = None, key_digest: str = "") -> VerifyResponse:
     secret = _secret()
     if secret is None:
         raise HTTPException(status_code=503, detail=MSG_NO_SECRET)
     exp = int((now if now is not None else time.time()) + TOKEN_TTL_SECONDS)
     payload = _b64(json.dumps({"t": tenant_id, "exp": exp}, separators=(",", ":")).encode())
-    sig = _b64(hmac.new(secret, payload.encode("ascii"), hashlib.sha256).digest())
+    sig = _sign(secret, payload, key_digest)
     return VerifyResponse(token=f"{payload}.{sig}", expires_at=exp)
 
 
-def token_valid(token: str | None, tenant_id: str, now: float | None = None) -> bool:
+def token_valid(
+    token: str | None, tenant_id: str, now: float | None = None, key_digest: str = ""
+) -> bool:
     secret = _secret()
     if not token or secret is None or token.count(".") != 1:
         return False
@@ -167,8 +176,7 @@ def token_valid(token: str | None, tenant_id: str, now: float | None = None) -> 
     if len(token) > MAX_TOKEN_LENGTH or not _TOKEN_RE.match(token):
         return False
     payload, sig = token.split(".")
-    expected = _b64(hmac.new(secret, payload.encode("ascii"), hashlib.sha256).digest())
-    if not hmac.compare_digest(sig, expected):
+    if not hmac.compare_digest(sig, _sign(secret, payload, key_digest)):
         return False
     try:
         data = json.loads(_unb64(payload))
@@ -239,7 +247,9 @@ def require_installer(
     if not any(advanced_requested(r) for r in requests):
         return
     token = http.headers.get(TOKEN_HEADER)
-    if not _cfg(tenant).enabled or not token_valid(token, tenant_id):
+    cfg = _cfg(tenant)
+    digest = cfg.expected_digest() or ""
+    if not cfg.enabled or not digest or not token_valid(token, tenant_id, key_digest=digest):
         raise _forbidden(MSG_TOKEN_REQUIRED)
 
 
@@ -287,7 +297,7 @@ def build_router(load_tenant: Callable[[str], object]) -> APIRouter:
             limiter.record_failure(key)
             raise ApiError(403, MSG_WRONG_KEY)
         try:
-            return issue_token(tenant_id)
+            return issue_token(tenant_id, key_digest=expected)
         except HTTPException as exc:
             raise ApiError(exc.status_code, str(exc.detail)) from None
 

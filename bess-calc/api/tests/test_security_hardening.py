@@ -126,3 +126,20 @@ def test_s3_short_secret_disables_tokens(advanced_tenant, monkeypatch):
     assert _verify(client, INSTALLER_KEY).status_code == 503
     with pytest.raises(Exception):
         installer.issue_token(TENANT)
+
+
+# --- S4: rotating the installer key revokes outstanding tokens ----------------
+
+
+def test_s4_key_rotation_revokes_tokens(advanced_tenant, monkeypatch):
+    client = TestClient(create_app(Settings()))
+    token = _verify(client, INSTALLER_KEY).json()["token"]
+    body = {"tenant_id": TENANT, "request": ADVANCED_REQUEST}
+    headers = {"X-Installer-Token": token}
+    assert client.post("/api/v1/simulate", json=body, headers=headers).status_code == 200
+    monkeypatch.setenv("BESSCALC_HARDENING_INSTALLER_KEY", "rotated-installer-key-0002")
+    assert client.post("/api/v1/simulate", json=body, headers=headers).status_code == 403
+    # A token signed without the key binding is not accepted either.
+    unbound = installer.issue_token(TENANT).token
+    resp = client.post("/api/v1/simulate", json=body, headers={"X-Installer-Token": unbound})
+    assert resp.status_code == 403
