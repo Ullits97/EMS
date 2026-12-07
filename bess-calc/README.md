@@ -114,7 +114,7 @@ tools show how much results depend on future prices:
   NPV under named cases — spot ×0.7/×1.3, tariffs ×0.8/×1.2, the other tax
   scenario, discount rate ±2 pp — plus a tornado ranking and a
   price-uncertainty envelope. Price cases simulate only the first year of
-  each elafgift regime and follow the base run's year-to-year trajectory
+  each elafgift/Energinet-tariff regime and follow the base run's year-to-year trajectory
   otherwise (`besscalc/sensitivity.py`); measured NPV error vs. full
   lifetime runs on the golden cases is < 1% of the battery price.
 

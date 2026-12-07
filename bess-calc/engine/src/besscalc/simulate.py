@@ -53,7 +53,7 @@ from .degradation import AgingPath, equivalent_full_cycles
 from .dispatch import DispatchStrategy, PriceOptimizedStrategy, SelfConsumptionStrategy
 from .meter_data import series_digest  # meter-data hook
 from .models import ConsumptionSpec, PVSpec, SimulationRequest, SiteSpec, TaxScenario
-from .prices import PriceSet, build_prices, elafgift_for_year, vat_factor
+from .prices import PriceSet, build_prices, elafgift_for_year, energinet_flat, vat_factor
 
 
 class EnergyBalanceError(RuntimeError):
@@ -687,7 +687,7 @@ def _year1_prices(
 
 
 def _shift_prices(base: PriceSet, delta: float) -> PriceSet:
-    """Year prices that differ from `base` only by a flat (elafgift) shift."""
+    """Year prices that differ from `base` only by a flat (elafgift/Energinet) shift."""
     if delta == 0.0:
         return base
     return PriceSet(
@@ -701,8 +701,8 @@ def _shift_prices(base: PriceSet, delta: float) -> PriceSet:
 # A price identity fully determines a year's PriceSet:
 #   (site_key, tax_scenario, start_year, year1_multipliers, year_key)
 # with year_key ("shift", delta) for years whose spot/tariff multipliers equal
-# year 1's (prices = year-1 prices + flat elafgift shift, as in the original
-# lifetime loop), else ("full", calendar_year, multipliers).
+# year 1's (prices = year-1 prices + flat shift of the year-indexed elafgift
+# and Energinet tariff), else ("full", calendar_year, multipliers).
 
 
 def _prices_for(price_id: tuple) -> PriceSet:
@@ -825,7 +825,8 @@ def _evening_peak(price_area: str, token: tuple, cons_key: tuple) -> float:
 
 
 # Each entry holds ~7 MB of per-slot lists; 32 covers a PV x battery sweep
-# with two elafgift levels, or one request plus its sensitivity cases.
+# with three flat tax/tariff levels (2026, 2027, 2028+), or one request plus
+# its sensitivity cases.
 @lru_cache(maxsize=32)
 def _plan_and_context(price_id: tuple, pv_key, cons_key, strategy_key: tuple):
     prices = _prices_for(price_id)
@@ -930,6 +931,7 @@ class LifetimeContext:
 
         self.vat = vat_factor()
         self.elafgift_y1 = self.elafgift(0)
+        self.flat_y1 = self.flat_rates(0)
         self.year1_prices = self.prices(0)
         self.n = len(self.year1_prices.buy)
         self.pv, self.load = _pv_load(token, self.n, self.pv_key, self.cons_key)
@@ -964,13 +966,21 @@ class LifetimeContext:
     def elafgift(self, year_offset: int) -> float:
         return elafgift_for_year(self.tax_scenario, self.start_year + year_offset)
 
+    def flat_rates(self, year_offset: int) -> tuple[float, float]:
+        """(elafgift, Energinet tariff) of a lifetime year [DKK/kWh ex VAT,
+        Energinet unscaled]: the year-indexed flat adders of the buy price."""
+        year = self.start_year + year_offset
+        return (elafgift_for_year(self.tax_scenario, year), energinet_flat(year))
+
     def price_id(self, year_offset: int) -> tuple:
         """Hashable identity of a lifetime year's prices (see `_prices_for`)."""
         mult = self.multipliers(year_offset)
         if mult != self._mult_y1:
             year_key = ("full", self.start_year + year_offset, mult)
         else:
-            year_key = ("shift", (self.elafgift(year_offset) - self.elafgift_y1) * self.vat)
+            elaf, energinet = self.flat_rates(year_offset)
+            flat = (elaf - self.flat_y1[0]) + (energinet - self.flat_y1[1]) * mult[1]
+            year_key = ("shift", flat * self.vat)
         return (self._site_key, self.tax_scenario, self.start_year, self._mult_y1, year_key)
 
     def prices(self, year_offset: int) -> PriceSet:

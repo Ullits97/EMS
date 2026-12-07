@@ -34,8 +34,8 @@ def test_buy_price_formula_pinned():
         if b["season"] == "winter" and b["name"] == "peak"
     )
     energinet = (
-        tariffs["energinet"]["system_tariff_dkk_kwh"]
-        + tariffs["energinet"]["transmission_tariff_dkk_kwh"]
+        tariffs["energinet"]["system_tariff_dkk_kwh"][2026]
+        + tariffs["energinet"]["transmission_tariff_dkk_kwh"][2026]
     )
     elafgift = load_taxes()["elafgift_dkk_kwh"]["low_2026_27"][2026]
     expected = (0.50 + peak_rate + energinet + elafgift + 0.04) * 1.25
@@ -64,6 +64,28 @@ def test_elafgift_year_indexed_timeline():
     assert low_2026 == low_2027
     assert low_2028 > low_2026  # normalization kicks in mid-horizon
     assert low_2028 == normal
+
+
+def test_legislated_tax_and_tariff_steps():
+    """Lov nr. 1775/2025: 0.8 øre elafgift in 2026-27, ordinary rate from 2028
+    (72.7 øre in 2026 prices); Energinet 11.5 øre in 2026, 10.5 øre from 2027."""
+    assert elafgift_for_year("low_2026_27", 2026) == pytest.approx(0.008)
+    assert elafgift_for_year("low_2026_27", 2027) == pytest.approx(0.008)
+    assert elafgift_for_year("low_2026_27", 2028) == pytest.approx(0.727)
+    assert elafgift_for_year("low_2026_27", 2040) == pytest.approx(0.727)
+    assert energinet_flat(2026) == pytest.approx(0.115)
+    assert energinet_flat(2027) == pytest.approx(0.105)
+    assert energinet_flat(2035) == pytest.approx(0.105)
+    assert energinet_flat() == energinet_flat(2026)  # default: simulation year 1
+
+
+def test_build_prices_uses_year_specific_flat_rates():
+    idx = _index("2026-06-15 12:00")
+    spot = pd.Series([0.30], index=idx)
+    site = SiteSpec(price_area="DK1", dso="n1")
+    p26, p27, p28 = (build_prices(spot, site, "low_2026_27", y).buy[0] for y in (2026, 2027, 2028))
+    assert p27 - p26 == pytest.approx((0.105 - 0.115) * 1.25)
+    assert p28 - p27 == pytest.approx((0.727 - 0.008) * 1.25)
 
 
 def test_vat_applied_to_full_buy_side():

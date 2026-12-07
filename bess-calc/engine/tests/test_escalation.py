@@ -83,10 +83,11 @@ def test_plans_shared_only_where_prices_allow(request_pv):
 
     flat = LifetimeContext(request_pv)
     ids = [flat.price_id(y) for y in range(4)]
-    assert len(set(ids)) == 2  # low_2026_27: reduced elafgift 2026-27, full from 2028
+    # low_2026_27: Energinet 2026 vs 2027+, reduced elafgift 2026-27, full from 2028
+    assert len(set(ids)) == 3
     plans_b = [flat.plan_and_context(b, pid)[0] for pid in ids]
-    assert plans_b[0] is plans_b[1] and plans_b[2] is plans_b[3]
-    assert plans_b[1] is not plans_b[2]
+    assert plans_b[2] is plans_b[3]
+    assert plans_b[0] is not plans_b[1] and plans_b[1] is not plans_b[2]
 
     escalating = LifetimeContext(_with(request_pv, spot_escalation_rate=0.02, tariff_escalation_rate=0.02))
     ids = [escalating.price_id(y) for y in range(3)]

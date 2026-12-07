@@ -6,6 +6,9 @@ so price cases are approximated from *sampled* years:
 
 * Lifetime years are split into segments where the elafgift of the base and
   the case are both constant (e.g. 2026-27 and 2028+ for `low_2026_27`).
+  Smaller year-to-year steps of the Energinet tariff (11.5 -> 10.5 øre in
+  2027) do not start a segment: they are already in the base savings that
+  the sampled case/base ratio scales.
 * The first year of each segment is simulated in full for the case; a year
   whose case prices equal the base prices is not simulated (ratio 1).
 * Every other year scales the base result of that year by the case/base

@@ -62,7 +62,7 @@ def _verified_configs() -> dict[str, dict]:
 
 def test_every_value_has_full_provenance():
     values = all_config_values()
-    assert len(values) == 26  # 2 Energinet + 3x6 DSO bands + VAT + 4 elafgift + feed-in
+    assert len(values) == 28  # 2x2 Energinet + 3x6 DSO bands + VAT + 4 elafgift + feed-in
     for v in values:
         assert v.source and "http" in v.source, v.path
         assert v.verified is False, v.path  # nothing could be fetched/checked offline
@@ -75,7 +75,7 @@ def test_every_value_has_full_provenance():
 
 def test_loader_view_is_plain_numbers():
     tariffs, taxes = load_tariffs(), load_taxes()
-    assert isinstance(tariffs["energinet"]["system_tariff_dkk_kwh"], float)
+    assert isinstance(tariffs["energinet"]["system_tariff_dkk_kwh"][2026], float)
     assert set(tariffs["dsos"]["radius"]["bands"][0]) == {"season", "name", "hours", "rate_dkk_kwh"}
     assert taxes["vat_rate"] == 0.25
     assert taxes["elafgift_dkk_kwh"]["low_2026_27"][2027] == pytest.approx(0.008)
@@ -121,6 +121,10 @@ def test_values_used_picks_elafgift_per_year():
     assert "elafgift_dkk_kwh.low_2026_27.2026" in paths[2026]
     assert "elafgift_dkk_kwh.low_2026_27.2027" in paths[2027]
     assert "elafgift_dkk_kwh.low_2026_27.default" in paths[2030]
+    # Energinet tariffs are year-indexed too: the 2026 entries, then "default".
+    assert "energinet.system_tariff_dkk_kwh.2026" in paths[2026]
+    assert "energinet.system_tariff_dkk_kwh.default" not in paths[2026]
+    assert "energinet.transmission_tariff_dkk_kwh.default" in paths[2027]
     assert not any("dsos.n1" in p for p in paths[2026])
     assert len(paths[2026]) == 2 + 6 + 2 + 1
 
@@ -197,8 +201,8 @@ def test_assumptions_contain_one_consolidated_line(request_pv):
 
 def test_config_status_counts():
     st = config_status(as_of=date(2027, 1, 1))
-    assert st["total"] == 26 and st["verified"] == 0 and st["unverified"] == 26
-    # 2026-only values: 2 Energinet + 18 bands + elafgift 2026 + feed-in.
+    assert st["total"] == 28 and st["verified"] == 0 and st["unverified"] == 28
+    # 2026-only values: 2 Energinet 2026 + 18 bands + elafgift 2026 + feed-in.
     assert st["expired"] == 22
     assert st["valid_through"] == "2026-12-31"
 

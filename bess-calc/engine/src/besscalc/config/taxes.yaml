@@ -21,51 +21,61 @@ vat_rate: # fraction, applied to the full buy-side sum
 
 # elafgift per scenario, year-indexed so a mid-horizon change is possible.
 # "default" applies to every simulation year not listed explicitly.
+# Numbers and sources as config/tax_scenarios.yaml (scenario "vedtaget") on
+# branch claude/feature-tax-scenarios, researched 2026-12-07 by web search;
+# the primary documents could not be opened from that environment, so every
+# value stays `verified: false` until a human checks it against the source.
+# Levels after 2027 are in 2026 prices (real), like the spot prices.
 _elafgift_sources:
   reduced: &elafgift_reduced_src >-
-    Skatteministeriet: lov om ændring af lov om afgift af elektricitet
-    (midlertidig nedsættelse af elafgiften til EU's minimumssats, 0,8 øre/kWh,
-    i 2026 og 2027; jf. finanslovsaftalen for 2026),
-    https://skm.dk/ — rate table: "Satser og beløbsgrænser i lovgivningen —
-    Elafgiftsloven", https://skm.dk/tal-og-metode/satser/satser-og-beloebsgraenser-i-lovgivningen/elafgiftsloven
+    Lov nr. 1775 af 29/12/2025 om ændring af lov om afgift af elektricitet
+    (nedsættelse af elafgiften til EU's minimumssats, 0,8 øre/kWh, fra
+    1/1 2026 til og med 31/12 2027), https://www.retsinformation.dk/eli/lta/2025/1775 —
+    see also Skatteministeriet: Faktaark om lempelse af elafgift,
+    https://skm.dk/media/fg2pvujk/faktaark-om-lempelse-af-elafgift.pdf, and
+    Folketinget L 24 (2025-26), fremsættelsestale,
+    https://www.ft.dk/ripdf/samling/20251/lovforslag/l24/20251_l24_fremsaettelsestale.pdf
   statutory: &elafgift_statutory_src >-
-    Skatteministeriet: "Satser og beløbsgrænser i lovgivningen — Elafgiftsloven"
-    (almindelig sats, lov om afgift af elektricitet § 6),
-    https://skm.dk/tal-og-metode/satser/satser-og-beloebsgraenser-i-lovgivningen/elafgiftsloven
+    Lov nr. 1775 af 29/12/2025 (ordinær sats fra 1/1 2028: 60,9 øre/kWh i
+    2015-niveau, reguleret med nettoprisindekset; 72,7 øre/kWh i 2026-priser
+    jf. lovforslaget), https://www.retsinformation.dk/eli/lta/2025/1775 —
+    see also Folketinget L 24 (2025-26),
+    https://www.ft.dk/ripdf/samling/20251/lovforslag/l24/20251_l24_fremsaettelsestale.pdf
 
 elafgift_dkk_kwh:
   low_2026_27:
     2026:
-      value: 0.0080 # TODO verify: politically reduced rate 2026
+      value: 0.0080 # legislated reduced rate (EU minimum) 2026
       source: *elafgift_reduced_src
       valid_from: "2026-01-01"
       valid_to: "2026-12-31"
       verified: false
     2027:
-      value: 0.0080 # TODO verify: politically reduced rate 2027
+      value: 0.0080 # legislated reduced rate (EU minimum) 2027
       source: *elafgift_reduced_src
       valid_from: "2027-01-01"
       valid_to: "2027-12-31"
       verified: false
     default:
-      value: 0.7616 # TODO verify: normalized statutory rate from 2028
+      value: 0.727 # ordinary rate from 2028, in 2026 prices
       source: *elafgift_statutory_src
       valid_from: "2028-01-01"
       valid_to: null
       verified: false
       note: >-
-        Placeholder at the 2024 general rate; the rate that applies when the
-        temporary reduction expires (and its indexation) must be confirmed.
+        The law sets 60,9 øre/kWh (2015 level) from 1/1 2028, indexed with
+        the net price index; 72,7 øre/kWh is the bill's ordinary rate in
+        2026 prices. The nominal 2028 rate is not published yet.
   normalized_post_2027:
     default:
-      value: 0.7616 # TODO verify: full statutory rate all years
+      value: 0.727 # ordinary rate all years, in 2026 prices
       source: *elafgift_statutory_src
       valid_from: null
       valid_to: null
       verified: false
       note: >-
-        Counterfactual scenario (no temporary reduction): statutory general
-        rate applied to every simulation year.
+        Counterfactual scenario (no temporary reduction): the ordinary rate
+        (72,7 øre/kWh in 2026 prices) applied to every simulation year.
 
 # Sell side: sell_price = spot - feed_in_fees.
 # No elafgift or VAT on revenue for private prosumers.

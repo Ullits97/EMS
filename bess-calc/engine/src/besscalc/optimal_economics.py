@@ -17,7 +17,7 @@ same booking (``simulate.account_year``) and the same calendar + cycle aging
 (``degradation.AgingPath``, its own path like A and B).
 
 Lifetime: C is solved exactly for the first and last year of each tax regime
-(years whose buy prices differ only by a flat elafgift shift) and linearly
+(years whose buy prices differ only by a flat elafgift/Energinet shift) and linearly
 interpolated in between; with one regime that is 2 exact years, with the
 ``low_2026_27`` scenario 4. Because aging is sequential, the far end of an
 interpolated stretch is solved at a projected state of health (the near end's
@@ -83,10 +83,10 @@ def _interp_run(a: YearRun, b: YearRun, w: float) -> YearRun:
 
 
 def _exact_years(life: LifetimeContext, years: int, sampling: bool) -> list[int]:
-    """0-based years solved exactly: first and last of each elafgift regime."""
+    """0-based years solved exactly: first and last of each elafgift/Energinet regime."""
     if not sampling:
         return list(range(years))
-    deltas = [life.elafgift(k) - life.elafgift_y1 for k in range(years)]
+    deltas = [life.flat_rates(k) for k in range(years)]
     exact: set[int] = set()
     k = 0
     while k < years:

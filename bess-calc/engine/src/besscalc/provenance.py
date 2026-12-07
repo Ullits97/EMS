@@ -145,26 +145,33 @@ def values_used(
 ) -> dict[int, list[ConfigValue]]:
     """Config values a simulation uses, per simulated year.
 
-    Mirrors prices.py: Energinet flat tariffs, the DSO's bands, VAT, feed-in
-    fees, and the elafgift entry for (scenario, year) or the scenario default.
+    Mirrors prices.py: the DSO's bands, VAT, feed-in fees, and the
+    year-indexed entries — each Energinet tariff and the elafgift for
+    (scenario, year) — taken for that year or else the "default" entry. A
+    plain (not year-indexed) Energinet value applies to every year.
     """
     values = all_config_values() if values is None else values
     by_path = {v.path: v for v in values}
     static = [
         v
         for v in values
-        if v.path.startswith("energinet.")
-        or v.path.startswith(f"dsos.{dso}.bands")
+        if v.path.startswith(f"dsos.{dso}.bands")
         or v.path in ("vat_rate", "feed_in_fees_dkk_kwh")
     ]
+    energinet_keys = sorted({v.path.split(".")[1] for v in values if v.path.startswith("energinet.")})
+
+    def for_year(prefix: str, year: int) -> ConfigValue | None:
+        return by_path.get(f"{prefix}.{year}") or by_path.get(f"{prefix}.default") or by_path.get(prefix)
+
     out: dict[int, list[ConfigValue]] = {}
     for year in years:
         used = list(static)
-        elafgift = by_path.get(f"elafgift_dkk_kwh.{tax_scenario}.{year}") or by_path.get(
-            f"elafgift_dkk_kwh.{tax_scenario}.default"
-        )
-        if elafgift is not None:
-            used.append(elafgift)
+        prefixes = [f"energinet.{k}" for k in energinet_keys]
+        prefixes.append(f"elafgift_dkk_kwh.{tax_scenario}")
+        for prefix in prefixes:
+            v = for_year(prefix, year)
+            if v is not None:
+                used.append(v)
         out[year] = used
     return out
 
