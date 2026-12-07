@@ -97,3 +97,27 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 - Replace synthetic reference data with a real reference year.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
+
+## End-to-end browser tests
+
+Playwright suite in `e2e/` that drives the committed widget bundle
+(`widget/dist/widget.js`) against a real API: input → result → lead
+submission (read back through the leads API), validation and error paths,
+"Ret indtastning", plus axe-core WCAG 2.1 A/AA scans and no-horizontal-scroll
+checks. Every test runs at desktop (1280 px) and mobile (Pixel 5, 393 px)
+width with the Danish UI.
+
+```bash
+cd e2e
+npm ci
+npx playwright install chromium   # once
+npx playwright test --trace off   # API on E2E_PORT, default 8880
+```
+
+The suite starts its own API via `e2e/serve.py`: the test tenant
+(`e2e/tenants/e2e-plain.yaml`) is copied into a throwaway temp directory and
+leads go to a throwaway SQLite DB, so `api/tenants/` and `data/leads.db` are
+never touched and no mail is sent. Tests assert structure and that the UI and
+the API agree, never exact amounts, so new reference data or tariffs don't
+break them. Rebuild the widget (`cd widget && npm run build`) first if you
+changed its source. CI: `.github/workflows/e2e.yml`.

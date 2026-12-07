@@ -1,0 +1,19 @@
+{
+  "name": "bess-calc-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "End-to-end browser tests (Playwright) for the bess-calc widget + API",
+  "scripts": {
+    "test": "playwright test --trace off",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "22.19.1",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "playwright-core": "1.63.0"
+  }
+}

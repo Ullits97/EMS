@@ -1,0 +1,43 @@
+# E2E test tenant (Playwright suite only). e2e/serve.py copies this file into
+# a throwaway tenants directory at startup; the real API never serves it.
+branding:
+  name: "Plain Test Energi"
+  logo_url: ""
+  primary_color: "#1d7a5f"
+  secondary_color: "#123f31"
+  contact_phone: "+45 70 00 00 01"
+  contact_email: "kontakt@plain.example"
+  cta_text: "Få et tilbud"
+  cta_url: "mailto:kontakt@plain.example"
+
+leads:
+  notify_email: "leads@plain.example"
+  api_key: "e2e-leads-key-0123456789"
+
+products:
+  - name: "Kompakt 5 kWh"
+    capacity_kwh: 5.0
+    power_kw: 3.0
+    roundtrip_efficiency: 0.93
+    depth_of_discharge: 0.90
+    calendar_degradation_pct_yr: 1.5
+    cycle_life: 6000
+    lifetime_years: 15
+    price_dkk_installed: 32000
+  - name: "Standard 10 kWh"
+    capacity_kwh: 10.0
+    power_kw: 5.0
+    roundtrip_efficiency: 0.92
+    depth_of_discharge: 0.90
+    calendar_degradation_pct_yr: 1.5
+    cycle_life: 6000
+    lifetime_years: 15
+    price_dkk_installed: 52000
+
+pv_products:
+  - name: "Lille anlæg"
+    kwp: 4.0
+    price_dkk_installed: 40000
+  - name: "Mellem anlæg"
+    kwp: 6.0
+    price_dkk_installed: 54000

@@ -1,0 +1,75 @@
+// axe-core WCAG 2.x A/AA scans and no-horizontal-scroll checks of every
+// screen the widget has: input (all optional fields open, info tooltip,
+// validation error), loading, the fullest result (PV + battery both on
+// "Anbefal størrelse", so every comparison and PV section renders) and
+// the lead form after submission.
+import {
+  T,
+  expect,
+  expectNoA11yViolations,
+  expectNoHorizontalScroll,
+  expectResult,
+  openWidget,
+  submitButton,
+  test,
+} from "./fixtures";
+
+test("accessibility and layout of input, result and lead screens", async ({ page }) => {
+  await openWidget(page);
+  await expectNoA11yViolations(page, "input (initial)");
+
+  await page.locator("#bc-postcode").fill("0999");
+  await expect(page.getByText(T.unknownPostcode)).toBeVisible();
+  await expectNoA11yViolations(page, "input (unknown postcode)");
+
+  // Every optional input visible at once.
+  await page.locator("#bc-postcode").fill("8000");
+  await page.getByRole("button", { name: T.ownKwh }).click();
+  await page.getByLabel(T.hasPv).check();
+  await page.locator("#bc-pv").selectOption("Mellem anlæg");
+  await page.locator("#bc-battery").selectOption("Standard 10 kWh");
+  await page.getByRole("button", { name: "Forklaring: postnummer" }).click();
+  await expect(page.locator("#bc-tip-postcode-panel")).toBeVisible();
+  await expectNoA11yViolations(page, "input (all fields, tooltip open)");
+  await expectNoHorizontalScroll(page, "input (all fields, tooltip open)");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#bc-tip-postcode-panel")).toHaveCount(0);
+
+  // Fullest result: sweep both catalogs.
+  await page.locator("#bc-pv").selectOption("auto");
+  await page.locator("#bc-battery").selectOption("auto");
+  await submitButton(page).click();
+  await expectResult(page);
+  await expect(page.getByRole("heading", { name: /Sammenligning af/ })).toHaveCount(2);
+  await page.waitForLoadState("networkidle");
+  await page.mouse.move(0, 0); // no stray hover tooltips in the page scan
+  for (const summary of await page.locator("details.bc-details:not([open]) > summary").all()) {
+    await summary.click();
+  }
+  await expectNoA11yViolations(page, "result");
+  await expectNoHorizontalScroll(page, "result");
+
+  await page.locator("#bc-lead-email").fill("a11y@example.com");
+  await page.getByRole("button", { name: T.leadSubmit }).click();
+  await expect(page.getByText(T.leadThanks)).toBeVisible();
+  await expectNoA11yViolations(page, "lead submitted");
+  await expectNoHorizontalScroll(page, "lead submitted");
+});
+
+test("loading state is announced and accessible", async ({ page }) => {
+  await openWidget(page);
+  // Hold the simulation so the loading screen can be scanned.
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(/\/api\/v1\/simulate$/, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.locator("#bc-postcode").fill("8000");
+  await submitButton(page).click();
+  await expect(page.getByRole("status")).toContainText(T.loading);
+  await expectNoA11yViolations(page, "loading");
+  await expectNoHorizontalScroll(page, "loading");
+  release();
+  await expectResult(page);
+});
