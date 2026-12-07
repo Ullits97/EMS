@@ -21,6 +21,10 @@
       }
     };
     const invalidJson = () => reply(422, { detail: [{ loc: ["body"], msg: "Invalid JSON" }] });
+    const invalidRequest = (errors) => reply(422, {
+      error: { code: "validation_error", message: "Ugyldige inputdata" },
+      detail: errors,
+    });
     const optionalString = (v) => (typeof v === "string" && v !== "" ? v : null);
 
     function leadSummary(lead) {
@@ -59,15 +63,28 @@
         return reply(200, { ...tenant, branding });
       }
 
-      if (pathOnly === "/api/v1/simulate" && method === "POST") {
+      const simulatePath = pathOnly === "/api/v1/simulate" || pathOnly === "/api/v1/sensitivity";
+      if (simulatePath && method === "POST") {
         const body = parse(bodyText);
         if (!body.ok || !body.value || typeof body.value !== "object") return invalidJson();
         const id = body.value.tenant_id === undefined ? "demo" : body.value.tenant_id;
         const { errors, req } = engine.normalize(body.value.request);
-        if (errors.length) return reply(422, { detail: errors });
+        const language = body.value.language === undefined ? "da" : body.value.language;
+        if (!engine.languages.includes(language)) {
+          errors.push({ loc: ["body", "language"], msg: `Input should be ${engine.languages.join(", ")}` });
+        }
+        const flag = body.value.include_sensitivity;
+        if (flag !== undefined && typeof flag !== "boolean") {
+          errors.push({ loc: ["body", "include_sensitivity"], msg: "Input should be a valid boolean" });
+        }
+        const bound = errors.length ? null : engine.checkBounds(req);
+        if (bound) errors.push({ loc: ["body"], msg: `Value error, ${bound}` });
+        if (errors.length) return invalidRequest(errors);
         if (id !== tenant.tenant_id) return notFoundTenant(id);
+        const sensitivity = pathOnly === "/api/v1/sensitivity" || flag === true;
         try {
-          return reply(200, engine.runSimulation(req));
+          const result = engine.runSimulation(req, { language, sensitivity });
+          return reply(200, pathOnly === "/api/v1/sensitivity" ? result.sensitivity : result);
         } catch (err) {
           return reply(500, { detail: String(err && err.message) });
         }
@@ -78,16 +95,15 @@
         const id = decodeURIComponent(leadsPath[1]);
         const body = parse(bodyText);
         if (!body.ok || !body.value || typeof body.value !== "object") return invalidJson();
-        const { contact, request, result } = body.value;
+        const { contact, request } = body.value;
         if (!contact || typeof contact !== "object") {
           return reply(422, { detail: [{ loc: ["body", "contact"], msg: "Field required" }] });
         }
         const { errors, req } = engine.normalize(request);
-        if (errors.length) return reply(422, { detail: errors });
-        if (!result || typeof result !== "object" || !result.strategies || !result.strategies.price_optimized) {
-          return reply(422, { detail: [{ loc: ["body", "result"], msg: "Field required" }] });
-        }
+        if (errors.length) return invalidRequest(errors);
         if (id !== tenant.tenant_id) return notFoundTenant(id);
+        const bound = engine.checkBounds(req);
+        if (bound) return invalidRequest([{ loc: ["body", "request"], msg: bound }]);
         const clean = {
           name: optionalString(contact.name),
           phone: optionalString(contact.phone),
@@ -102,7 +118,9 @@
           created_at: new Date().toISOString(),
           contact: clean,
           request: req,
-          result,
+          // Like the API, the stored result is recomputed from the request
+          // (the client's copy is not trusted).
+          result: engine.runSimulation(req),
         };
         leads.push(lead);
         if (opts.onLead) opts.onLead(leadSummary(lead), lead);

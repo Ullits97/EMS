@@ -231,7 +231,7 @@ Result sharing (widget only, no backend involved):
 `standalone/` is a serverless version of the demo for sharing as a static
 page: the unchanged `widget/dist/widget.js` runs against a fetch shim
 (`standalone/shim.js`) that answers every API call the widget makes
-(`/catalog`, `/simulate`, `POST`/`GET /leads`) in-page, using a JavaScript
+(`/catalog`, `/simulate`, `/sensitivity`, `POST`/`GET /leads`) in-page, using a JavaScript
 port of the engine (`standalone/engine.js`).
 
 ```bash
@@ -256,16 +256,17 @@ python -m http.server 8000 -d standalone/dist   # open http://localhost:8000/
   cases, edge cases and seeded random configs and compares every result
   field with the Python engine (1e-9 relative, 1e-6 absolute near zero;
   skipped without `node`; `BESSCALC_PARITY_RANDOM=25` for a wider sweep). Port any engine change to `engine.js` in the same commit.
-
-> **Status: out of date.** `engine.js` mirrors the engine as of `main`. The
-> engine has since gained dispatch lookahead rules (discharge reserve,
-> grid-charge target), per-strategy cycle degradation, synthetic EV/heat-pump
-> load profiles (new `consumption_profiles.parquet` columns), price
-> escalation, DSO approximation, the sensitivity analysis and English texts.
-> Porting all of that was not feasible in the integration branch, so
-> `build.py` currently fails on the new consumption-profile data and
-> `test_standalone_parity.py` is skipped with that reason. Port the engine
-> (and re-enable the test) before publishing the standalone demo again.
+- The port covers the full combined engine: strategy-B lookahead planner
+  (discharge reserve and grid-charge target, computed in float32 exactly
+  like numpy), per-strategy calendar + cycle ageing, composed EV/heat-pump
+  load profiles (`ev_charging`, `ev_km_per_year`), spot/tariff escalation,
+  DSO approximation (`dso_display_name`), the sensitivity block
+  (`include_sensitivity`, also `POST /api/v1/sensitivity`), the data-quality
+  line and the da/en texts. Texts, sensitivity constants, provenance and API
+  bounds are exported from Python by `build.py`, so they cannot drift.
+  Remaining differences are float noise at the 1e-13 level from numpy's BLAS
+  dot product (baseline cost) and, for escalation rates outside the tested
+  set, libm `pow` vs the JS engine's correctly rounded power.
 
 ## Layout
 

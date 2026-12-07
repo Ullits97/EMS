@@ -1,5 +1,6 @@
 // Runs the browser engine port under Node for the pytest parity test.
 // usage: node run_engine.js <dir with reference*.json> <requests.json> <out.json>
+// requests.json: [{request, language?, include_sensitivity?}, ...] (API body shape)
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -13,9 +14,14 @@ const engine = createEngine(manifest, bin.buffer.slice(bin.byteOffset, bin.byteO
 
 const requests = JSON.parse(fs.readFileSync(requestsPath, "utf8"));
 const t0 = performance.now();
-const out = requests.map((raw) => {
-  const { errors, req } = engine.normalize(raw);
-  return errors.length ? { errors } : { result: engine.runSimulation(req) };
+const out = requests.map((body) => {
+  const { errors, req } = engine.normalize(body.request);
+  if (errors.length) return { errors };
+  const result = engine.runSimulation(req, {
+    language: body.language,
+    sensitivity: Boolean(body.include_sensitivity),
+  });
+  return { result };
 });
 const ms = performance.now() - t0;
 fs.writeFileSync(outPath, JSON.stringify(out));
