@@ -27,6 +27,7 @@ from besscalc.data import DataError
 from besscalc.economics import run_simulation
 from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
 
+from .co2 import co2_settings, simulate_with_co2  # optional CO2 add-on
 from .leads import LeadCreate, LeadSummary, create_lead, list_leads
 from .notifications import send_lead_notification
 
@@ -115,6 +116,11 @@ def get_catalog(tenant_id: str) -> TenantCatalog:
 @app.post("/api/v1/simulate", response_model=SimulationResult)
 def simulate(body: ApiSimulationRequest) -> SimulationResult:
     load_tenant(body.tenant_id)  # 404 on unknown tenant
+    # --- optional CO2 add-on (tenant flag `co2`, off by default) ---
+    co2_cfg = co2_settings(_load_tenant_raw(body.tenant_id))
+    if co2_cfg is not None:
+        return simulate_with_co2(body.request, co2_cfg)
+    # --- end CO2 ---
     try:
         return run_simulation(body.request)
     except DataError as exc:
