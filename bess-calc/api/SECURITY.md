@@ -4,6 +4,9 @@ Scope: `api/main.py`, `api/leads.py`, `api/notifications.py`,
 `api/tenants/*.yaml`, as of engine 0.1.0. Tests for each item live in
 `api/tests/test_security.py` and `api/tests/test_perf_ops.py`.
 
+Follow-up whole-app review (installer mode, admin, embed, GDPR, Docker):
+`docs/security-review.md`.
+
 ## Findings and fixes
 
 | # | Finding (before) | Severity | Fix |

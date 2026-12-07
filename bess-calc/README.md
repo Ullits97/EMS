@@ -719,3 +719,20 @@ nothing changes for tenants/requests that don't ask for it.
 - Benchmark: `PYTHONPATH=engine/src python engine/tests/bench_optimal.py`.
 - Cost: adds ~2 s per request on a loaded 4-core machine (4 exact years +
   perfect-foresight reference; other years interpolated). No new dependencies.
+
+## Optional: security hardening
+
+Findings and status of the full security review: `docs/security-review.md`
+(tests in `api/tests/test_security_hardening.py`). Most fixes are always on;
+plain simulation outputs are unchanged. Optional knobs (env):
+
+- `BESSCALC_MAX_CONCURRENT_SIMS=N` caps concurrent simulation requests per
+  process (overflow: 503 + `Retry-After`). Off by default; recommended for
+  production: N = CPU cores per worker.
+- `BESSCALC_RATE_WEIGHTED=0` turns off the extra rate-limit cost of
+  sensitivity / strategy C / flex / grid-services / capacity-tariff requests.
+- `SMTP_TLS_VERIFY=0` disables SMTP certificate verification (only for a
+  relay with a self-signed certificate).
+
+Installer keys (`key_env`) and `BESSCALC_INSTALLER_SECRET` must be at least
+16 characters; shorter values leave installer mode unavailable.
