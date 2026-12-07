@@ -26,6 +26,7 @@ import { SystemComparisonTable } from "./SystemComparisonTable";
 import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
+import { Co2Section } from "./Co2Section"; // optional CO2 add-on
 
 interface Alternative {
   product: BatterySpec;
@@ -299,6 +300,15 @@ export function ResultStep({
           </tbody>
         </table>
       </div>
+
+      {/* --- optional CO2 add-on (only when the API returned `co2`) --- */}
+      {result.co2 ? (
+        <>
+          <h3 className="bc-section-title">Klimaeffekt af batteriet (CO2, skøn)</h3>
+          <Co2Section co2={result.co2} />
+        </>
+      ) : null}
+      {/* --- end CO2 --- */}
 
       <details className="bc-details">
         <summary>Dine indtastninger</summary>

@@ -1,0 +1,39 @@
+/* Optional CO2 section (Co2Section.tsx). Scoped under .bc-root. */
+
+.bc-root .bc-co2 {
+  margin-bottom: 18px;
+}
+
+.bc-root .bc-co2-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bc-root .bc-co2-value--down {
+  color: var(--bc-primary);
+}
+
+.bc-root .bc-co2-value--up {
+  color: var(--bc-warning);
+}
+
+.bc-root .bc-co2-verdict {
+  display: block;
+  font-size: 11px;
+  color: var(--bc-text-2);
+}
+
+.bc-root .bc-co2-value--zero {
+  color: var(--bc-text-2);
+}
+
+/* Let headers/labels wrap so both strategy columns fit on phones. */
+.bc-root .bc-co2-table th,
+.bc-root .bc-co2-table td {
+  white-space: normal;
+}
+
+.bc-root .bc-co2-total td {
+  font-weight: 700;
+  border-bottom: none;
+}

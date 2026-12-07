@@ -81,6 +81,7 @@ export interface SimulationResult {
   cost_without_pv_dkk_year1: number;
   pv_economics: PVEconomics | null;
   package_economics: PackageEconomics | null;
+  co2?: import("./co2").Co2Estimate; // optional CO2 add-on (tenant flag `co2`)
 }
 
 export interface Branding {
