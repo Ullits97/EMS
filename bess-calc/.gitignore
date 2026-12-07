@@ -18,3 +18,6 @@ widget/dist/*
 
 # Built static demo (python standalone/build.py) — regenerated, never committed.
 standalone/dist/
+
+# Tenant settings page: backups of edited tenant files (local runtime state).
+api/tenants/.backups/

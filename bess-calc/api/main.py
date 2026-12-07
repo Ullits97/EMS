@@ -900,6 +900,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # GDPR hook: lead export / erasure (same X-Leads-Key guard)
     app.include_router(build_gdpr_router(require_leads_key))
 
+    # tenant-settings-ui hook: installer settings page (writes need BESSCALC_TENANT_EDIT=1)
+    from .tenant_settings import install_tenant_settings
+
+    install_tenant_settings(app, require_leads_key)
+
     # embed-options hook (opt-in; iframe page, resizer, snippet generator)
     from .embed import router as embed_router
 

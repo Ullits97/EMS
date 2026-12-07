@@ -719,3 +719,45 @@ nothing changes for tenants/requests that don't ask for it.
 - Benchmark: `PYTHONPATH=engine/src python engine/tests/bench_optimal.py`.
 - Cost: adds ~2 s per request on a loaded 4-core machine (4 exact years +
   perfect-foresight reference; other years interpolated). No new dependencies.
+
+## Optional: installer tenant settings page
+
+A self-service settings page in the installer admin, at `/admin/settings`
+(linked as "Indstillinger" from the leads inbox, same tenant id + leads key
+login). The installer can edit their own tenant: company name, primary colour
+and logo URL (with a live branding preview), the battery product list and
+prices (technical fields of existing products are kept, new ones get the
+standard defaults), and each optional widget feature (size comparison, day
+view, flex alternatives, financing, Eloverblik upload, grid services,
+capacity tariff, optimised dispatch, analytics) with a short Danish
+explanation. The page also shows the real calculator (`/embed/<id>`) as it
+looks with the saved configuration.
+
+- **Off for writing by default:** without `BESSCALC_TENANT_EDIT=1` the page is
+  read-only and `PUT` answers 403. `PUT ...?dry_run=true` (validate only) works
+  in both modes.
+- **API:** `GET /api/v1/tenants/<id>/settings` and
+  `PUT /api/v1/tenants/<id>/settings` (header `X-Leads-Key`, same guard and
+  lockout as the leads endpoints). The PUT must send the `version` it loaded
+  (409 if the file changed meanwhile).
+- **Save:** merges only the editable keys into the YAML (leads keys, GDPR,
+  embed origins etc. are untouched), validates with `TenantConfig` and, in a
+  repo checkout, with `tools/tenant_schema.py` (errors block with 422,
+  warnings are shown), copies the previous file to
+  `api/tenants/.backups/<id>-<UTC>.yaml` (last 20 kept), writes atomically
+  (temp file + fsync + rename) and drops the tenant caches. With editing on,
+  every worker process re-checks tenant file mtimes per request, so saves are
+  seen by all workers.
+- **Caveats:** YAML comments in an edited file are lost (the backup keeps
+  them). In Docker, mount `api/tenants` as a volume or edits vanish on
+  redeploy; the image has no `tools/`, so only `TenantConfig` validation runs.
+  The calculator preview needs `/widget.js` (demo mode) or
+  `BESSCALC_EMBED_WIDGET_URL`.
+
+```bash
+export BESSCALC_LEADS_KEY_DEMO=demo-leads-key-123456 BESSCALC_TENANT_EDIT=1
+uvicorn api.main:app --port 8000   # http://localhost:8000/admin/settings
+```
+
+Code: `api/tenant_settings.py`, `api/static/tenant-settings.html`;
+tests: `api/tests/test_tenant_settings.py`.
