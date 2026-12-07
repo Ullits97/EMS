@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_serializer
 
 from . import ENGINE_VERSION
 
@@ -54,6 +54,20 @@ class PVSpec(BaseModel):
     price_dkk_installed: float | None = Field(
         default=None, gt=0, description="Installed price incl. VAT [DKK], optional"
     )
+    # --- existing-solar hook (see pv_ownership.py) ---
+    ownership: Literal["existing", "considering"] | None = Field(
+        default=None,
+        description="'existing': panels already owned (price ignored, no PV/package case); "
+        "'considering' or omitted: PV price counts where a package is shown",
+    )
+
+    @model_serializer(mode="wrap")
+    def _omit_unset_ownership(self, handler):  # keeps old responses byte-identical
+        data = handler(self)
+        if self.ownership is None and isinstance(data, dict):
+            data.pop("ownership", None)
+        return data
+    # --- end existing-solar hook ---
 
 
 class ConsumptionSpec(BaseModel):

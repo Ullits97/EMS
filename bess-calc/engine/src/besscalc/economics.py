@@ -19,6 +19,7 @@ from .models import (
     SimulationResult,
     StrategyEconomics,
 )
+from .pv_ownership import EXISTING_PV_ASSUMPTION_DA, pv_is_existing
 from .simulate import LifetimeRaw, YearRun, make_strategies, simulate_lifetime
 
 
@@ -123,6 +124,8 @@ def _pv_economics(request: SimulationRequest, raw: LifetimeRaw) -> PVEconomics |
     """Standalone PV-only business case vs. no system at all (no battery)."""
     if request.pv is None or request.pv.price_dkk_installed is None:
         return None
+    if pv_is_existing(request):  # existing-solar: PV cost is sunk
+        return None
     horizon = request.battery.lifetime_years
     rate = request.scenario.discount_rate
     price = request.pv.price_dkk_installed
@@ -153,6 +156,8 @@ def _package_economics(
     """Combined PV+battery investment vs. no system at all. Interval, because
     it includes the battery's dispatch strategy (price_optimized)."""
     if request.pv is None or request.pv.price_dkk_installed is None:
+        return None
+    if pv_is_existing(request):  # existing-solar: no PV+battery package
         return None
     horizon = request.battery.lifetime_years
     rate = request.scenario.discount_rate
@@ -216,7 +221,9 @@ def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]
         f"Nutidsværdi (NPV) beregnet med {request.scenario.discount_rate * 100:.1f}% "
         "diskonteringsrente.",
     ]
-    if request.pv and request.pv.price_dkk_installed:
+    if pv_is_existing(request):  # existing-solar hook
+        assumptions.append(EXISTING_PV_ASSUMPTION_DA)
+    elif request.pv and request.pv.price_dkk_installed:
         assumptions.append(
             "Solceller alene og den samlede pakke (solceller + batteri): tilbagebetalingstid "
             f"og nutidsværdi beregnes over samme horisont ({request.battery.lifetime_years} år) "
