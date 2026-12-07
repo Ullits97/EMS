@@ -117,7 +117,8 @@ def main() -> None:
     rows = []
     for name, req in reqs.items():
         t = time.perf_counter()
-        res, rep = run_simulation_optimal(req)
+        res = run_simulation_optimal(req)
+        rep = res.optimal_dispatch
         dt = time.perf_counter() - t
         s = res.strategies
         rows.append(
