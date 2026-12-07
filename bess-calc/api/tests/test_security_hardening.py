@@ -143,3 +143,25 @@ def test_s4_key_rotation_revokes_tokens(advanced_tenant, monkeypatch):
     unbound = installer.issue_token(TENANT).token
     resp = client.post("/api/v1/simulate", json=body, headers={"X-Installer-Token": unbound})
     assert resp.status_code == 403
+
+
+# --- S5: Content-Security-Policy on the admin inbox ---------------------------
+
+
+def test_s5_admin_page_has_strict_csp_matching_its_inline_script():
+    import base64
+    import hashlib
+    import re
+
+    resp = TestClient(create_app(Settings())).get("/admin")
+    assert resp.status_code == 200
+    csp = resp.headers["content-security-policy"]
+    assert "default-src 'none'" in csp
+    assert "frame-ancestors 'none'" in csp
+    assert "connect-src 'self'" in csp
+    assert "unsafe-inline" not in csp.split("script-src")[1].split(";")[0]
+    scripts = re.findall(r"<script>(.*?)</script>", resp.text, re.S)
+    assert scripts
+    for body in scripts:
+        digest = base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()
+        assert f"'sha256-{digest}'" in csp

@@ -82,6 +82,7 @@ from .leads import (
 from .financing_config import FinancingOffer, financing_offer  # financing hook
 from .gdpr import GdprLeadCreate, GdprPublic, check_consent, gdpr_public, record_consent  # GDPR
 from .gdpr_routes import build_gdpr_router  # GDPR
+from .hardening import static_page_csp  # security hook
 from .installer import TOKEN_HEADER, install_advanced_mode, require_installer  # advanced-mode hook
 from .notifications import send_lead_notification
 from .optimal import OPTIMAL_NOT_ENABLED, run_optimal, wants_optimal  # optimal-dispatch hook
@@ -878,6 +879,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "X-Frame-Options": "DENY",
                 "Referrer-Policy": "no-referrer",
                 "X-Content-Type-Options": "nosniff",
+                "Content-Security-Policy": static_page_csp(ADMIN_HTML),  # security hook
             },
         )
 
