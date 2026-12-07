@@ -1,0 +1,337 @@
+/* Advanced (installer) mode styles. Scoped under .bc-root; separate from
+   styles.css so the consumer stylesheet is untouched. */
+
+/* While the Avanceret panel is visible, hide the consumer content (every
+   direct child except the header and advanced-mode elements). Browsers
+   without :has() show both, stacked — still usable. */
+.bc-root:has(> .bc-adv-panel:not([hidden])) > :not(.bc-header):not(.bc-adv-keep) {
+  display: none !important;
+}
+
+.bc-root .bc-adv-panel[hidden] {
+  display: none;
+}
+
+.bc-adv-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  border-bottom: 1px solid var(--bc-border);
+  margin: 0 0 16px;
+}
+
+.bc-adv-tab {
+  background: none;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--bc-text-2);
+  cursor: pointer;
+  margin-bottom: -1px;
+  min-height: 40px;
+}
+
+.bc-adv-tab.is-active {
+  color: var(--bc-primary);
+  background: var(--bc-surface);
+  border-color: var(--bc-border);
+}
+
+.bc-adv-tab:focus-visible,
+.bc-adv-link:focus-visible,
+.bc-adv-reset:focus-visible,
+.bc-adv-tool:focus-visible,
+.bc-adv-section > summary:focus-visible {
+  outline: 2px solid var(--bc-primary);
+  outline-offset: 2px;
+}
+
+.bc-adv-logout {
+  margin-left: auto;
+  align-self: center;
+}
+
+.bc-adv-link-wrap {
+  margin-top: 14px;
+  text-align: right;
+}
+
+.bc-adv-link {
+  background: none;
+  border: none;
+  padding: 4px 0;
+  font-size: 12px;
+  color: var(--bc-text-2);
+  text-decoration: underline;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.bc-adv-prompt {
+  border: 1px solid var(--bc-border);
+  border-radius: 10px;
+  padding: 12px;
+  margin: 0 0 16px;
+  background: #f7f7f4;
+}
+
+.bc-adv-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bc-adv-input-row .bc-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.bc-adv-prompt-btn {
+  width: auto;
+  margin: 0;
+  padding: 10px 16px;
+}
+
+.bc-adv-unit {
+  font-size: 13px;
+  color: var(--bc-text-2);
+  white-space: nowrap;
+  min-width: 2.5em;
+}
+
+.bc-adv-hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--bc-text-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.bc-adv-help {
+  flex-basis: 100%;
+}
+
+.bc-adv-reset {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 12px;
+  color: var(--bc-primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.bc-adv-error {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+.bc-adv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.bc-adv-tool {
+  background: var(--bc-surface);
+  border: 1px solid var(--bc-border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--bc-text);
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.bc-adv-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bc-adv-notice {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.bc-adv-section {
+  border: 1px solid var(--bc-border);
+  border-radius: 10px;
+  padding: 0 12px;
+}
+
+.bc-adv-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--bc-primary);
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.bc-adv-section[open] > summary {
+  border-bottom: 1px solid var(--bc-border);
+  margin-bottom: 12px;
+}
+
+.bc-adv-section[open] {
+  padding-bottom: 12px;
+}
+
+.bc-adv-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--bc-primary);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.bc-adv-badge--error {
+  color: var(--bc-critical);
+}
+
+.bc-adv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+
+@media (max-width: 480px) {
+  .bc-adv-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.bc-adv-field.is-changed .bc-label::after {
+  content: " ●";
+  color: var(--bc-primary);
+  font-size: 10px;
+  vertical-align: middle;
+}
+
+.bc-adv-field.has-error .bc-input {
+  border-color: var(--bc-critical);
+}
+
+.bc-adv-field--bool {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bc-adv-field .bc-input:disabled {
+  background: #f2f2ee;
+  color: var(--bc-text-2);
+}
+
+.bc-adv-quote {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bc-adv-quote-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-top: 1px solid var(--bc-border);
+  padding-top: 10px;
+  font-size: 15px;
+}
+
+.bc-adv-quote-total strong {
+  font-size: 20px;
+  color: var(--bc-primary);
+}
+
+.bc-adv-margin {
+  margin: 0;
+  font-size: 12px;
+  color: var(--bc-warning);
+}
+
+.bc-adv-table caption.bc-adv-caption {
+  text-align: left;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 0 0 6px;
+  color: var(--bc-text-2);
+}
+
+.bc-adv-table th[scope="row"] {
+  font-weight: 600;
+  width: 45%;
+}
+
+.bc-adv-table .bc-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bc-adv-total-row td {
+  font-weight: 700;
+  border-top: 2px solid var(--bc-border);
+}
+
+.bc-adv-margin-row td {
+  color: var(--bc-warning);
+  font-size: 13px;
+}
+
+.bc-adv-stat-small {
+  font-size: 16px;
+}
+
+.bc-adv-customer-toggle {
+  font-size: 13px;
+}
+
+.bc-adv-result .bc-result > .bc-result-actions {
+  display: none;
+}
+
+@media print {
+  .bc-adv-tabs,
+  .bc-adv-toolbar,
+  .bc-adv-link-wrap,
+  .bc-adv-customer-toggle {
+    display: none !important;
+  }
+}
+
+.bc-root .bc-adv-table {
+  table-layout: fixed;
+}
+
+.bc-root .bc-adv-table th,
+.bc-root .bc-adv-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+.bc-root .bc-adv-table td.bc-num {
+  text-align: right;
+  overflow-wrap: normal;
+}
+
+.bc-adv-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
