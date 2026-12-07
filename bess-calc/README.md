@@ -679,11 +679,12 @@ economics parameters and a quote builder. `/api/v1/simulate` accepts the
 optional `request.advanced` block only with a valid `X-Installer-Token`
 (403 otherwise; the same holds for `/sensitivity`, `/simulate/batch` and
 lead submission); without the block, outputs are byte-identical. The committed
-demo tenant has the mode off; for a local try, add the block with
-`key_env: "BESSCALC_DEMO_INSTALLER_KEY"` to a tenant file, then:
+demo tenant has the mode on (`key_env: "BESSCALC_DEMO_INSTALLER_KEY"`), but it
+stays unavailable until the server sets both env vars (each at least 16
+characters); no key is committed. For a local try:
 
 ```bash
-export BESSCALC_INSTALLER_SECRET=local-demo-secret BESSCALC_DEMO_INSTALLER_KEY=demo-installer-1234
+export BESSCALC_INSTALLER_SECRET=local-demo-secret-123 BESSCALC_DEMO_INSTALLER_KEY=demo-installer-1234
 uvicorn api.main:app --port 8000   # http://localhost:8000/demo?installer=1
 ```
 

@@ -98,3 +98,11 @@ pv_products:
   - name: "Stort anlæg"
     kwp: 9.0
     price_dkk_installed: 78000
+
+# Internal — installer ("Avanceret") mode, on in the demo. Never exposed via
+# GET /catalog. Still inactive unless the server sets BESSCALC_INSTALLER_SECRET
+# and BESSCALC_DEMO_INSTALLER_KEY (each >= 16 chars); no key is committed.
+# Production tenants: prefer key_sha256. See docs/advanced-mode.md.
+advanced_mode:
+  enabled: true
+  key_env: "BESSCALC_DEMO_INSTALLER_KEY"

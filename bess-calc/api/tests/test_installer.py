@@ -61,10 +61,11 @@ def advanced_body(advanced: dict | None = None) -> dict:
 @pytest.fixture(autouse=True)
 def configured(tmp_path, monkeypatch):
     """A scratch tenant dir: the demo tenant plus `installerdemo` (= demo with
-    advanced mode on). The committed demo tenant has advanced mode off."""
+    advanced mode on). The committed demo tenant has advanced mode on too."""
     demo = (tenant_config.tenants_dir() / "demo.yaml").read_text(encoding="utf-8")
     (tmp_path / "demo.yaml").write_text(demo, encoding="utf-8")
-    (tmp_path / f"{TENANT}.yaml").write_text(demo + ADVANCED_BLOCK, encoding="utf-8")
+    extra = "" if "\nadvanced_mode:" in demo else ADVANCED_BLOCK
+    (tmp_path / f"{TENANT}.yaml").write_text(demo + extra, encoding="utf-8")
     monkeypatch.setenv("BESSCALC_TENANTS_DIR", str(tmp_path))
     monkeypatch.setenv(installer.SECRET_ENV, SECRET)
     monkeypatch.setenv("BESSCALC_DEMO_INSTALLER_KEY", DEMO_KEY)
@@ -86,8 +87,8 @@ def test_status_reports_enabled_and_available():
     assert body == {"enabled": True, "available": True, "message": None}
 
 
-def test_demo_tenant_has_advanced_mode_off():
-    assert client.get("/api/v1/tenants/demo/installer").json()["enabled"] is False
+def test_demo_tenant_has_advanced_mode_on():
+    assert client.get("/api/v1/tenants/demo/installer").json()["enabled"] is True
 
 
 def test_status_without_secret_is_disabled_with_message(monkeypatch):
