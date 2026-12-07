@@ -26,6 +26,7 @@ import { SystemComparisonTable } from "./SystemComparisonTable";
 import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
+import { WarrantyCheckCard } from "./WarrantyCheckCard"; // optional warranty check
 
 interface Alternative {
   product: BatterySpec;
@@ -299,6 +300,14 @@ export function ResultStep({
           </tbody>
         </table>
       </div>
+
+      {/* optional warranty check (tenant flag warranty_check) */}
+      {result.warranty ? (
+        <>
+          <h3 className="bc-section-title">Batteriets brug og garantien</h3>
+          <WarrantyCheckCard warranty={result.warranty} />
+        </>
+      ) : null}
 
       <details className="bc-details">
         <summary>Dine indtastninger</summary>

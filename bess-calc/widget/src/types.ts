@@ -1,4 +1,5 @@
 // Mirrors the engine's pydantic models (engine/src/besscalc/models.py).
+import type { WarrantyCheck } from "./warranty"; // optional warranty check
 
 export interface BatterySpec {
   name: string;
@@ -81,6 +82,7 @@ export interface SimulationResult {
   cost_without_pv_dkk_year1: number;
   pv_economics: PVEconomics | null;
   package_economics: PackageEconomics | null;
+  warranty?: WarrantyCheck | null; // optional warranty check (tenant flag)
 }
 
 export interface Branding {
