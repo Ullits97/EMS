@@ -14,13 +14,11 @@ export class ApiClient {
     return resp.json();
   }
 
-  async simulate(request: SimulationRequest, strategies?: string[]): Promise<SimulationResult> {
+  async simulate(request: SimulationRequest): Promise<SimulationResult> {
     const resp = await fetch(`${this.baseUrl}/api/v1/simulate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(
-        strategies ? { tenant_id: this.tenantId, request, strategies } : { tenant_id: this.tenantId, request },
-      ),
+      body: JSON.stringify({ tenant_id: this.tenantId, request }),
     });
     if (!resp.ok) throw new Error(`Beregningen fejlede (${resp.status})`);
     return resp.json();

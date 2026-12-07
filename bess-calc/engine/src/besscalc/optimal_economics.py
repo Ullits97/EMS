@@ -26,7 +26,8 @@ from pydantic import BaseModel, Field
 from .components.battery import Battery
 from .components.consumption import consumption_series
 from .components.pv import pv_generation
-from .data import STEP_HOURS, load_defaults, load_spot
+from . import economics
+from .data import STEP_HOURS, _load_yaml, load_defaults, load_spot
 from .dispatch.optimal import (
     LABEL_DA,
     NAME,
@@ -71,7 +72,7 @@ class OptimalLifetime:
 
 
 def load_optimal_config(overrides: dict | None = None) -> OptimalConfig:
-    cfg = dict(load_defaults().get("optimal_dispatch", {}) or {})
+    cfg = dict(_load_yaml("optimal_dispatch.yaml") or {})
     cfg.update(overrides or {})
     return OptimalConfig.from_dict(cfg)
 
@@ -228,7 +229,10 @@ def run_simulation_optimal(
     t0 = time.perf_counter()
     cfg = load_optimal_config(overrides)
     raw = simulate_lifetime(request)
-    result = run_simulation(request, raw)
+    # Reuse the A/B lifetime run: `build_result(request, raw)` where the
+    # pipeline offers it (combined branches), else the run_simulation hook.
+    build = getattr(economics, "build_result", None)
+    result = build(request, raw) if build else run_simulation(request, raw)
     a_years = raw.years["self_consumption"]
     b_years = raw.years["price_optimized"]
     opt = simulate_optimal_lifetime(request, cfg)

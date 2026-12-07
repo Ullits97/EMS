@@ -26,7 +26,6 @@ import { SystemComparisonTable } from "./SystemComparisonTable";
 import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
-import { OptimalDispatchCard } from "./OptimalDispatchCard";
 
 interface Alternative {
   product: BatterySpec;
@@ -300,10 +299,6 @@ export function ResultStep({
           </tbody>
         </table>
       </div>
-
-      {result.optimal_dispatch && result.strategies.optimal ? (
-        <OptimalDispatchCard result={result} lifetime={lifetime} />
-      ) : null}
 
       <details className="bc-details">
         <summary>Dine indtastninger</summary>

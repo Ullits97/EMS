@@ -59,7 +59,7 @@ _EPS = 1e-9
 
 @dataclass(frozen=True)
 class OptimalConfig:
-    """Tuning of strategy C. Defaults live in config/defaults.yaml (optimal_dispatch)."""
+    """Tuning of strategy C. Defaults live in config/optimal_dispatch.yaml."""
 
     soc_levels: int = 121  # DP grid nodes over the usable SoC window
     wear_cost_dkk_kwh: float = 0.05  # degradation penalty per kWh discharged (bus side)

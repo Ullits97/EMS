@@ -117,7 +117,7 @@ nothing changes for tenants/requests that don't ask for it.
   share, cycles).
 - Engine: `besscalc.optimal_economics.run_simulation_optimal(request)`.
   Tuning (realism factor 0.95, wear cost, forecast error, SoC grid) lives in
-  `engine/src/besscalc/config/defaults.yaml` under `optimal_dispatch`.
+  `engine/src/besscalc/config/optimal_dispatch.yaml`.
 - Benchmark: `PYTHONPATH=engine/src python engine/tests/bench_optimal.py`.
 - Cost: adds ~2 s per request on a loaded 4-core machine (4 exact years +
   perfect-foresight reference; other years interpolated). No new dependencies.
