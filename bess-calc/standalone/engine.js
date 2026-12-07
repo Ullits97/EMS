@@ -38,9 +38,14 @@
       return Object.prototype.hasOwnProperty.call(tl, String(year)) ? tl[String(year)] : tl["default"];
     }
 
+    function energinetForYear(year) {
+      const tl = manifest.energinet_flat;
+      return Object.prototype.hasOwnProperty.call(tl, String(year)) ? tl[String(year)] : tl["default"];
+    }
+
     function buildPrices(spot, site, scenario, year) {
       const rates = manifest.dso_rates[site.dso];
-      const gridFlat = manifest.energinet_flat + elafgiftForYear(scenario, year);
+      const gridFlat = energinetForYear(year) + elafgiftForYear(scenario, year);
       const fee = manifest.feed_in_fees;
       const buy = new Float64Array(n), sell = new Float64Array(n);
       const spotC = new Float64Array(n), ttc = new Float64Array(n);
@@ -223,6 +228,7 @@
       const scenario = req.scenario.tax_scenario;
       const y1 = buildPrices(spot, req.site, scenario, startYear);
       const elafY1 = elafgiftForYear(scenario, startYear);
+      const energinetY1 = energinetForYear(startYear);
       const strategies = {
         self_consumption: planSelfConsumption,
         price_optimized: makePriceOptimized(req.battery.roundtrip_efficiency),
@@ -235,7 +241,8 @@
       const noPvYears = [];
       const zeros = new Float64Array(n);
       for (let off = 0; off < req.battery.lifetime_years; off++) {
-        const delta = (elafgiftForYear(scenario, startYear + off) - elafY1) * vat;
+        const delta = ((elafgiftForYear(scenario, startYear + off) - elafY1)
+          + (energinetForYear(startYear + off) - energinetY1)) * vat;
         const prices = delta === 0 ? y1 : {
           buy: y1.buy.map((v) => v + delta), sell: y1.sell, spotC: y1.spotC,
           ttc: y1.ttc.map((v) => v + delta),

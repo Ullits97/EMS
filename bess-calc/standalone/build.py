@@ -79,7 +79,10 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
         },
         "dso_names": {d: c.get("display_name", d) for d, c in tariffs["dsos"].items()},
         "tariff_meta": tariffs.get("meta", {}),
-        "energinet_flat": prices.energinet_flat(),
+        "energinet_flat": {  # year-indexed like elafgift ("default" = other years)
+            str(year): sum(prices._for_year(v, year) for v in tariffs["energinet"].values())
+            for year in _energinet_years(tariffs["energinet"])
+        },
         "vat_rate": taxes["vat_rate"],
         "feed_in_fees": prices.feed_in_fees(),
         "elafgift": {
@@ -98,6 +101,12 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
     packed = {"encoding": "base64-float64le", "data": base64.b64encode(blob).decode("ascii")}
     (out / "reference-data.json").write_text(json.dumps(packed), encoding="utf-8")
     return manifest
+
+
+def _energinet_years(cfg: dict) -> list:
+    """Explicit years of the year-indexed Energinet tariffs, plus "default"."""
+    years = {y for v in cfg.values() if isinstance(v, dict) for y in v if y != "default"}
+    return [*sorted(years), "default"]
 
 
 def build(out: Path, tenant_id: str = "demo") -> Path:
