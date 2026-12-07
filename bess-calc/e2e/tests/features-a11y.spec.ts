@@ -35,7 +35,7 @@ test("features off: plain tenant shows no optional sections", async ({ page, lan
       "tenant_id",
     ].sort(),
   );
-  expect(catalog.languages).toEqual([]);
+  expect(catalog.languages).toEqual(["da"]); // one language: no toggle
   const installer = await (await request.get("/api/v1/tenants/e2e-plain/installer")).json();
   expect(installer.enabled).toBe(false);
 
