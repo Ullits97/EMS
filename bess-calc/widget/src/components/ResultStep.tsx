@@ -35,6 +35,8 @@ import { SavingsChart } from "./SavingsChart";
 import { ResultShareActions } from "./ResultShareActions";
 import type { InputValues } from "./InputStep";
 import type { GdprPublic, LeadConsent } from "../gdprTypes"; // GDPR
+import { FinancingSection } from "./FinancingSection"; // financing hook
+import type { FinancingOffer } from "../financingTypes"; // financing hook
 
 interface Alternative {
   product: BatterySpec;
@@ -57,6 +59,8 @@ interface Props {
   onSubmitLead: (contact: LeadContact, consent?: LeadConsent) => Promise<void>;
   onBack: () => void;
   gdpr?: GdprPublic; // GDPR
+  financingOffer?: FinancingOffer; // financing hook
+  onSimulate?: (request: SimulationResult["input_echo"]) => Promise<SimulationResult>; // financing hook
 }
 
 const DSO_LABELS: Record<string, string> = {
@@ -91,6 +95,8 @@ export function ResultStep({
   onSubmitLead,
   onBack,
   gdpr,
+  financingOffer, // financing hook
+  onSimulate, // financing hook
 }: Props) {
   const t = useT();
   const strategyB = result.strategies.price_optimized;
@@ -233,6 +239,10 @@ export function ResultStep({
             lifetimeYears={lifetime}
           />
         </>
+      ) : null}
+
+      {financingOffer && onSimulate ? ( // financing hook
+        <FinancingSection offer={financingOffer} result={result} simulate={onSimulate} />
       ) : null}
 
       <h3 className="bc-section-title">{t.secStrategies}</h3>

@@ -1,6 +1,7 @@
 // Mirrors the engine's pydantic models (engine/src/besscalc/models.py).
 
 import type { GdprPublic } from "./gdprTypes"; // GDPR
+import type { FinancingOffer, FinancingResult, FinancingSpec } from "./financingTypes"; // financing hook
 
 export interface BatterySpec {
   name: string;
@@ -36,6 +37,7 @@ export interface SimulationRequest {
   consumption: ConsumptionSpec;
   site: { price_area: "DK1" | "DK2"; dso: string; dso_display_name?: string | null };
   scenario: { tax_scenario: string };
+  financing?: FinancingSpec; // financing hook (optional)
 }
 
 export interface SavingsBreakdown {
@@ -145,6 +147,7 @@ export interface SimulationResult {
   cost_without_pv_dkk_year1: number;
   pv_economics: PVEconomics | null;
   package_economics: PackageEconomics | null;
+  financing?: FinancingResult; // financing hook (only when requested)
   sensitivity?: SensitivityAnalysis | null;
   evening_peak_kw: number;
   sizing_hints: string[];
@@ -176,6 +179,7 @@ export interface TenantCatalog {
   default_language?: string; // "da" | "en"; older APIs omit it
   languages?: string[]; // >1 entry: widget shows a language toggle
   gdpr?: GdprPublic; // GDPR: only present when the tenant configures it
+  financing?: FinancingOffer; // financing hook (only when the tenant offers it)
 }
 
 export interface LeadContact {

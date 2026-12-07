@@ -16,6 +16,7 @@ from __future__ import annotations
 from .components.consumption import has_ev, load_split
 from .data import load_defaults, load_reference_meta, load_tariffs, load_taxes
 from .degradation import EOL_SOH, SOH_FLOOR, AgingPath, end_of_life_year
+from .financing import compute_financing  # financing hook
 from .models import (
     DegradationSummary,
     PackageEconomics,
@@ -439,4 +440,5 @@ def build_result(
         package_economics=_package_economics(request, raw, b_headline, b_years),
         evening_peak_kw=raw.evening_peak_kw,
         sizing_hints=sizing_hints(request, raw, language),
+        financing=compute_financing(request, raw, b_headline, b_years, language),  # financing hook
     )

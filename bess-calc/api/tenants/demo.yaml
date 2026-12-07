@@ -39,6 +39,18 @@ allowed_origins: []
 #   require_consent: true
 #   retention_days: 365
 
+# Optional financing view (see api/financing_config.py). Public: exposed via
+# GET /catalog when offered is true. Example figures, not a real offer.
+financing:
+  offered: true
+  default_interest_rate_pct: 6.95
+  terms_years: [5, 10, 15]
+  default_term_years: 10
+  default_down_payment_pct: 0
+  establishment_fee_dkk: 1500
+  partner_name: "Demo Finans A/S"
+  partner_text_da: "Finansiering formidles af Demo Finans A/S og kræver kreditgodkendelse."
+
 products:
   - name: "Kompakt 5 kWh"
     capacity_kwh: 5.0

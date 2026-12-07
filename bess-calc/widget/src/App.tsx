@@ -431,6 +431,8 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
           inputValues={lastValues}
           leadsEnabled={catalog.leads_enabled}
           gdpr={catalog.gdpr} // GDPR
+          financingOffer={catalog.financing} // financing hook
+          onSimulate={(request) => client.simulate(request, false, lang)} // financing hook
           onSubmitLead={async (contact, consent) => {
             await client.submitLead(contact, phase.result.input_echo, phase.result, consent);
             funnel.track("lead_submitted");

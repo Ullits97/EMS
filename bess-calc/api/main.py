@@ -69,6 +69,7 @@ from .leads import (
     list_leads,
     update_lead,
 )
+from .financing_config import FinancingOffer, financing_offer  # financing hook
 from .gdpr import GdprLeadCreate, GdprPublic, check_consent, gdpr_public, record_consent  # GDPR
 from .gdpr_routes import build_gdpr_router  # GDPR
 from .notifications import send_lead_notification
@@ -386,6 +387,7 @@ class TenantCatalog(BaseModel):
     # feature off is byte-identical to the base response.
     analytics: bool | None = None  # observability hook
     gdpr: GdprPublic | None = None  # GDPR hook: consent checkbox settings
+    financing: FinancingOffer | None = None  # financing hook: only when offered
 
     @model_serializer(mode="wrap")
     def _omit_features_unless_on(self, handler):
@@ -400,6 +402,7 @@ class TenantCatalog(BaseModel):
 OPTIONAL_CATALOG_FEATURES: tuple[str, ...] = (
     "analytics",  # observability hook
     "gdpr",  # GDPR hook
+    "financing",  # financing hook
 )
 
 
@@ -643,6 +646,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             leads_enabled=cfg.leads_enabled,
             analytics=cfg.analytics or None,  # observability hook
             gdpr=gdpr_public(cfg),  # GDPR hook
+            financing=financing_offer(cfg),  # financing hook
             default_language=cfg.default_language,
             languages=cfg.ui_languages,
         )

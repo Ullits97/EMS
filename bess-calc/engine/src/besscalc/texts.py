@@ -167,6 +167,23 @@ TEXTS: dict[str, dict[str, str]] = {
             "og nutidsværdi beregnes over samme horisont ({years} år) "
             "og diskonteringsrente som batteriet, uden separat levetid for solcelleanlægget."
         ),
+        # financing hook (besscalc/financing.py notes; also kept as notes_da)
+        "fin_note_offer": (
+            "Illustrativt eksempel — ikke et kredittilbud. Den endelige pris, rente og ÅOP "
+            "afhænger af långivers kreditvurdering og vilkår."
+        ),
+        "fin_note_terms": (
+            "Fast debitorrente {rate} % p.a. med månedlige ydelser i {months} måneder; "
+            "etableringsgebyr {fee} kr. lægges til lånet."
+        ),
+        "fin_note_aaop": (
+            "ÅOP er beregnet ud fra lånebeløb, rente og gebyrer i eksemplet; øvrige "
+            "omkostninger (fx tinglysning eller forsikring) er ikke medregnet."
+        ),
+        "fin_note_savings": (
+            "Besparelsen er den samme beregnede (vejledende) besparelse som ovenfor og er ikke "
+            "garanteret; ydelsen på lånet skal betales uanset den faktiske besparelse."
+        ),
     },
     "en": {
         "disclaimer": (
@@ -323,6 +340,22 @@ TEXTS: dict[str, dict[str, str]] = {
             "Solar PV alone and the combined package (solar PV + battery): payback time "
             "and net present value are calculated over the same horizon ({years} years) "
             "and discount rate as the battery, without a separate lifetime for the PV system."
+        ),
+        "fin_note_offer": (
+            "Illustrative example — not a credit offer. The final price, interest rate and APR "
+            "depend on the lender's credit assessment and terms."
+        ),
+        "fin_note_terms": (
+            "Fixed borrowing rate {rate} % p.a. with monthly payments over {months} months; "
+            "an establishment fee of DKK {fee} is added to the loan."
+        ),
+        "fin_note_aaop": (
+            "The APR is calculated from the loan amount, interest and fees in the example; "
+            "other costs (e.g. registration or insurance) are not included."
+        ),
+        "fin_note_savings": (
+            "The savings are the same calculated (indicative) savings as above and are not "
+            "guaranteed; the loan payments are due regardless of the actual savings."
         ),
     },
 }

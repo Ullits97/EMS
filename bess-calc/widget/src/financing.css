@@ -1,0 +1,131 @@
+/* Optional financing section (FinancingSection.tsx). Scoped under .bc-root. */
+
+.bc-root .bc-fin {
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid var(--bc-border);
+  border-radius: 10px;
+}
+
+.bc-root .bc-fin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.bc-root .bc-fin-head .bc-section-title {
+  margin: 0;
+}
+
+.bc-root .bc-fin-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.bc-root .bc-fin-switch input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--bc-primary);
+}
+
+.bc-root .bc-fin-body {
+  margin-top: 12px;
+}
+
+.bc-root .bc-fin-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.bc-root .bc-fin-submit {
+  padding: 9px 16px;
+  font-size: 14px;
+}
+
+@media (max-width: 520px) {
+  .bc-root .bc-fin-form {
+    grid-template-columns: 1fr 1fr;
+  }
+  .bc-root .bc-fin-submit {
+    grid-column: 1 / -1;
+  }
+}
+
+.bc-root .bc-fin-result {
+  margin-top: 14px;
+}
+
+.bc-root .bc-fin-result--stale {
+  opacity: 0.55;
+}
+
+.bc-root .bc-fin-summary {
+  margin: 0;
+  font-size: 16px;
+}
+
+.bc-root .bc-fin-summary strong {
+  color: var(--bc-primary);
+}
+
+.bc-root .bc-fin-stats {
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+
+.bc-root .bc-fin-example {
+  padding: 10px 12px;
+  background: #f6f6f3;
+  border-left: 3px solid var(--bc-text-2);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.bc-root .bc-fin-example-title {
+  margin: 0 0 6px;
+  font-weight: 700;
+}
+
+.bc-root .bc-fin-dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 16px;
+  margin: 0;
+}
+
+.bc-root .bc-fin-dl dt {
+  color: var(--bc-text-2);
+}
+
+.bc-root .bc-fin-dl dd {
+  margin: 0;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.bc-root .bc-fin-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+.bc-root .bc-fin-notes {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--bc-text-2);
+}
+
+.bc-root .bc-fin-notes li {
+  margin-bottom: 3px;
+}
+
+.bc-root .bc-fin-neg {
+  color: var(--bc-text);
+}

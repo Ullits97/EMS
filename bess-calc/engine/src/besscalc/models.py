@@ -8,9 +8,10 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from . import ENGINE_VERSION
+from .financing import FinancingResult, FinancingSpec, validate_financing  # financing hook
 from .texts import TEXTS
 
 # Hard requirement (SPEC §10): fixed disclaimer, returned in every result.
@@ -118,6 +119,14 @@ class SimulationRequest(BaseModel):
     consumption: ConsumptionSpec
     site: SiteSpec
     scenario: ScenarioConfig = ScenarioConfig()
+    # --- opt-in feature inputs: each is omitted from dumps (input_echo, cache
+    # keys) while None, so requests without them are byte-identical to before.
+    financing: FinancingSpec | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @model_validator(mode="after")
+    def _feature_checks(self) -> SimulationRequest:
+        validate_financing(self)  # financing hook
+        return self
 
 
 class SavingsBreakdown(BaseModel):
@@ -324,3 +333,9 @@ class SimulationResult(BaseModel):
         default_factory=list,
         description="Danish sizing sanity hints (e.g. battery power vs evening peak)",
     )
+    # --- opt-in feature outputs: omitted from the response while None.
+    financing: FinancingResult | None = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="Loan vs. savings view; only set when request.financing is given",
+    )  # financing hook

@@ -27,6 +27,8 @@ from besscalc.models import BatterySpec
 from besscalc.texts import DEFAULT_LANGUAGE, Language
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from .financing_config import FinancingOffer  # financing hook
+
 logger = logging.getLogger("bess-calc.tenants")
 
 TENANTS_DIR = Path(__file__).parent / "tenants"
@@ -173,6 +175,8 @@ class TenantConfig(BaseModel):
     # GDPR hook: consent checkbox / retention (api/gdpr.py) + policy link
     gdpr: GdprConfig | None = None
     privacy_policy_url: str | None = Field(default=None, max_length=2048)
+    # financing hook: public loan-example defaults (api/financing_config.py)
+    financing: FinancingOffer | None = None
 
     @field_validator("allowed_origins")
     @classmethod
