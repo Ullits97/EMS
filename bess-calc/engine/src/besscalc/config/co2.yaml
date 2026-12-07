@@ -1,0 +1,16 @@
+# Optional CO2 estimate (off by default; enabled per tenant with `co2: true`).
+# Only read by besscalc.co2 — the core simulation never touches this file.
+
+# Embodied (manufacturing) emissions of the battery, per kWh nominal capacity.
+# TODO verify: assumption, not a product-specific EPD. Literature range for
+# Li-ion battery production is roughly 60-110 kg CO2e/kWh for cells+pack
+# (IVL Swedish Environmental Research Institute, Emilsson & Dahllöf 2019,
+# report C444: 61-106 kg CO2e/kWh); stationary home systems add enclosure,
+# BMS and power electronics, so 100 kg/kWh is used as a round central value.
+# Tenants can override it with `co2: {embodied_kg_per_kwh: <value>}`, ideally
+# from the manufacturer's EPD.
+embodied_kg_per_kwh: 100.0
+embodied_source_da: >-
+  Skøn: ca. 100 kg CO2e pr. kWh batterikapacitet (litteraturspænd ca. 60-110 kg/kWh
+  for Li-ion-celler og -pakke, IVL-rapport C444, 2019; inverter/kabinet kan komme
+  oveni). Ikke produktspecifikt — brug producentens EPD, hvis den findes.
