@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
-from .components.consumption import _component, load_split
+from .components.consumption import _component, ev_load, load_split
 from .data import STEP_HOURS, _load_yaml
 from .flex_models import FlexAlternativesResult, FlexOption
 from .models import ConsumptionSpec, SimulationRequest, StrategyEconomics
@@ -82,7 +82,7 @@ def split_load_components(spec: ConsumptionSpec, n_steps: int) -> LoadComponents
         return None
     split = load_split(spec)
     base = split.base_kwh * _component("base", n_steps)
-    ev = split.ev_kwh * _component(f"ev_{spec.ev_charging}", n_steps) if split.ev_kwh > 0 else None
+    ev = ev_load(spec, split.ev_kwh, n_steps) if split.ev_kwh > 0 else None
     hp = split.hp_kwh * _component("hp", n_steps) if split.hp_kwh > 0 else None
     total = base + (ev if ev is not None else 0.0) + (hp if hp is not None else 0.0)
     scale = spec.annual_kwh / total.sum()

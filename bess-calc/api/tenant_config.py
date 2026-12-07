@@ -28,6 +28,7 @@ from besscalc.texts import DEFAULT_LANGUAGE, Language
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from .financing_config import FinancingOffer  # financing hook
+from .installer import AdvancedModeConfig  # advanced-mode hook
 
 logger = logging.getLogger("bess-calc.tenants")
 
@@ -190,6 +191,9 @@ class TenantConfig(BaseModel):
     day_view: bool = False
     # flex-alternatives hook: "Billigere alternativer" (price-smart EV/heat pump)
     flex_alternatives: bool = False
+    # advanced-mode hook: installer key for the "Avanceret" tab (api/installer.py);
+    # internal only, never part of GET /catalog
+    advanced_mode: AdvancedModeConfig | None = None
 
     @field_validator("allowed_origins")
     @classmethod

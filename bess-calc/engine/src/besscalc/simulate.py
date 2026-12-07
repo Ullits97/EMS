@@ -281,7 +281,7 @@ def dispatch_year(ctx: DispatchContext, battery: Battery) -> DispatchTrace:
 
     # min(x, ps, cap) == min(min(x, ps), cap): pre-apply the power cap.
     pvs_l = np.minimum(ctx.pvs, ps).tolist()
-    res_l = np.minimum(ctx.res, ps).tolist()
+    res_l = np.minimum(ctx.res, battery.discharge_step_kwh).tolist()  # advanced-mode hook
     pv_cand = ctx.pv_cand_l
     grid_ok = ctx.grid_ok_l
     dis_cand = ctx.dis_cand_l
@@ -666,9 +666,11 @@ def _year_prices(
     year: int,
     spot_factor: float = 1.0,
     tariff_factor: float = 1.0,
+    site_extra: tuple = (),  # advanced-mode hook: see _site_extra
 ) -> PriceSet:
     spot, _, _ = _reference_inputs(price_area, token)
-    site = SiteSpec(price_area=price_area, dso=dso, supplier_markup_dkk_kwh=markup)
+    extra = {k: dict(v) if isinstance(v, tuple) else v for k, v in site_extra}
+    site = SiteSpec(price_area=price_area, dso=dso, supplier_markup_dkk_kwh=markup, **extra)
     p = build_prices(
         spot, site, tax_scenario, year, spot_factor=spot_factor, tariff_factor=tariff_factor
     )
@@ -705,16 +707,45 @@ def _shift_prices(base: PriceSet, delta: float) -> PriceSet:
 
 def _prices_for(price_id: tuple) -> PriceSet:
     site_key, tax_scenario, start_year, mult_y1, year_key = price_id
+    site, extra = site_key[:4], site_key[4:]  # advanced-mode hook: site extras
+    kw = {"site_extra": extra} if extra else {}
     if year_key[0] == "shift":
-        base = _year_prices(*site_key, tax_scenario, start_year, *mult_y1)
+        base = _year_prices(*site, tax_scenario, start_year, *mult_y1, **kw)
         return _shift_prices(base, year_key[1])
     _, year, mult = year_key
-    return _year_prices(*site_key, tax_scenario, year, *mult)
+    return _year_prices(*site, tax_scenario, year, *mult, **kw)
+
+
+def _site_extra(site: SiteSpec) -> tuple:
+    """advanced-mode hook: price-relevant site settings beyond (area, dso,
+    markup), as hashable (field, value) pairs; empty for plain requests."""
+    extra: list[tuple] = []
+    if not site.export_allowed:
+        extra.append(("export_allowed", False))
+    if site.tariff_rates_dkk_kwh:
+        extra.append(("tariff_rates_dkk_kwh", tuple(sorted(site.tariff_rates_dkk_kwh.items()))))
+    return tuple(extra)
+
+
+def _pv_key(pv: PVSpec | None) -> tuple | None:
+    """PV cache key: (kwp, orientation) plus the advanced-mode yield/clip
+    settings when set (plain requests keep the original 2-tuple)."""
+    if pv is None:
+        return None
+    key: tuple = (float(pv.kwp), pv.orientation)
+    if pv.yield_factor is not None or pv.inverter_limit_kw is not None:
+        key = (*key, pv.yield_factor, pv.inverter_limit_kw)  # advanced-mode hook
+    return key
 
 
 @lru_cache(maxsize=32)
 def _pv_load(token: tuple, n: int, pv_key: tuple | None, cons_key: tuple):
-    pv_spec = None if pv_key is None else PVSpec(kwp=pv_key[0], orientation=pv_key[1])
+    pv_spec = None
+    if pv_key is not None:
+        extra = {}
+        if len(pv_key) > 2:  # advanced-mode hook: yield factor / inverter limit
+            extra = {"yield_factor": pv_key[2], "inverter_limit_kw": pv_key[3]}
+        pv_spec = PVSpec(kwp=pv_key[0], orientation=pv_key[1], **extra)
     load = _keyed(cons_key, "load")  # flex-alternatives hook: overriding load
     if load is None:
         load = _frozen(consumption_series(_cons_spec(cons_key), n))
@@ -730,7 +761,7 @@ _KEYED_DATA: OrderedDict[tuple, object] = OrderedDict()
 _KEYED_DATA_MAX = 64
 
 
-def _remember(tag: str, digest: str, data: object) -> tuple:
+def _remember(tag: str, digest: object, data: object) -> tuple:
     key = (tag, digest)
     _KEYED_DATA[key] = data
     _KEYED_DATA.move_to_end(key)
@@ -744,10 +775,25 @@ def _cons_key(spec: ConsumptionSpec, load_override: np.ndarray | None = None) ->
     if spec.consumption_series is not None:  # meter-data hook
         series = tuple(spec.consumption_series)
         key = (*key, _remember("series", series_digest(series), series))
+    advanced = {name: getattr(spec, name) for name in _ADVANCED_CONS_FIELDS}
+    advanced = {k: v for k, v in advanced.items() if v is not None}
+    if advanced:  # advanced-mode hook: explicit EV / heat-pump components
+        items = tuple(sorted(advanced.items()))
+        key = (*key, _remember("adv", items, items))  # hashable as is
     if load_override is not None:  # flex-alternatives hook
         load = _frozen(np.array(load_override, dtype=float))
         key = (*key, _remember("load", series_digest(load), load))
     return key
+
+
+# advanced-mode hook: ConsumptionSpec fields that shape the load
+_ADVANCED_CONS_FIELDS = (
+    "ev_kwh_per_km",
+    "ev_charger_kw",
+    "ev_charge_start_hour",
+    "ev_charge_end_hour",
+    "hp_annual_kwh",
+)
 
 
 def _keyed(cons_key: tuple, tag: str):
@@ -760,12 +806,14 @@ def _keyed(cons_key: tuple, tag: str):
 def _cons_spec(cons_key: tuple) -> ConsumptionSpec:
     annual, profile, ev_charging, ev_km = cons_key[:4]
     series = _keyed(cons_key, "series")  # meter-data hook
+    advanced = _keyed(cons_key, "adv") or ()  # advanced-mode hook
     return ConsumptionSpec(
         annual_kwh=annual,
         profile=profile,
         ev_charging=ev_charging,
         ev_km_per_year=ev_km,
         consumption_series=None if series is None else list(series),
+        **dict(advanced),
     )
 
 
@@ -874,9 +922,10 @@ class LifetimeContext:
             token,
             request.site.dso,
             float(request.site.supplier_markup_dkk_kwh),
+            *_site_extra(request.site),  # advanced-mode hook (empty for plain requests)
         )
         self._mult_y1 = self.multipliers(0)
-        self.pv_key = None if request.pv is None else (float(request.pv.kwp), request.pv.orientation)
+        self.pv_key = _pv_key(request.pv)  # advanced-mode hook: yield/clip in the key
         self.cons_key = _cons_key(request.consumption, load_override)
 
         self.vat = vat_factor()
@@ -896,6 +945,7 @@ class LifetimeContext:
         self._strategy_keys = {s.name: _strategy_key(s) for s in self.strategies}
         self.calendar_rate = bat.calendar_degradation_pct_yr / 100.0
         self.cycle_life = bat.cycle_life
+        self.end_of_life_soh = bat.end_of_life_soh  # advanced-mode hook
 
         self._year_costs: dict[tuple, tuple[float, float]] = {}
         self._traces: dict[tuple, tuple[DispatchTrace, Battery]] = {}
@@ -995,7 +1045,11 @@ class LifetimeContext:
         prices = _prices_for(price_id)
         no_pv_cost, base_cost = self._costs(price_id, prices)
         runs = {
-            s.name: self._run_strategy(s, soh[s.name], price_id, prices, base_cost)
+            s.name: (
+                retired_year(base_cost)  # advanced-mode hook: below end of life
+                if self.end_of_life_soh is not None and soh[s.name] < self.end_of_life_soh
+                else self._run_strategy(s, soh[s.name], price_id, prices, base_cost)
+            )
             for s in self.strategies
         }
         return runs, no_pv_cost
@@ -1009,6 +1063,22 @@ class LifetimeContext:
         battery = Battery(self.request.battery, soh, STEP_HOURS)
         usable = battery.soc_max - battery.soc_min
         return equivalent_full_cycles(run.discharge_kwh / battery.efficiency, usable)
+
+
+def retired_year(baseline_cost_dkk: float) -> YearRun:
+    """advanced-mode hook: a year after end of life (battery idle, no savings)."""
+    return YearRun(
+        cost_dkk=baseline_cost_dkk,
+        baseline_cost_dkk=baseline_cost_dkk,
+        savings_self_consumption_dkk=0.0,
+        savings_arbitrage_dkk=0.0,
+        savings_tariff_avoidance_dkk=0.0,
+        import_kwh=0.0,
+        export_kwh=0.0,
+        charge_kwh=0.0,
+        discharge_kwh=0.0,
+        losses_kwh=0.0,
+    )
 
 
 def simulate_lifetime(

@@ -13,8 +13,9 @@ than assuming the unscaled run is always the upper bound.
 
 from __future__ import annotations
 
-from .components.consumption import has_ev, load_split
-from .data import load_defaults, load_reference_meta, load_tariffs, load_taxes
+from .advanced import with_advanced_mode  # advanced-mode hook
+from .components.consumption import ev_kwh_per_km, has_ev, load_split
+from .data import load_reference_meta, load_tariffs, load_taxes
 from .degradation import EOL_SOH, SOH_FLOOR, AgingPath, end_of_life_year
 from .financing import compute_financing  # financing hook
 from .flex_alternatives import compute_flex_alternatives  # flex-alternatives hook
@@ -106,8 +107,11 @@ def npv(price_dkk: float, annual_savings: list[float], rate: float) -> float:
     return -price_dkk + sum(s / (1.0 + rate) ** (y + 1) for y, s in enumerate(annual_savings))
 
 
-def degradation_summary(path: AgingPath, cycle_life: int) -> DegradationSummary:
-    eol_year = end_of_life_year(path.soh, EOL_SOH)
+def degradation_summary(
+    path: AgingPath, cycle_life: int, eol_soh: float | None = None
+) -> DegradationSummary:
+    eol = EOL_SOH if eol_soh is None else eol_soh  # advanced-mode hook: own threshold
+    eol_year = end_of_life_year(path.soh, eol)
     total_efc = sum(path.efc)
     return DegradationSummary(
         soh_by_year_pct=[round(v * 100.0, 3) for v in path.soh[:-1]],
@@ -118,7 +122,7 @@ def degradation_summary(path: AgingPath, cycle_life: int) -> DegradationSummary:
         cycle_life_used_pct=total_efc / cycle_life * 100.0,
         capacity_loss_calendar_pct=path.calendar_loss * 100.0,
         capacity_loss_cycle_pct=path.cycle_loss * 100.0,
-        end_of_life_threshold_pct=EOL_SOH * 100.0,
+        end_of_life_threshold_pct=eol * 100.0,
         end_of_life_year=eol_year,
         reaches_end_of_life=eol_year is not None,
     )
@@ -161,7 +165,9 @@ def _strategy_economics(
         payback_years_high=payback_years(price, avg_low, horizon),
         npv_dkk=npv_low,
         npv_dkk_high=npv_high,
-        degradation=degradation_summary(aging, request.battery.cycle_life),
+        degradation=degradation_summary(
+            aging, request.battery.cycle_life, request.battery.end_of_life_soh
+        ),
     )
 
 
@@ -285,7 +291,7 @@ def consumption_assumption(
                 "consumption_part_ev",
                 kwh=_kwh(language, split.ev_kwh),
                 km=_kwh(language, split.ev_km_per_year),
-                per_km=format_decimal(language, load_defaults()["consumption"]["ev_kwh_per_km"]),
+                per_km=format_decimal(language, ev_kwh_per_km(spec)),  # advanced-mode hook
                 charging=text(language, f"ev_charging_{spec.ev_charging}"),
             )
         )
@@ -397,6 +403,7 @@ def build_assumptions(
     return meter_data_assumptions(request, assumptions, lang)  # meter-data hook (PV caveat)
 
 
+@with_advanced_mode  # advanced-mode hook: no-op unless request.advanced is set
 @with_grid_services  # grid-services hook: no-op unless request.grid_services is enabled
 def run_simulation(
     request: SimulationRequest, language: str = DEFAULT_LANGUAGE

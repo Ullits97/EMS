@@ -34,8 +34,12 @@ def _parse_hours(spec: str) -> set[int]:
     return hours
 
 
-def _band_rates_by_season(dso: str) -> dict[str, np.ndarray]:
-    """Per-season array of 24 hourly rates (DKK/kWh ex VAT) for a DSO."""
+def _band_rates_by_season(
+    dso: str, overrides: dict[str, float] | None = None
+) -> dict[str, np.ndarray]:
+    """Per-season array of 24 hourly rates (DKK/kWh ex VAT) for a DSO.
+
+    `overrides` (advanced-mode hook) replaces band rates by "<season>_<band>"."""
     cfg = load_tariffs()
     try:
         bands = cfg["dsos"][dso]["bands"]
@@ -49,7 +53,10 @@ def _band_rates_by_season(dso: str) -> dict[str, np.ndarray]:
             if not np.isnan(arr[hour]):
                 raise DataError(f"Overlapping tariff bands for {dso} {band['season']} hour {hour}")
         arr_hours = _parse_hours(band["hours"])
-        arr[list(arr_hours)] = float(band["rate_dkk_kwh"])
+        rate = float(band["rate_dkk_kwh"])
+        if overrides:  # advanced-mode hook
+            rate = float(overrides.get(f"{band['season']}_{band['name']}", rate))
+        arr[list(arr_hours)] = rate
     for season, arr in rates.items():
         if np.isnan(arr).any():
             missing = [h for h in range(24) if np.isnan(arr[h])]
@@ -57,13 +64,15 @@ def _band_rates_by_season(dso: str) -> dict[str, np.ndarray]:
     return rates
 
 
-def dso_tariff_series(index: pd.DatetimeIndex, dso: str) -> np.ndarray:
+def dso_tariff_series(
+    index: pd.DatetimeIndex, dso: str, overrides: dict[str, float] | None = None
+) -> np.ndarray:
     """DSO time-of-use tariff (DKK/kWh ex VAT) resolved per 15-min timestamp.
 
     Uses local (Europe/Copenhagen) hour and month, so DST transitions and
     season boundaries resolve naturally.
     """
-    rates = _band_rates_by_season(dso)
+    rates = _band_rates_by_season(dso, overrides)
     hours = index.hour.to_numpy()
     winter = np.isin(index.month.to_numpy(), list(WINTER_MONTHS))
     return np.where(winter, rates["winter"][hours], rates["summer"][hours])
@@ -117,7 +126,11 @@ def build_prices(
     spot_arr = spot.to_numpy(dtype=float) * spot_factor
     vat = vat_factor()
 
-    dso = dso_tariff_series(index, site.dso) if dso_tariff is None else dso_tariff
+    dso = (
+        dso_tariff_series(index, site.dso, site.tariff_rates_dkk_kwh)  # advanced-mode hook
+        if dso_tariff is None
+        else dso_tariff
+    )
     dso = dso * tariff_factor
     grid_flat = energinet_flat() * tariff_factor + elafgift_for_year(tax_scenario, year)
 
@@ -125,6 +138,8 @@ def build_prices(
     tariff_tax_component = (dso + grid_flat) * vat
     buy = spot_component + tariff_tax_component
     sell = spot_arr - feed_in_fees()
+    if not site.export_allowed:  # advanced-mode hook: surplus is not paid for
+        sell = np.zeros_like(spot_arr)
     return PriceSet(
         buy=buy,
         sell=sell,

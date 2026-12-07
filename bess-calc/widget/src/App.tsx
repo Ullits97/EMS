@@ -6,6 +6,7 @@ import { withMeterSeries, withoutMeterSeries } from "./meterRequest"; // meter-d
 import { withDaySamples } from "./dayView/types"; // day-view hook
 import { ApiClient, errorMessage } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
+import { InstallerArea, InstallerLink, useInstallerMode } from "./components/InstallerArea"; // advanced-mode hook
 import { ResultStep } from "./components/ResultStep";
 import { SizeComparison } from "./components/SizeComparison"; // size-comparison hook
 import { dkkPerYearInterval, paybackYearsText, setFormatLanguage } from "./format";
@@ -176,6 +177,7 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
   const lang: Lang = langChoice ?? (isLang(tenantLang) ? tenantLang : "da");
   setFormatLanguage(lang);
   const t = DICTS[lang];
+  const installer = useInstallerMode(apiBase, tenantId, lang); // advanced-mode hook
   const toggleLangs = (catalog?.languages ?? []).filter(isLang);
 
   const loadCatalog = useCallback(() => {
@@ -381,6 +383,7 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
           </div>
         ) : null}
       </header>
+      <InstallerArea installer={installer} catalog={catalog} /* advanced-mode hook */ />
 
       <div className="bc-sr-only" role="status" aria-live="polite" aria-atomic="true">
         {announcement}
@@ -505,6 +508,7 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
           }}
         />
       ) : null}
+      <InstallerLink installer={installer} /* advanced-mode hook */ />
     </div>
     </LangContext.Provider>
   );

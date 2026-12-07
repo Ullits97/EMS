@@ -23,6 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .economics import build_result, npv, payback_years, run_simulation
+from .advanced import with_advanced_mode  # advanced-mode hook
 from .grid_services import with_grid_services
 from .models import (
     CaseEconomics,
@@ -309,6 +310,7 @@ def analyse_sensitivity(
 
 
 # grid-services hook: the reduced-battery comparison is a plain run.
+@with_advanced_mode  # advanced-mode hook: overrides resolved before everything else
 @with_grid_services(reduced_run=run_simulation)
 def run_simulation_with_sensitivity(
     request: SimulationRequest, language: str = DEFAULT_LANGUAGE

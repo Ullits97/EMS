@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 from . import ENGINE_VERSION
+from .advanced import AdvancedOverrides, AdvancedParam  # advanced-mode hook
 from .day_samples import DaySamples  # day-view hook
 from .flex_models import FlexAlternativesResult  # flex-alternatives hook
 from .capacity_tariff_models import (  # capacity-tariff hook
@@ -53,6 +54,28 @@ class BatterySpec(BaseModel):
     )
     lifetime_years: int = Field(default=15, ge=1, le=30, description="Economic horizon [years]")
     price_dkk_installed: float = Field(gt=0, description="Installed price incl. VAT [DKK]")
+    # --- advanced-mode hook: installer physics knobs (advanced.py). Omitted
+    # from dumps while None, so plain requests are byte-identical to before.
+    discharge_power_kw: float | None = Field(
+        default=None, gt=0, exclude_if=lambda v: v is None,
+        description="Separate discharge power limit [kW]; power_kw is then the charge limit",
+    )
+    max_soc: float | None = Field(
+        default=None, gt=0, le=1, exclude_if=lambda v: v is None,
+        description="Top of the SoC window as a fraction of capacity (default 1.0); "
+        "the window is [max_soc - depth_of_discharge, max_soc]",
+    )
+    end_of_life_soh: float | None = Field(
+        default=None, gt=0, lt=1, exclude_if=lambda v: v is None,
+        description="Below this state of health the battery is retired: no savings for "
+        "the rest of the horizon (replacement not modelled)",
+    )
+
+    @model_validator(mode="after")
+    def _soc_window(self) -> BatterySpec:  # advanced-mode hook
+        if self.max_soc is not None and self.depth_of_discharge > self.max_soc + 1e-12:
+            raise ValueError("depth_of_discharge must not exceed max_soc")
+        return self
 
 
 class PVSpec(BaseModel):
@@ -62,6 +85,9 @@ class PVSpec(BaseModel):
     price_dkk_installed: float | None = Field(
         default=None, gt=0, description="Installed price incl. VAT [DKK], optional"
     )
+    # advanced-mode hook: yield correction (e.g. tilt) and inverter clipping
+    yield_factor: float | None = Field(default=None, gt=0, le=2, exclude_if=lambda v: v is None)
+    inverter_limit_kw: float | None = Field(default=None, gt=0, exclude_if=lambda v: v is None)
 
 
 class ConsumptionSpec(BaseModel):
@@ -81,6 +107,12 @@ class ConsumptionSpec(BaseModel):
         le=100000,
         description="EV driving [km/yr]; EV energy = km x 0.18 kWh/km (profiles with an EV)",
     )
+    # advanced-mode hook: explicit EV / heat-pump components (advanced.py)
+    ev_kwh_per_km: float | None = Field(default=None, gt=0, le=1, exclude_if=lambda v: v is None)
+    ev_charger_kw: float | None = Field(default=None, gt=0, le=50, exclude_if=lambda v: v is None)
+    ev_charge_start_hour: int | None = Field(default=None, ge=0, le=23, exclude_if=lambda v: v is None)
+    ev_charge_end_hour: int | None = Field(default=None, ge=0, le=23, exclude_if=lambda v: v is None)
+    hp_annual_kwh: float | None = Field(default=None, ge=0, le=100000, exclude_if=lambda v: v is None)
     # meter-data hook: optional own meter data (meter_data.py); omitted when unset
     consumption_series: list[float] | None = Field(
         default=None,
@@ -116,6 +148,10 @@ class SiteSpec(BaseModel):
         default=0.04, ge=0, description="Supplier spot add-on [DKK/kWh, ex VAT]"
     )
     contract: Literal["spot"] = "spot"  # fixed-price contracts out of scope in MVP
+    # advanced-mode hook: no paid export, and DSO rate overrides by
+    # "<season>_<band>" (hours stay those of `dso`); omitted while default
+    export_allowed: bool = Field(default=True, exclude_if=lambda v: v)
+    tariff_rates_dkk_kwh: dict[str, float] | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class ScenarioConfig(BaseModel):
@@ -155,6 +191,8 @@ class SimulationRequest(BaseModel):
     capacity_tariff: CapacityTariffRequest | None = Field(
         default=None, exclude_if=lambda v: v is None
     )
+    # advanced-mode hook: installer overrides (advanced.py), token-gated in the API
+    advanced: AdvancedOverrides | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @model_validator(mode="after")
     def _feature_checks(self) -> SimulationRequest:
@@ -386,3 +424,9 @@ class SimulationResult(BaseModel):
         exclude_if=lambda v: v is None,
         description="Battery vs. price-smart EV/heat pump; only when requested",
     )  # flex-alternatives hook
+    # advanced-mode hook: only for requests with an `advanced` block
+    advanced_used: list[AdvancedParam] | None = Field(default=None, exclude_if=lambda v: v is None)
+    effective_input: SimulationRequest | None = Field(
+        default=None, exclude_if=lambda v: v is None,
+        description="The request actually simulated after applying `advanced`",
+    )

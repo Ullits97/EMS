@@ -103,6 +103,7 @@ KNOWN_TOP_KEYS = {
     "meter_data_upload",  # meter data: own Eloverblik consumption upload in the widget
     "day_view",  # day view: quarter-hour sample days in the widget
     "flex_alternatives",  # flex alternatives: battery vs price-smart EV/heat pump
+    "advanced_mode",  # installer "Avanceret" tab (key_env / key_sha256), internal
 }
 # api_key (plain text) is still accepted by the API for backwards
 # compatibility but flagged: committed config should hold api_key_sha256

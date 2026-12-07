@@ -316,7 +316,8 @@ def run_overlay(
     cap_l = np.where(capped, cap_kwh, INF).tolist()
     res_raw_l = res_seg.tolist()
     pvs_l = np.minimum(ctx.pvs[lo:hi], ps).tolist()
-    res_l = np.minimum(res_seg, ps).tolist()
+    ps_d = battery.discharge_step_kwh  # advanced-mode hook
+    res_l = np.minimum(res_seg, ps_d).tolist()
     pvs_pos = (ctx.pvs[lo:hi] > 0.0).tolist()
     pv_cand = ctx.pv_cand_l
     grid_ok = ctx.grid_ok_l
@@ -407,8 +408,8 @@ def run_overlay(
             if base < 0.0:
                 base = 0.0
             delivered = ex + base
-            if delivered > ps:
-                delivered = ps
+            if delivered > ps_d:
+                delivered = ps_d
             avail = usable * eff
             if avail < delivered:
                 delivered = avail

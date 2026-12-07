@@ -24,10 +24,20 @@ class Battery:
             raise ValueError("capacity_factor must be in (0, 1]")
         capacity = spec.capacity_kwh * capacity_factor
         self.capacity_kwh = capacity
-        self.soc_min = (1.0 - spec.depth_of_discharge) * capacity
-        self.soc_max = capacity
+        if spec.max_soc is None:
+            self.soc_min = (1.0 - spec.depth_of_discharge) * capacity
+            self.soc_max = capacity
+        else:  # advanced-mode hook: SoC window below the top
+            self.soc_min = (spec.max_soc - spec.depth_of_discharge) * capacity
+            self.soc_max = spec.max_soc * capacity
         self.efficiency = math.sqrt(spec.roundtrip_efficiency)  # per direction
         self.power_step_kwh = spec.power_kw * step_hours  # energy cap per 15-min step
+        # advanced-mode hook: separate discharge cap (equals the charge cap by default)
+        self.discharge_step_kwh = (
+            self.power_step_kwh
+            if spec.discharge_power_kw is None
+            else spec.discharge_power_kw * step_hours
+        )
         # Start empty (at the bottom of the usable window); buckets track usable energy.
         self.soc = self.soc_min
         self.stored_pv = 0.0
@@ -63,7 +73,7 @@ class Battery:
         the delivered energy that originated from PV charging.
         """
         available = self.usable_kwh * self.efficiency
-        delivered = min(energy_bus_kwh, self.power_step_kwh, available)
+        delivered = min(energy_bus_kwh, self.discharge_step_kwh, available)
         if delivered <= 0.0:
             return 0.0, 0.0
         drawn_from_storage = delivered / self.efficiency

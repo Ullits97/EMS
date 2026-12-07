@@ -661,6 +661,34 @@ applicable". Off by default; with it off, all outputs are byte-identical.
   section on the result screen.
 - **Tuning:** `engine/src/besscalc/config/flex_alternatives.yaml` (plug-in
   window, charger power, flexible share/shift hours, availability factors,
-  smart-charger/controller costs). Its `profile_blocks_kwh` must match
-  `ingestion/build_consumption.py`; if the profiles are rebuilt differently,
-  the split self-check fails and the analysis reports "not applicable".
+  smart-charger/controller costs). The EV / heat-pump parts come from the
+  same component split as the simulated load (`components/consumption.py`);
+  own meter data cannot be split, so the analysis then reports "not
+  applicable". Texts follow `language` (`label`/`note`/`summary`, with the
+  Danish `*_da` fields kept).
+
+## Optional: advanced installer mode
+
+Off unless configured. A tenant opts in with an `advanced_mode` block in
+`api/tenants/<id>.yaml` (`enabled: true` plus `key_sha256` or `key_env`), and
+the server needs `BESSCALC_INSTALLER_SECRET` (HMAC secret for short-lived
+installer tokens; unset = installer mode disabled). The widget then shows a
+discreet "Installatør" link (or use `?installer=1` / `data-mode="installer"`)
+that unlocks an "Avanceret" tab with many more battery/PV/EV/heat-pump/grid/
+economics parameters and a quote builder. `/api/v1/simulate` accepts the
+optional `request.advanced` block only with a valid `X-Installer-Token`
+(403 otherwise; the same holds for `/sensitivity`, `/simulate/batch` and
+lead submission); without the block, outputs are byte-identical. The committed
+demo tenant has the mode off; for a local try, add the block with
+`key_env: "BESSCALC_DEMO_INSTALLER_KEY"` to a tenant file, then:
+
+```bash
+export BESSCALC_INSTALLER_SECRET=local-demo-secret BESSCALC_DEMO_INSTALLER_KEY=demo-installer-1234
+uvicorn api.main:app --port 8000   # http://localhost:8000/demo?installer=1
+```
+
+Installer guide (Danish): `docs/advanced-mode.md`. Engine: `besscalc/advanced.py`
+resolves the overrides into an effective request (optional physics fields on
+the core models, part of the cache keys) that runs through the normal
+`run_simulation` path; API: `api/installer.py`; widget: `src/advanced/`.
+Widget unit tests: `cd widget && npm test`.

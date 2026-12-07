@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..data import load_pv_profile
+from ..data import STEP_HOURS, load_pv_profile
 from ..models import PVSpec
 
 
@@ -17,4 +17,9 @@ def pv_generation(spec: PVSpec | None, n_steps: int) -> np.ndarray:
         raise ValueError(
             f"PV profile length {len(profile)} does not match reference index {n_steps}"
         )
-    return profile.to_numpy(dtype=float) * spec.kwp
+    out = profile.to_numpy(dtype=float) * spec.kwp
+    if spec.yield_factor is not None:  # advanced-mode hook: tilt/yield correction
+        out = out * spec.yield_factor
+    if spec.inverter_limit_kw is not None:  # advanced-mode hook: inverter clipping
+        out = np.minimum(out, spec.inverter_limit_kw * STEP_HOURS)
+    return out

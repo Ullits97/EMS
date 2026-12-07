@@ -16,6 +16,8 @@ Endpoints:
     GET  /health
     GET  /api/v1/data-status   (data provenance: synthetic flag, spot years, config verification)
     GET  /api/v1/data-status   (data provenance: synthetic flag, spot years, config verification)
+    GET  /api/v1/tenants/{tenant_id}/installer         (advanced mode status, opt-in)
+    POST /api/v1/tenants/{tenant_id}/installer/verify  (installer key -> X-Installer-Token)
 Plus a convenience static mount of the built widget + demo page when
 widget/dist exists (demo mode only).
 
@@ -78,6 +80,7 @@ from .leads import (
 from .financing_config import FinancingOffer, financing_offer  # financing hook
 from .gdpr import GdprLeadCreate, GdprPublic, check_consent, gdpr_public, record_consent  # GDPR
 from .gdpr_routes import build_gdpr_router  # GDPR
+from .installer import TOKEN_HEADER, install_advanced_mode, require_installer  # advanced-mode hook
 from .notifications import send_lead_notification
 from .observability import install_observability
 from .ratelimit import RateLimiter, retry_after_header
@@ -589,16 +592,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             CORSMiddleware,
             allow_origins=origins,
             allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
-            allow_headers=["Content-Type", "X-Leads-Key"],
+            allow_headers=["Content-Type", "X-Leads-Key", TOKEN_HEADER],  # advanced-mode hook
             expose_headers=["Retry-After", "X-Cache"],
             max_age=600,
         )
     install_observability(app)  # observability hook (opt-in logs/metrics/analytics)
+    install_advanced_mode(app, _tenant)  # advanced-mode hook: installer endpoints
 
-    def _check_opt_ins(cfg: TenantConfig, requests: list[SimulationRequest]) -> None:
-        """meter-data hook: per-tenant opt-in for uploaded consumption series."""
-        if not all(meter_data_allowed(cfg, r) for r in requests):
+    def _check_opt_ins(
+        cfg: TenantConfig,
+        requests: list[SimulationRequest],
+        http: Request | None = None,
+        tenant_id: str = "",
+    ) -> None:
+        """Per-tenant opt-ins: meter data (422) and installer-only inputs (403)."""
+        if not all(meter_data_allowed(cfg, r) for r in requests):  # meter-data hook
             raise ApiError(422, METER_DATA_NOT_ENABLED)
+        if http is not None:  # advanced-mode hook: X-Installer-Token required
+            require_installer(cfg, tenant_id, http, requests)
 
     def simulate_one(
         request: SimulationRequest,
@@ -693,8 +704,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def simulate(
         body: Annotated[ApiSimulationRequest, Body(openapi_examples=SIMULATE_EXAMPLES)],
         response: Response,
+        http: Request,
     ) -> SimulationResult:
-        _check_opt_ins(_tenant(body.tenant_id), [body.request])  # meter-data hook
+        _check_opt_ins(_tenant(body.tenant_id), [body.request], http, body.tenant_id)
         result, hit = simulate_one(
             body.request, sensitivity=body.include_sensitivity, language=body.language
         )
@@ -707,10 +719,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         responses=_responses(404, 413, 422, 429, 503),
         dependencies=[_rate_limited("simulate", "simulate_rate")],
     )
-    def sensitivity(body: ApiSimulationRequest, response: Response) -> SensitivityAnalysis:
+    def sensitivity(
+        body: ApiSimulationRequest, response: Response, http: Request
+    ) -> SensitivityAnalysis:
         """Sensitivity block only, e.g. for lazy loading after /simulate.
         Shares the result cache with `/simulate?include_sensitivity`."""
-        _check_opt_ins(_tenant(body.tenant_id), [body.request])  # meter-data hook
+        _check_opt_ins(_tenant(body.tenant_id), [body.request], http, body.tenant_id)
         result, hit = simulate_one(body.request, sensitivity=True, language=body.language)
         response.headers["X-Cache"] = "HIT" if hit else "MISS"
         return result.sensitivity
@@ -738,7 +752,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "For mange forespørgsler. Vent venligst lidt og prøv igen.",
                 headers={"Retry-After": retry_after_header(retry)},
             )
-        _check_opt_ins(_tenant(body.tenant_id), body.requests)  # meter-data hook
+        _check_opt_ins(_tenant(body.tenant_id), body.requests, request, body.tenant_id)
         runs = [simulate_one(item, language=body.language) for item in body.requests]
         response.headers["X-Cache"] = ",".join("HIT" if hit else "MISS" for _, hit in runs)
         return BatchSimulationResponse(results=[result for result, _ in runs])
@@ -753,8 +767,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tenant_id: str,
         lead: Annotated[GdprLeadCreate, Body(openapi_examples=LEAD_EXAMPLES)],  # GDPR
         background: BackgroundTasks,
+        http: Request,
     ) -> LeadCreated:
         cfg = _tenant(tenant_id)
+        require_installer(cfg, tenant_id, http, [lead.request])  # advanced-mode hook
         if not cfg.leads_enabled:
             raise ApiError(403, "Denne installatør modtager ikke henvendelser via beregneren")
         if not lead.contact.has_any():
