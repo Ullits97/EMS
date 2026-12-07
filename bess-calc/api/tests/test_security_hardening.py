@@ -363,3 +363,55 @@ def test_s11_dockerfile_puts_every_sqlite_db_in_writable_var_dir():
     assert env_dbs == {"BESSCALC_LEADS_DB", "BESSCALC_ANALYTICS_DB"}
     for name in env_dbs:
         assert re.search(rf"{name}=/app/var/\S+\.db", dockerfile), name
+
+
+# --- S12: SMTP TLS verifies the server certificate ----------------------------
+
+
+@pytest.mark.parametrize("use_ssl", [False, True])
+def test_s12_smtp_tls_verifies_certificates(monkeypatch, use_ssl):
+    import smtplib
+    import ssl
+
+    from api.leads import LeadContact
+    from api.notifications import send_lead_notification
+    from api.tests.test_security import _summary
+
+    contexts = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout, context=None):
+            if context is not None:
+                contexts.append(context)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def starttls(self, context=None):
+            contexts.append(context)
+
+        def login(self, user, password):
+            pass
+
+        def send_message(self, msg):
+            pass
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.invalid")
+    monkeypatch.setenv("SMTP_SSL", "1" if use_ssl else "0")
+    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(smtplib, "SMTP_SSL", FakeSMTP)
+    send_lead_notification("leads@x.dk", 5, LeadContact(email="kunde@x.dk"), _summary())
+    assert len(contexts) == 1
+    assert contexts[0].verify_mode == ssl.CERT_REQUIRED and contexts[0].check_hostname
+
+
+def test_s12_smtp_tls_verify_escape_hatch(monkeypatch):
+    import ssl
+
+    from api.notifications import smtp_tls_context
+
+    monkeypatch.setenv("SMTP_TLS_VERIFY", "0")
+    assert smtp_tls_context().verify_mode == ssl.CERT_NONE

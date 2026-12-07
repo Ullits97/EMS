@@ -17,6 +17,7 @@ import logging
 import os
 import re
 import smtplib
+import ssl
 from email.message import EmailMessage
 
 from .leads import LeadContact, LeadSummary
@@ -73,6 +74,17 @@ def _format_body(lead_id: int, contact: LeadContact, summary: LeadSummary) -> st
     )
 
 
+def smtp_tls_context() -> ssl.SSLContext:
+    """Certificate- and hostname-verifying context unless SMTP_TLS_VERIFY=0."""
+    if os.environ.get("SMTP_TLS_VERIFY", "").strip().lower() in {"0", "false", "no", "off"}:
+        logger.warning("SMTP_TLS_VERIFY=0: SMTP-serverens certifikat kontrolleres ikke")
+        context = ssl.create_default_context()
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+        return context
+    return ssl.create_default_context()
+
+
 def send_lead_notification(
     notify_email: str, lead_id: int, contact: LeadContact, summary: LeadSummary
 ) -> None:
@@ -93,14 +105,19 @@ def send_lead_notification(
         logger.error("Lead-notifikation for lead %s ikke sendt: %s", lead_id, exc)
         return
 
+    # smtplib's default TLS context does not verify the server certificate,
+    # so the SMTP password and the customer's contact data could be
+    # intercepted by anyone on the path. Verify by default; SMTP_TLS_VERIFY=0
+    # is an explicit escape hatch for a relay with a self-signed certificate.
+    tls_context = smtp_tls_context()
     try:
         if use_ssl:
-            smtp_cm = smtplib.SMTP_SSL(host, port, timeout=10)
+            smtp_cm = smtplib.SMTP_SSL(host, port, timeout=10, context=tls_context)
         else:
             smtp_cm = smtplib.SMTP(host, port, timeout=10)
         with smtp_cm as smtp:
             if not use_ssl:
-                smtp.starttls()
+                smtp.starttls(context=tls_context)
             if user and password:
                 smtp.login(user, password)
             smtp.send_message(msg)

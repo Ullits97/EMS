@@ -304,7 +304,7 @@ def test_send_notification_sends_via_smtp(monkeypatch):
         def __exit__(self, *exc):
             return False
 
-        def starttls(self):
+        def starttls(self, context=None):
             sent.append("tls")
 
         def login(self, user, password):
