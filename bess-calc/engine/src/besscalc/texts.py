@@ -460,6 +460,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "adv_part_hp": " + varmepumpe ({kwh} kWh/år)",
         "adv_note_ev_window_short": "Avanceret: ladevinduet er for kort til elbilens behov ved den valgte ladeeffekt; energien er fordelt jævnt over hele vinduet.",
         "adv_note_tariff": "Avanceret: nettariffen er tilpasset; tidsbåndenes timer følger det valgte netselskab.",
+        "strategy_optimal": "Optimeret styring (avanceret)",  # optimal-dispatch hook
+        "optimal_plan": "{label}: batteriet planlægges med matematisk optimering (dynamisk programmering) hver dag kl. {hour}, når næste døgns spotpriser offentliggøres (planlægningshorisont 11–35 timer). Kendte tariffer, afgifter og moms indgår; batteriet eksporterer fortsat ikke til nettet.",  # optimal-dispatch hook
+        "optimal_forecast": "{label} bygger på prognoser: solcelleproduktion med vejrprognosefejl (ca. ±{sigma_pct} % pr. døgn) og forbrug ud fra de seneste {days} dages mønster. I drift følger batteriet det faktiske forbrug.",  # optimal-dispatch hook
+        "optimal_wear": "{label} medregner en slidomkostning på {wear} kr. pr. kWh afladet, så batteriet ikke cykles for ubetydelige prisforskelle. Batteriets aldring (kalender + cyklusser) beregnes som for de øvrige styringer.",  # optimal-dispatch hook
+        "optimal_realism": "Gevinsten ved {label_lower} er skaleret med realismefaktor {factor} (styringsudfald, større prognosefejl m.m.); intervallet viser både skaleret og uskaleret værdi. Med perfekt forudsigelse ville besparelsen i år 1 teoretisk være {perfect} kr.",  # optimal-dispatch hook
+        "optimal_sampled": "{label} er beregnet præcist for år {years}; øvrige år er interpoleret lineært.",  # optimal-dispatch hook
     },
     "en": {
         "disclaimer": (
@@ -910,6 +916,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "adv_part_hp": " + heat pump ({kwh} kWh/yr)",
         "adv_note_ev_window_short": "Advanced: the charging window is too short for the car's needs at the chosen charger power; the energy is spread evenly over the whole window.",
         "adv_note_tariff": "Advanced: the grid tariff is customised; the time bands' hours follow the selected grid company.",
+        "strategy_optimal": "Optimised control (advanced)",  # optimal-dispatch hook
+        "optimal_plan": "{label}: the battery is scheduled by mathematical optimisation (dynamic programming) every day at {hour}:00, when the next day's spot prices are published (planning horizon 11–35 hours). Known tariffs, taxes and VAT are included; the battery still does not export to the grid.",  # optimal-dispatch hook
+        "optimal_forecast": "{label} relies on forecasts: solar production with weather-forecast errors (about ±{sigma_pct} % per day) and consumption from the pattern of the last {days} days. In operation the battery follows the actual consumption.",  # optimal-dispatch hook
+        "optimal_wear": "{label} includes a wear cost of DKK {wear} per kWh discharged, so the battery is not cycled for negligible price differences. Battery ageing (calendar + cycles) is calculated as for the other control modes.",  # optimal-dispatch hook
+        "optimal_realism": "The gain from {label_lower} is scaled by a realism factor of {factor} (control outages, larger forecast errors etc.); the interval shows both the scaled and the unscaled value. With perfect foresight the year-1 saving would in theory be DKK {perfect}.",  # optimal-dispatch hook
+        "optimal_sampled": "{label} is calculated exactly for year {years}; the other years are interpolated linearly.",  # optimal-dispatch hook
     },
 }
 

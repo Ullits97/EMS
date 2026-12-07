@@ -104,6 +104,7 @@ KNOWN_TOP_KEYS = {
     "day_view",  # day view: quarter-hour sample days in the widget
     "flex_alternatives",  # flex alternatives: battery vs price-smart EV/heat pump
     "advanced_mode",  # installer "Avanceret" tab (key_env / key_sha256), internal
+    "optimal_dispatch",  # strategy C: DP-optimised dispatch (opt-in per request)
 }
 # api_key (plain text) is still accepted by the API for backwards
 # compatibility but flagged: committed config should hold api_key_sha256

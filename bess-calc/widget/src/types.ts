@@ -159,6 +159,7 @@ export interface SimulationResult {
   grid_services?: GridServicesResult; // grid-services hook, absent when off
   capacity_tariff?: CapacityTariffResult; // capacity-tariff hook, absent when off
   flex_alternatives?: FlexAlternativesResult; // flex-alternatives hook, absent when off
+  optimal_dispatch?: OptimalDispatchReport; // optimal-dispatch hook, absent unless requested
   sensitivity?: SensitivityAnalysis | null;
   evening_peak_kw: number;
   sizing_hints: string[];
@@ -198,6 +199,7 @@ export interface TenantCatalog {
   reference_year?: number; // meter-data hook, only with meter_data_upload
   day_view?: boolean; // day-view hook, absent when off
   flex_alternatives?: boolean; // flex-alternatives hook, absent when off
+  optimal_dispatch?: boolean; // optimal-dispatch hook, absent when off
   size_comparison?: boolean; // size-comparison hook, absent when off
 }
 
@@ -205,4 +207,20 @@ export interface LeadContact {
   name?: string;
   phone?: string;
   email?: string;
+}
+
+/** optimal-dispatch hook: strategy C diagnostics (engine OptimalDispatchReport). */
+export interface OptimalDispatchReport {
+  label_da: string;
+  realism_factor: number;
+  wear_cost_dkk_kwh: number;
+  year1_savings_realistic_dkk: number;
+  year1_savings_perfect_dkk: number;
+  year1_savings_self_consumption_dkk: number;
+  year1_savings_price_optimized_dkk: number;
+  foresight_capture: number | null;
+  cycles_year1: Record<string, number>;
+  grid_charge_kwh_year1: number;
+  exact_years: number[];
+  runtime_ms: number;
 }

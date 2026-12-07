@@ -57,6 +57,7 @@ const da = {
   strategies: {
     self_consumption: "Standardstyring (egetforbrug)",
     price_optimized: "Prisoptimeret styring",
+    optimal: "Optimeret styring (avanceret)", // optimal-dispatch hook
   },
 
   // Input step
@@ -854,6 +855,20 @@ const da = {
     calculate: "Beregn",
     perYear: (v: string) => `${v} pr. år`,
   },
+  // optimal-dispatch hook: strategy C card
+  optimal: {
+    intro:
+      "Med optimeret styring planlægger batteriet sig selv hver dag kl. 13, når næste døgns elpriser offentliggøres. En matematisk optimering finder den billigste plan for de næste 11–35 timer ud fra kendte priser, tariffer og afgifter samt prognoser for solceller og forbrug. Det kræver en styring, der understøtter prisplanlægning (fx via forhandlerens energistyring), og resultatet afhænger af, hvor gode prognoserne er.",
+    year1: "Besparelse år 1",
+    avg: (lifetime: number) => `Gns. årlig besparelse (${lifetime} år)`,
+    perYear: (v: string) => `${v}/år`,
+    payback: "Tilbagebetalingstid",
+    npv: "Nutidsværdi (NPV)",
+    cycles: "Fulde cyklusser år 1",
+    perfect: (v: string) => `Teoretisk maksimum med perfekt kendskab til sol og forbrug: ${v} i år 1.`,
+    capture: (pct: string) =>
+      `Optimeret styring med realistiske prognoser opnår ca. ${pct} % af den mulige merbesparelse i forhold til standardstyring.`,
+  },
 };
 
 export type Dict = typeof da;
@@ -895,6 +910,7 @@ const en: Dict = {
   strategies: {
     self_consumption: "Standard control (self-consumption)",
     price_optimized: "Price-optimised control",
+    optimal: "Optimised control (advanced)", // optimal-dispatch hook
   },
 
   legendHome: "About your home",
@@ -1654,6 +1670,20 @@ const en: Dict = {
     fixFields: (n) => `Fix ${n === 1 ? "1 field" : `${n} fields`} before calculating.`,
     calculate: "Calculate",
     perYear: (v) => `${v} per year`,
+  },
+  // optimal-dispatch hook: strategy C card
+  optimal: {
+    intro:
+      "With optimised control the battery schedules itself every day at 13:00, when the next day's electricity prices are published. A mathematical optimisation finds the cheapest plan for the next 11–35 hours from known prices, tariffs and taxes plus forecasts of solar production and consumption. It requires a controller that supports price scheduling (e.g. the installer's energy management), and the result depends on how good the forecasts are.",
+    year1: "Savings year 1",
+    avg: (lifetime) => `Avg. annual savings (${lifetime} years)`,
+    perYear: (v) => `${v}/yr`,
+    payback: "Payback time",
+    npv: "Net present value (NPV)",
+    cycles: "Full cycles year 1",
+    perfect: (v) => `Theoretical maximum with perfect knowledge of solar and consumption: ${v} in year 1.`,
+    capture: (pct) =>
+      `Optimised control with realistic forecasts achieves about ${pct} % of the possible extra saving compared with standard control.`,
   },
 };
 

@@ -7,6 +7,7 @@ import { withDaySamples } from "./dayView/types"; // day-view hook
 import { ApiClient, errorMessage } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { InstallerArea, InstallerLink, useInstallerMode } from "./components/InstallerArea"; // advanced-mode hook
+import { withOptimal } from "./optimal"; // optimal-dispatch hook
 import { ResultStep } from "./components/ResultStep";
 import { SizeComparison } from "./components/SizeComparison"; // size-comparison hook
 import { dkkPerYearInterval, paybackYearsText, setFormatLanguage } from "./format";
@@ -273,7 +274,7 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
       const single = combos.length === 1;
       const runs = await Promise.all(
         combos.map(async (combo) => {
-          const result = await client.simulate(
+          const result = await withOptimal(client, catalog, single)( // optimal-dispatch hook
             single
               ? detailedRequest(combo.battery, combo.pv.spec)
               : buildRequest(values, combo.battery, combo.pv.spec),
@@ -311,9 +312,11 @@ export function App({ tenantId, apiBase, lang: embedLang }: Props) {
 
       // Sensitivity roughly doubles runtime, so only the shown combination
       // gets it (one extra run); fall back to the plain result on failure.
-      const detailed = await client
-        .simulate(detailedRequest(best.battery, best.pv.spec), true, language)
-        .catch(() => best.result);
+      const detailed = await withOptimal(client, catalog, true)( // optimal-dispatch hook
+        detailedRequest(best.battery, best.pv.spec),
+        true,
+        language,
+      ).catch(() => best.result);
 
       setAnnouncement(resultAnnouncement(detailed, best.battery, tl));
       go({

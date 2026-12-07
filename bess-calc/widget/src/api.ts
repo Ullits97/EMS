@@ -76,6 +76,7 @@ export class ApiClient {
     req: SimulationRequest,
     includeSensitivity = false,
     language: Lang = "da",
+    extra: Record<string, unknown> = {}, // optimal-dispatch hook: e.g. { strategies: [...] }
   ): Promise<SimulationResult> {
     return request("simulate", `${this.baseUrl}/api/v1/simulate`, {
       method: "POST",
@@ -85,6 +86,7 @@ export class ApiClient {
         request: req,
         include_sensitivity: includeSensitivity,
         language,
+        ...extra,
       }),
     });
   }

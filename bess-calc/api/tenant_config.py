@@ -194,6 +194,8 @@ class TenantConfig(BaseModel):
     # advanced-mode hook: installer key for the "Avanceret" tab (api/installer.py);
     # internal only, never part of GET /catalog
     advanced_mode: AdvancedModeConfig | None = None
+    # optimal-dispatch hook: offer strategy C ("Optimeret styring (avanceret)")
+    optimal_dispatch: bool = False
 
     @field_validator("allowed_origins")
     @classmethod

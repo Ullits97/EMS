@@ -32,7 +32,8 @@ EvCharging = Literal["evening", "night"]
 PriceArea = Literal["DK1", "DK2"]
 Dso = Literal["n1", "radius", "cerius"]
 TaxScenario = Literal["low_2026_27", "normalized_post_2027"]
-StrategyName = Literal["self_consumption", "price_optimized"]
+# "optimal" (strategy C) only appears when a request opts in (optimal-dispatch hook)
+StrategyName = Literal["self_consumption", "price_optimized", "optimal"]
 
 
 class BatterySpec(BaseModel):
@@ -374,6 +375,25 @@ class SensitivityAnalysis(BaseModel):
     assumptions: list[str] = Field(description="Danish description of the cases")
 
 
+class OptimalDispatchReport(BaseModel):
+    """optimal-dispatch hook: diagnostics of strategy C (only when requested)."""
+
+    label_da: str = "Optimeret styring (avanceret)"
+    realism_factor: float
+    wear_cost_dkk_kwh: float
+    year1_savings_realistic_dkk: float = Field(description="C-realistic, unscaled, year 1")
+    year1_savings_perfect_dkk: float = Field(description="Perfect-foresight reference, year 1")
+    year1_savings_self_consumption_dkk: float = Field(description="Strategy A, year 1")
+    year1_savings_price_optimized_dkk: float = Field(description="Strategy B unscaled, year 1")
+    foresight_capture: float | None = Field(
+        description="(C_real - A) / (C_perfect - A), year 1; None if no gain is possible"
+    )
+    cycles_year1: dict[str, float] = Field(description="Full equivalent cycles in year 1")
+    grid_charge_kwh_year1: float
+    exact_years: list[int] = Field(description="Lifetime years (1-based) solved exactly")
+    runtime_ms: float
+
+
 class SimulationResult(BaseModel):
     strategies: dict[StrategyName, StrategyEconomics]
     reference_year: int
@@ -430,3 +450,7 @@ class SimulationResult(BaseModel):
         default=None, exclude_if=lambda v: v is None,
         description="The request actually simulated after applying `advanced`",
     )
+    optimal_dispatch: OptimalDispatchReport | None = Field(
+        default=None, exclude_if=lambda v: v is None,
+        description="Strategy C diagnostics; only when the request opted in",
+    )  # optimal-dispatch hook

@@ -4,7 +4,8 @@ Run from the bess-calc directory:
     uvicorn api.main:app --reload
 
 Endpoints:
-    POST /api/v1/simulate          (opt-in sensitivity block: include_sensitivity=true)
+    POST /api/v1/simulate          (opt-in sensitivity block: include_sensitivity=true;
+                                    strategy C: strategies=["optimal"], tenant optimal_dispatch)
     POST /api/v1/simulate/batch
     POST /api/v1/sensitivity
     GET  /api/v1/tenants/{tenant_id}/catalog
@@ -41,6 +42,7 @@ from besscalc.models import (
     SensitivityAnalysis,
     SimulationRequest,
     SimulationResult,
+    StrategyName,  # optimal-dispatch hook
 )
 from besscalc.provenance import config_status, data_status
 from besscalc.sensitivity import run_simulation_with_sensitivity
@@ -82,6 +84,7 @@ from .gdpr import GdprLeadCreate, GdprPublic, check_consent, gdpr_public, record
 from .gdpr_routes import build_gdpr_router  # GDPR
 from .installer import TOKEN_HEADER, install_advanced_mode, require_installer  # advanced-mode hook
 from .notifications import send_lead_notification
+from .optimal import OPTIMAL_NOT_ENABLED, run_optimal, wants_optimal  # optimal-dispatch hook
 from .observability import install_observability
 from .ratelimit import RateLimiter, retry_after_header
 from .settings import RateLimit, Settings
@@ -358,6 +361,9 @@ class ApiSimulationRequest(BaseModel):
     )
     # Language of assumptions/disclaimer/sensitivity texts; numbers are unaffected.
     language: Language = DEFAULT_LANGUAGE
+    strategies: list[StrategyName] | None = Field(  # optimal-dispatch hook
+        default=None, description='Opt-in extras, e.g. ["optimal"] (tenant must enable it)'
+    )
 
     @model_validator(mode="after")
     def _bounds(self) -> ApiSimulationRequest:
@@ -405,6 +411,7 @@ class TenantCatalog(BaseModel):
     reference_year: int | None = None  # meter-data hook (only with meter_data_upload)
     day_view: bool | None = None  # day-view hook
     flex_alternatives: bool | None = None  # flex-alternatives hook
+    optimal_dispatch: bool | None = None  # optimal-dispatch hook
 
     @model_serializer(mode="wrap")
     def _omit_features_unless_on(self, handler):
@@ -428,6 +435,7 @@ OPTIONAL_CATALOG_FEATURES: tuple[str, ...] = (
     "reference_year",  # meter-data hook
     "day_view",  # day-view hook
     "flex_alternatives",  # flex-alternatives hook
+    "optimal_dispatch",  # optimal-dispatch hook
 )
 
 
@@ -615,16 +623,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         request: SimulationRequest,
         sensitivity: bool = False,
         language: Language = DEFAULT_LANGUAGE,
+        optimal: bool = False,  # optimal-dispatch hook
     ) -> tuple[SimulationResult, bool]:
         cache: SimulationCache = app.state.sim_cache
         key = cache_key(request, data_fingerprint()) + f"+{language}"
         if sensitivity:
             key += "+sensitivity"
+        if optimal:  # optimal-dispatch hook
+            key += "+optimal"
         cached = cache.get(key)
         if cached is not None:
             return cached, True
         try:
-            if sensitivity:
+            if optimal:  # optimal-dispatch hook: standard result (cached) + strategy C
+                base, _ = simulate_one(request, sensitivity, language)
+                result = run_optimal(request, base, language)
+            elif sensitivity:
                 result = run_simulation_with_sensitivity(request, language)
             else:
                 result = run_simulation(request, language)
@@ -691,6 +705,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             **meter_data_catalog_fields(cfg),  # meter-data hook
             day_view=cfg.day_view or None,  # day-view hook
             flex_alternatives=cfg.flex_alternatives or None,  # flex-alternatives hook
+            optimal_dispatch=cfg.optimal_dispatch or None,  # optimal-dispatch hook
             default_language=cfg.default_language,
             languages=cfg.ui_languages,
         )
@@ -706,9 +721,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response: Response,
         http: Request,
     ) -> SimulationResult:
-        _check_opt_ins(_tenant(body.tenant_id), [body.request], http, body.tenant_id)
+        cfg = _tenant(body.tenant_id)
+        _check_opt_ins(cfg, [body.request], http, body.tenant_id)
+        optimal = wants_optimal(body.strategies)  # optimal-dispatch hook
+        if optimal and not cfg.optimal_dispatch:
+            raise ApiError(403, OPTIMAL_NOT_ENABLED)
         result, hit = simulate_one(
-            body.request, sensitivity=body.include_sensitivity, language=body.language
+            body.request,
+            sensitivity=body.include_sensitivity,
+            language=body.language,
+            optimal=optimal,
         )
         response.headers["X-Cache"] = "HIT" if hit else "MISS"
         return result
