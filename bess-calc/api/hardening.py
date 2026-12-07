@@ -45,6 +45,60 @@ def static_page_csp(path: Path) -> str:
     )
 
 
+# --- optional cap on concurrent simulations ----------------------------------
+
+_SIM_PATH_RE = re.compile(
+    r"^/api/v1/(simulate|simulate/batch|sensitivity|tenants/[^/]+/leads)$"
+)
+
+
+def max_concurrent_sims() -> int:
+    raw = os.environ.get("BESSCALC_MAX_CONCURRENT_SIMS", "").strip()
+    try:
+        return max(0, int(raw)) if raw else 0
+    except ValueError as exc:
+        raise ValueError(f"BESSCALC_MAX_CONCURRENT_SIMS must be an integer, got {raw!r}") from exc
+
+
+class SimulationConcurrencyLimit:
+    """Opt-in (BESSCALC_MAX_CONCURRENT_SIMS=N, default 0 = off): at most N
+    simulation requests run at once per process; further ones get an
+    immediate 503 + Retry-After instead of queueing on the shared worker
+    thread pool, where they would starve /health and every other endpoint.
+    Recommended N: the number of CPU cores per worker process."""
+
+    def __init__(self, app, limit: int | None = None) -> None:
+        self.app = app
+        self.limit = max_concurrent_sims() if limit is None else limit
+        self.active = 0
+
+    async def __call__(self, scope, receive, send) -> None:
+        if (
+            self.limit <= 0
+            or scope["type"] != "http"
+            or scope.get("method") != "POST"
+            or not _SIM_PATH_RE.match(scope.get("path", ""))
+        ):
+            await self.app(scope, receive, send)
+            return
+        if self.active >= self.limit:
+            from starlette.responses import JSONResponse
+
+            message = "Beregneren er travl lige nu. Prøv igen om et øjeblik."
+            response = JSONResponse(
+                {"error": {"code": "busy", "message": message}, "detail": message},
+                status_code=503,
+                headers={"Retry-After": "2"},
+            )
+            await response(scope, receive, send)
+            return
+        self.active += 1  # single event loop: no lock needed
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            self.active -= 1
+
+
 # --- weighted rate-limit cost for expensive simulation extras ----------------
 
 # Extra "simulate" rate-limit units per request, on top of the 1 unit every

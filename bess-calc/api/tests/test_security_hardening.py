@@ -270,3 +270,57 @@ def test_s7_csv_leaves_plain_text_alone(text):
     from api.leads import csv_safe_text
 
     assert csv_safe_text(text) == text
+
+
+# --- S9: opt-in cap on concurrent simulations ---------------------------------
+
+
+def test_s9_concurrency_cap_rejects_overflow_with_503():
+    import asyncio
+
+    from api.hardening import SimulationConcurrencyLimit
+
+    async def scenario():
+        release = asyncio.Event()
+
+        async def slow_app(scope, receive, send):
+            await release.wait()
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b"ok"})
+
+        limiter = SimulationConcurrencyLimit(slow_app, limit=1)
+
+        async def call(path="/api/v1/simulate", method="POST"):
+            sent = []
+
+            async def receive():
+                return {"type": "http.request", "body": b"", "more_body": False}
+
+            async def send(message):
+                sent.append(message)
+
+            scope = {"type": "http", "method": method, "path": path, "headers": []}
+            await limiter(scope, receive, send)
+            return sent[0]["status"], dict(sent[0]["headers"])
+
+        first = asyncio.create_task(call())
+        await asyncio.sleep(0)
+        status, headers = await call()
+        assert status == 503 and headers[b"retry-after"] == b"2"
+        other = asyncio.create_task(call("/health", "GET"))  # not limited
+        await asyncio.sleep(0)
+        release.set()
+        assert (await first)[0] == 200 and (await other)[0] == 200
+        assert limiter.active == 0
+        assert (await call())[0] == 200
+
+    asyncio.run(scenario())
+
+
+def test_s9_concurrency_cap_is_off_by_default(monkeypatch):
+    from api.hardening import max_concurrent_sims
+
+    monkeypatch.delenv("BESSCALC_MAX_CONCURRENT_SIMS", raising=False)
+    assert max_concurrent_sims() == 0
+    monkeypatch.setenv("BESSCALC_MAX_CONCURRENT_SIMS", "4")
+    assert max_concurrent_sims() == 4
