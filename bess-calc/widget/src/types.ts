@@ -17,6 +17,7 @@ export interface PVSpec {
   orientation: "S" | "SE_SW" | "E_W";
   tilt_deg?: number;
   price_dkk_installed?: number | null;
+  ownership?: "existing" | "considering"; // omitted = considering
 }
 
 export interface SimulationRequest {

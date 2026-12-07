@@ -520,3 +520,21 @@
     display: none;
   }
 }
+
+/* --- existing-solar: PV ownership radios --- */
+.bc-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 4px;
+}
+
+.bc-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  font-size: 14px;
+  cursor: pointer;
+}
+/* --- end existing-solar --- */
