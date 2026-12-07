@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ApiClient } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
+import { simulateWithOptimal } from "./optimal"; // opt-in strategy C
 import { ResultStep } from "./components/ResultStep";
 import { mapPostcode } from "./postcode";
 import type {
@@ -142,7 +143,10 @@ export function App({ tenantId, apiBase }: Props) {
 
       if (combos.length === 1) {
         const { battery, pv } = combos[0];
-        const result = await client.simulate(buildRequest(values, battery, pv.spec));
+        const req = buildRequest(values, battery, pv.spec);
+        const result = catalog.optimal_dispatch // opt-in strategy C
+          ? await simulateWithOptimal(apiBase, tenantId, req)
+          : await client.simulate(req);
         setPhase({ step: "result", result, battery, alternatives: null, pvAlternatives: null });
         return;
       }
@@ -172,7 +176,9 @@ export function App({ tenantId, apiBase }: Props) {
 
       setPhase({
         step: "result",
-        result: best.result,
+        result: catalog.optimal_dispatch // opt-in strategy C: re-run only the winner
+          ? await simulateWithOptimal(apiBase, tenantId, buildRequest(values, best.battery, best.pv.spec))
+          : best.result,
         battery: best.battery,
         alternatives,
         pvAlternatives,

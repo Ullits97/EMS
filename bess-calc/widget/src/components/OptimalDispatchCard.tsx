@@ -3,6 +3,7 @@
 import type { SimulationResult, StrategyEconomics } from "../types";
 import { dkk, dkkInterval, paybackYearsText } from "../format";
 import "../optimal.css";
+import "../optimal"; // type augmentation (optimal_dispatch fields)
 
 interface Props {
   result: SimulationResult;

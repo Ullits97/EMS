@@ -19,6 +19,7 @@ import type {
 import { dkk, dkkInterval, paybackYearsText } from "../format";
 import { assumptionSeverity, hasSyntheticWarning, unverifiedNotes } from "../assumptions";
 import { WorkedExample } from "./WorkedExample";
+import { OptimalDispatchCard } from "./OptimalDispatchCard"; // opt-in strategy C
 import { BatteryComparisonTable } from "./BatteryComparisonTable";
 import { PVComparisonTable } from "./PVComparisonTable";
 import { PVEconomicsCard } from "./PVEconomicsCard";
@@ -330,6 +331,10 @@ export function ResultStep({
           <dd>{echo.scenario.tax_scenario}</dd>
         </dl>
       </details>
+
+      {result.optimal_dispatch && result.strategies.optimal ? (
+        <OptimalDispatchCard result={result} lifetime={lifetime} />
+      ) : null}
 
       <details className="bc-details" id="bc-forudsaetninger" open>
         <summary>Forudsætninger</summary>
