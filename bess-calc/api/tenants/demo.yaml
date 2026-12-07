@@ -18,6 +18,11 @@ leads:
   notify_email: "leads@demoenergi.dk"
   api_key: "demo-leads-key-change-me"
 
+# Optional warranty check (see README "Optional: Warranty check"): when true,
+# /simulate compares each strategy's battery usage with the product's
+# `warranty` terms below. Off by default.
+warranty_check: false
+
 products:
   - name: "Kompakt 5 kWh"
     capacity_kwh: 5.0
@@ -28,6 +33,10 @@ products:
     cycle_life: 6000
     lifetime_years: 15
     price_dkk_installed: 32000
+    warranty:  # optional; TODO(product): use the real datasheet terms
+      years: 10
+      cycles: 4000
+      end_capacity_pct: 70
   - name: "Standard 10 kWh"
     capacity_kwh: 10.0
     power_kw: 5.0
@@ -37,6 +46,10 @@ products:
     cycle_life: 6000
     lifetime_years: 15
     price_dkk_installed: 52000
+    warranty:  # optional; TODO(product): use the real datasheet terms
+      years: 10
+      throughput_mwh: 30
+      end_capacity_pct: 70
   - name: "Stor 15 kWh"
     capacity_kwh: 15.0
     power_kw: 7.5
@@ -46,6 +59,10 @@ products:
     cycle_life: 6000
     lifetime_years: 15
     price_dkk_installed: 72000
+    warranty:  # optional; TODO(product): use the real datasheet terms
+      years: 10
+      cycles: 6000
+      end_capacity_pct: 70
 
 pv_products:
   - name: "Lille anlæg"

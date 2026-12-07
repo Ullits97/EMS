@@ -29,6 +29,7 @@ from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
 
 from .leads import LeadCreate, LeadSummary, create_lead, list_leads
 from .notifications import send_lead_notification
+from .warranty import simulate_with_warranty, warranty_terms_for  # optional warranty check
 
 TENANTS_DIR = Path(__file__).parent / "tenants"
 WIDGET_DIST = Path(__file__).parent.parent / "widget" / "dist"
@@ -116,6 +117,10 @@ def get_catalog(tenant_id: str) -> TenantCatalog:
 def simulate(body: ApiSimulationRequest) -> SimulationResult:
     load_tenant(body.tenant_id)  # 404 on unknown tenant
     try:
+        # optional warranty check (api/warranty.py): None unless tenant warranty_check: true
+        terms = warranty_terms_for(_load_tenant_raw(body.tenant_id), body.request.battery.name)
+        if terms is not None:
+            return simulate_with_warranty(body.request, terms)
         return run_simulation(body.request)
     except DataError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc

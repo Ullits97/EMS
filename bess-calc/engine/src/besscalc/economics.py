@@ -225,9 +225,9 @@ def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]
     return assumptions
 
 
-def run_simulation(request: SimulationRequest) -> SimulationResult:
+def run_simulation(request: SimulationRequest, raw: LifetimeRaw | None = None) -> SimulationResult:
     """Full pipeline: simulate lifetime, apply realism scaling, build result."""
-    raw = simulate_lifetime(request)
+    raw = simulate_lifetime(request) if raw is None else raw  # raw: reuse hook (warranty.py)
     realism = request.scenario.realism_factor
     strategies = {s.name: s for s in make_strategies()}
 
