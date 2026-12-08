@@ -175,7 +175,7 @@
       return imp - exp;
     }
 
-    function runYear(pv, load, prices, plan, bat) {
+    function runYear(pv, load, prices, plan, bat, baseline) {
       const { buy, sell, spotC, ttc } = prices;
       const { pvOk, gridOk, disOk, budgets } = plan;
       const eff = bat.eff, powerStep = bat.powerStep;
@@ -234,7 +234,7 @@
         throw new EnergyBalanceError("Battery origin buckets diverged from SoC");
       }
       return {
-        cost, baseline: baselineCost(pv, load, prices), sc, arb, tar,
+        cost, baseline: baseline === undefined ? baselineCost(pv, load, prices) : baseline, sc, arb, tar,
         imp: impTot, exp: expTot, charge: chargeTot, discharge: dischargeTot, losses: lossesTot,
       };
     }
@@ -268,17 +268,35 @@
       const years = { self_consumption: [], price_optimized: [] };
       const noPvYears = [];
       const zeros = new Float64Array(n);
+      // faster-sizing: years with the same price shift share the shifted prices and
+      // the no-battery baselines; a year in which the battery never acts (no charge
+      // opportunity, e.g. self-consumption without PV) does not depend on the
+      // battery, so later years with the same strategy and shift reuse its result.
+      const byDelta = new Map();
+      const idle = new Map();
       for (let off = 0; off < req.battery.lifetime_years; off++) {
         const delta = ((elafgiftForYear(scenario, startYear + off) - elafY1)
           + (energinetForYear(startYear + off) - energinetY1)) * vat;
-        const prices = delta === 0 ? y1 : {
-          buy: y1.buy.map((v) => v + delta), sell: y1.sell, spotC: y1.spotC,
-          ttc: y1.ttc.map((v) => v + delta),
-        };
-        noPvYears.push(baselineCost(zeros, load, prices));
+        let shared = byDelta.get(delta);
+        if (shared === undefined) {
+          const prices = delta === 0 ? y1 : {
+            buy: y1.buy.map((v) => v + delta), sell: y1.sell, spotC: y1.spotC,
+            ttc: y1.ttc.map((v) => v + delta),
+          };
+          shared = { prices, noPv: baselineCost(zeros, load, prices), base: baselineCost(pv, load, prices) };
+          byDelta.set(delta, shared);
+        }
+        const prices = shared.prices;
+        noPvYears.push(shared.noPv);
         const capacityFactor = Math.max(1 - deg * off, 0.05);
         for (const name in strategies) {
-          years[name].push(runYear(pv, load, prices, plans[name], new Battery(req.battery, capacityFactor)));
+          const idleKey = name + "|" + delta;
+          let run = idle.get(idleKey);
+          if (run === undefined) {
+            run = runYear(pv, load, prices, plans[name], new Battery(req.battery, capacityFactor), shared.base);
+            if (run.charge === 0 && run.discharge === 0) idle.set(idleKey, run);
+          }
+          years[name].push({ ...run });
         }
       }
       return { years, noPvYears };
