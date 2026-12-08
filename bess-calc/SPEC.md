@@ -185,15 +185,19 @@ Unit tests must pin this formula with hand-computed fixtures.
 
 ### 7.2 Strategies
 - **A — self_consumption:** charge from PV surplus only; discharge to cover residual load. No grid charging. (Baseline mirrors most inverters' default.)
-- **B — price_optimized (rule-based):** daily horizon, assumes day-ahead prices known (they are, in reality):
-  1. Rank the day's 15-min slots by `buy_price`.
-  2. Charge (from PV surplus first, then grid) during the cheapest slots up to available headroom; never charge during the top-priced quartile.
-  3. Discharge to cover load during the most expensive slots (captures the 17–21 peak band) subject to SoC.
-  4. Grid export from battery **disallowed** in MVP (only PV surplus exports) — keeps tax treatment simple; note as assumption.
-- Strategy B gains relative to A are scaled by `realism_factor` (default 0.90) — report both the scaled value (headline) and unscaled (upper bound) to produce the **interval**.
+- **B′ — price_optimized (rule-based, the default since engine 0.2.0; replaces the original quantile rules "B"):** per day plus a 12 h lookahead into the next day (day-ahead prices are published ~13:00), assumes day-ahead prices known (they are, in reality) and PV/load known (hence the realism factor):
+  1. Never charge (grid or PV) during the day's top-priced quartile.
+  2. Discharge reserve: a slot only discharges stored energy not needed for strictly more expensive residual load later in the horizon, net of the refills (PV surplus, profitable grid charging) expected before it.
+  3. Profitability gate: grid charging only where a later residual load pays more than buy price / roundtrip efficiency.
+  4. Grid-charge target: charge up to the stored energy the profitable later load needs, net of expected PV and cheaper grid slots ahead.
+  5. Grid export from battery **disallowed** in MVP (only PV surplus exports) — keeps tax treatment simple; note as assumption.
+  The thresholds are compared with the actual SoC at run time; the plan depends on the absolute price level, so it is rebuilt per distinct lifetime price level.
+- Strategy B′ gains relative to A are scaled by `realism_factor` (default 0.90) — report both the scaled value (headline) and unscaled (upper bound) to produce the **interval**.
+- **C — optimal ("Optimal styring (beta)", `dispatch/optimal.py`, `optimal_lifetime.py`):** exact DP over a 61-level SoC grid (target-level policy, wear penalty 0.05 DKK/kWh), re-solved daily at 13:00 to the end of the next day (MPC) on *forecast* PV (seeded error) and load (mean of the same slot 2–8 days back), executed against actual PV/load with the same Battery physics and booking as A/B′. Computed when `scenario.optimal_dispatch` is true, or unset and the household has PV; headline = A + 0.95·(C − A), upper = C. Lifetime: exact at the first/last year of each price regime, interpolated in between. Tuning in `config/optimal_dispatch.yaml`.
 
 ### 7.3 Lifetime & degradation
-- Simulate year 1 in full detail. For years 2..N: scale battery capacity by calendar degradation (linear, `calendar_degradation_pct_yr`), re-run the year loop with degraded capacity every year (runtime target §11 allows it), keep prices/taxes per `taxes.yaml` year index.
+- Simulate year 1 in full detail. For years 2..N: scale battery capacity by the state of health after the previous year, re-run the year loop with degraded capacity every year (runtime target §11 allows it), keep prices/taxes per `taxes.yaml` year index.
+- Aging (`degradation.py`, since engine 0.2.0): `SoH_next = SoH − calendar_rate − EFC · 0.2 / cycle_life`, where EFC = the year's storage-side discharge / that year's usable capacity, so `cycle_life` full cycles cost 20 % (to the 80 % end-of-life threshold). Each strategy ages along its own path (B′ and C cycle more than A); SoH is floored at 50 %. Each strategy reports a `degradation` summary (SoH per year, cycles, end-of-life year). Interval ends are ordered, since the unscaled (more cycling) run can earn less over the lifetime.
 - Economics (`economics.py`): annual savings = baseline cost (no battery, same PV) − cost with battery. Decompose:
   - *self-consumption value*: reduced import valued at buy price minus lost export revenue,
   - *arbitrage*: strategy-B grid-charged energy value delta at spot component,

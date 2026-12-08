@@ -309,7 +309,8 @@ On by default, no configuration needed (`engine/src/besscalc/reuse.py`):
   about 6 kB each; `0` disables). Concurrent identical misses compute once.
 
 The browser demo engine (`standalone/engine.js`) reuses the shifted prices,
-no-battery baselines and idle years the same way (about 2x faster there).
+no-battery baselines, B′ plans per price level and identical (strategy, state
+of health, price level) years the same way.
 
 Opt-in, off by default (`api/simlimit.py`): `BESSCALC_SIM_CONCURRENCY=1`
 queues simulate computations per API process instead of letting the widget's
@@ -339,3 +340,36 @@ postcode field (same validation and mapping as Overblik) and a "Har kunden solce
 No API change: the request carries `site` and `pv.ownership` in the base request, so Beregn with no
 overrides equals the Overblik result for the same inputs. Nothing to enable beyond installer mode;
 tenants without it are unaffected.
+
+## Optional: better dispatch (B′, cycle aging, Optimal styring (beta))
+
+On by default since engine 0.2.0 (it changes the numbers; goldens and parity references were
+regenerated on purpose, see the commit message for the old/new table):
+
+- **B′ is the `price_optimized` strategy** (`dispatch/price_optimized.py`). It plans each day with
+  the next day's first 12 hours as lookahead, keeps a discharge reserve for dearer residual load later
+  on, and grid-charges only up to a target and only where a later load pays more than the price
+  divided by the roundtrip efficiency. It replaces the original quantile rules and earns more on every
+  golden case. Tuning lives in `config/defaults.yaml` (`strategy_b`).
+- **Cycle aging** (`degradation.py`): SoH falls by the calendar rate plus `EFC · 20 % / cycle_life`
+  each year, and each strategy ages along its own path. Every strategy in the result carries a
+  `degradation` block (SoH per year, cycles, end-of-life year), and the assumptions list cycles and
+  remaining capacity per strategy. Interval ends are sorted.
+- **Optimal styring (beta)** (`strategies.optimal`; `dispatch/optimal.py`,
+  `optimal_lifetime.py`, `config/optimal_dispatch.yaml`) is an exact DP over the SoC, re-solved daily
+  at 13:00 on forecast PV/load (seeded forecast error) and executed against the actual series. It is
+  computed when `scenario.optimal_dispatch` is unset and the household has PV, or when it is `true`;
+  `false` switches it off. The result then has `optimal_dispatch` (why it was computed, realism factor,
+  exact years). The installer tab's "Styring i overblikket" can pick it, which forces it.
+- **Widget:** the result page compares Selvforbrug / Prisoptimeret / Optimal (beta) as cards with
+  short explanations (stacked on phones). The chart has one bar per strategy. The headline stays on
+  prisoptimeret styring. The size sweep ("Anbefal størrelse") sends `optimal_dispatch: false` for
+  each candidate and asks once more for the winner with the default.
+- **Caches:** the lifetime cache ignores the flag, since A/B′ do not depend on it. C has its own
+  cache entry (`optimal:` prefix), and the API result cache keys on the full request.
+- **Runtime** (one core, cold caches): A + B′ is about 1.2–1.5 s per request (was 0.3–0.8 s), and C
+  adds about 1.1 s. In the browser demo (`standalone/engine.js`) A + B′ takes about 0.2 s and C about
+  0.35 s more in Node. C is computed in the same pass.
+- **Parity:** `standalone/engine.js` ports B′, aging and C bit for bit, with no extra tolerance for
+  C. It sums the load scaling pairwise like numpy, writes the quantile out explicitly and reads the
+  seeded PV forecast error from a data column that `build.py` exports (`pv_forecast_factor`).
