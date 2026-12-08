@@ -31,6 +31,7 @@ from .installer import install_advanced_mode  # advanced-mode hook
 from .leads import LeadCreate, LeadSummary, create_lead, list_leads
 from .notifications import send_lead_notification
 from .simcache import cached_simulation  # result cache (BESSCALC_SIM_CACHE_SIZE=0 disables)
+from .simlimit import limited  # faster-sizing hook (BESSCALC_SIM_CONCURRENCY, off by default)
 
 TENANTS_DIR = Path(__file__).parent / "tenants"
 WIDGET_DIST = Path(__file__).parent.parent / "widget" / "dist"
@@ -118,7 +119,7 @@ def get_catalog(tenant_id: str) -> TenantCatalog:
 def simulate(body: ApiSimulationRequest) -> SimulationResult:
     load_tenant(body.tenant_id)  # 404 on unknown tenant
     try:
-        return cached_simulation(body.tenant_id, body.request, run_simulation)
+        return cached_simulation(body.tenant_id, body.request, limited(run_simulation))
     except DataError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

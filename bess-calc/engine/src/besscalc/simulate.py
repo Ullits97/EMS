@@ -55,6 +55,7 @@ from .engine_options import (  # advanced-mode hook
 )
 from .models import ConsumptionSpec, PVSpec, SimulationRequest, SiteSpec
 from .prices import PriceSet, build_prices, elafgift_for_year, energinet_flat, vat_factor
+from .reuse import YearReuse, clear_lifetime_cache  # faster-sizing hook
 
 
 class EnergyBalanceError(RuntimeError):
@@ -231,7 +232,9 @@ class DispatchTrace:
     stored_grid_end: float
 
 
-def dispatch_year(ctx: DispatchContext, battery: Battery) -> DispatchTrace:
+def dispatch_year(
+    ctx: DispatchContext, battery: Battery, clipped: tuple[list, list] | None = None
+) -> DispatchTrace:
     """Sequential SoC recursion. Reproduces Battery.charge/discharge exactly
     (same float operations, same order) on plain Python floats, visiting
     only slots where the battery can act. Mutates `battery` to the end state.
@@ -250,8 +253,11 @@ def dispatch_year(ctx: DispatchContext, battery: Battery) -> DispatchTrace:
     ps = battery.power_step_kwh
 
     # min(x, ps, cap) == min(min(x, ps), cap): pre-apply the power cap.
-    pvs_l = np.minimum(ctx.pvs, ps).tolist()
-    res_l = np.minimum(ctx.res, battery.discharge_step_kwh).tolist()  # discharge cap
+    if clipped is not None:  # faster-sizing hook: same lists for every lifetime year
+        pvs_l, res_l = clipped
+    else:
+        pvs_l = np.minimum(ctx.pvs, ps).tolist()
+        res_l = np.minimum(ctx.res, battery.discharge_step_kwh).tolist()  # discharge cap
     pv_cand = ctx.pv_cand_l
     grid_ok = ctx.grid_ok_l
     dis_cand = ctx.dis_cand_l
@@ -649,6 +655,7 @@ def clear_caches() -> None:
     """Drop all cached reference inputs/plans (e.g. after re-ingesting data)."""
     for fn in (_reference_inputs, _year1_prices, _pv_load, _plan_and_context):
         fn.cache_clear()
+    clear_lifetime_cache()  # faster-sizing hook
 
 
 def simulate_lifetime(
@@ -713,6 +720,7 @@ def simulate_lifetime(
     prices_by_delta: dict[object, tuple[PriceSet, float, float]] = {}
     trace_by_key: dict[tuple, tuple[DispatchTrace, Battery]] = {}
     run_by_key: dict[tuple, YearRun] = {}
+    year_reuse = YearReuse()  # faster-sizing hook (reuse.py)
 
     for year_offset in range(spec.lifetime_years):
         sim_year = start_year + year_offset
@@ -777,10 +785,13 @@ def simulate_lifetime(
                         charge_power_kw=opts.charge_power_kw,
                         discharge_power_kw=opts.discharge_power_kw,
                     )
-                    trace_by_key[trace_key] = (dispatch_year(ctx, battery), battery)
+                    clipped = year_reuse.clipped(ctx, battery)  # faster-sizing hook
+                    trace_by_key[trace_key] = (dispatch_year(ctx, battery, clipped), battery)
                 trace, battery = trace_by_key[trace_key]
-                run = account_year(
-                    pv, load, prices, ctx, trace, battery, tolerance, baseline_cost_dkk=base_cost
+                run = year_reuse.account(  # faster-sizing hook: idle years share one result
+                    trace, (strategy.name, delta, plan_id), lambda: account_year(
+                        pv, load, prices, ctx, trace, battery, tolerance, baseline_cost_dkk=base_cost
+                    )
                 )
                 run_by_key[run_key] = run
             years[strategy.name].append(dataclasses.replace(run))
