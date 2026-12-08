@@ -34,6 +34,7 @@ from .format_da import (
     spot_source_da,
 )
 from .pv_ownership import EXISTING_PV_ASSUMPTION_DA, pv_is_existing
+from .reuse import cached_lifetime  # faster-sizing hook
 from .simulate import LifetimeRaw, YearRun, make_strategies, simulate_lifetime
 
 
@@ -277,7 +278,7 @@ def run_simulation(
         from .advanced import run_advanced_simulation
 
         return run_advanced_simulation(request)
-    raw = simulate_lifetime(request, options)
+    raw = cached_lifetime(request, options, simulate_lifetime)  # faster-sizing hook
     realism = request.scenario.realism_factor
     strategies = {s.name: s for s in make_strategies()}
 
