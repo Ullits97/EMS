@@ -56,6 +56,7 @@ from .engine_options import (  # advanced-mode hook
 from .models import ConsumptionSpec, PVSpec, SimulationRequest, SiteSpec
 from .prices import PriceSet, build_prices, elafgift_for_year, energinet_flat, vat_factor
 from .reuse import YearReuse, clear_lifetime_cache  # faster-sizing hook
+from .co2 import CO2_FILE, co2_intensity, year_co2_kg  # co2 hook
 
 
 class EnergyBalanceError(RuntimeError):
@@ -76,6 +77,9 @@ class YearRun:
     charge_kwh: float
     discharge_kwh: float
     losses_kwh: float
+    # co2 hook (co2.py): year CO2 of grid import / export [kg]; None without data
+    co2_import_kg: float | None = None
+    co2_export_kg: float | None = None
 
     @property
     def savings_total_dkk(self) -> float:
@@ -468,6 +472,7 @@ def account_year(
     battery: Battery,
     tolerance_kwh: float,
     baseline_cost_dkk: float | None = None,
+    co2_g_per_kwh: np.ndarray | None = None,  # co2 hook
 ) -> YearRun:
     """Vectorised cash-flow/energy accounting and invariant checks for one
     dispatched year. `battery` supplies the window/efficiency parameters."""
@@ -531,6 +536,7 @@ def account_year(
 
     if baseline_cost_dkk is None:
         baseline_cost_dkk = baseline_cost(pv, load, prices)
+    co2_imp, co2_exp = year_co2_kg(imp, exp, co2_g_per_kwh)  # co2 hook
     return YearRun(
         cost_dkk=cost,
         baseline_cost_dkk=baseline_cost_dkk,
@@ -542,6 +548,8 @@ def account_year(
         charge_kwh=charge_tot,
         discharge_kwh=discharge_tot,
         losses_kwh=losses_tot,
+        co2_import_kg=co2_imp,
+        co2_export_kg=co2_exp,
     )
 
 
@@ -613,6 +621,7 @@ def _reference_token(price_area: str) -> tuple:
         f"spot_{price_area.lower()}.parquet",
         "pv_profiles.parquet",
         "consumption_profiles.parquet",
+        CO2_FILE,  # co2 hook
     ):
         path = data_dir() / name
         try:
@@ -767,6 +776,7 @@ class LifetimeInputs:
         self.token = token = _reference_token(area)
         spot, self.day_starts, self.reference_year = _reference_inputs(area, token)
         self.index = spot.index
+        self.co2 = co2_intensity(area, spot.index)  # co2 hook: g/kWh per step or None
         self.tax_scenario = request.scenario.tax_scenario
         self.site_key = (area, token, request.site.dso, float(request.site.supplier_markup_dkk_kwh))
         self.price_key = (*self.site_key, self.tax_scenario, self.start_year, *opts.price_extra(0))
@@ -916,7 +926,7 @@ def simulate_lifetime(
                 run = year_reuse.account(  # faster-sizing hook: idle years share one result
                     trace, (strategy.name, delta, plan_id), lambda: account_year(
                         life.pv, life.load, prices, ctx, trace, battery, life.tolerance,
-                        baseline_cost_dkk=base_cost,
+                        baseline_cost_dkk=base_cost, co2_g_per_kwh=life.co2,  # co2 hook
                     )
                 )
                 entry = run_by_key[run_key] = (run, life.cycles(run.discharge_kwh, battery))

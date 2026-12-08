@@ -46,6 +46,7 @@ from .simulate import LifetimeRaw, YearRun, make_strategies, simulate_lifetime
 from .dispatch.optimal import LABEL_DA as OPTIMAL_LABEL_DA  # optimal-dispatch hook
 from .dispatch.optimal import NAME as OPTIMAL_NAME
 from .optimal_lifetime import load_optimal_config, simulate_optimal_lifetime, wants_optimal
+from .co2 import co2_summary  # co2 hook
 
 
 def _breakdown(run: YearRun) -> SavingsBreakdown:
@@ -409,6 +410,7 @@ def run_simulation(
     aging = dict(raw.aging)
     extra_assumptions: list[str] = []
     optimal_info = None
+    co2_runs = {name: runs[0] for name, runs in raw.years.items()}  # co2 hook
     want, reason = wants_optimal(request)
     if want:
         cfg = load_optimal_config()
@@ -418,6 +420,7 @@ def run_simulation(
             OPTIMAL_NAME, OPTIMAL_LABEL_DA, c_headline, opt.years, request, opt.aging
         )
         aging[OPTIMAL_NAME] = opt.aging
+        co2_runs[OPTIMAL_NAME] = opt.years[0]  # co2 hook
         extra_assumptions = optimal_assumptions(cfg, reason)
         optimal_info = OptimalDispatchInfo(
             computed_because=reason,
@@ -441,4 +444,5 @@ def run_simulation(
             for i in range(request.battery.lifetime_years)
         ],
         optimal_dispatch=optimal_info,
+        co2=co2_summary(request, options, co2_runs),  # co2 hook
     )

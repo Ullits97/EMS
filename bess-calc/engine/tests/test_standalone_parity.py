@@ -142,6 +142,13 @@ def _parity_cases() -> dict[str, SimulationRequest]:
     cases["optimal_short_life"] = golden_b.model_copy(
         update={"battery": golden_b.battery.model_copy(update={"lifetime_years": 3})}
     )
+    # co2 hook: grid charging at 85 % efficiency without PV raises CO2 (co2.py).
+    cases["co2_increase_no_pv_dk1"] = golden_a.model_copy(
+        update={
+            "site": SiteSpec(price_area="DK1", dso="n1"),
+            "battery": golden_a.battery.model_copy(update={"roundtrip_efficiency": 0.85}),
+        }
+    )
     for i in range(N_RANDOM):
         rng = random.Random(SEED + i)
         request = random_request(rng)

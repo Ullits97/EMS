@@ -264,12 +264,13 @@
 
     // Year booking shared by A/B′ (runYear) and C (settleYear): one call per slot,
     // in slot order, exactly like the Python reference loop / account_year.
-    function yearBook(bat, prices) {
+    function yearBook(bat, prices, co2) {
       const { buy, sell, spotC, ttc } = prices;
       const eff = bat.eff;
       const lossC = 1 - eff, lossD = 1 / eff - 1;
       const acc = {
         cost: 0, sc: 0, arb: 0, tar: 0, imp: 0, exp: 0, charge: 0, discharge: 0, losses: 0,
+        co2Imp: 0, co2Exp: 0,
       };
       acc.step = function (t, p, lo, pvs, res, cPv, cG, d, pvFrac) {
         if (d > 0) {
@@ -296,6 +297,7 @@
           if (err > tol || err < -tol) throw new EnergyBalanceError(`Energy balance violated at step ${t}`);
         }
         acc.imp += imp; acc.exp += exp;
+        if (co2) { acc.co2Imp += imp * co2[t]; acc.co2Exp += exp * co2[t]; } // co2 hook
       };
       acc.finish = function (baseline) {
         if (Math.abs(bat.socMin + acc.charge * eff - acc.discharge / eff - bat.soc) > tol * n) {
@@ -307,15 +309,16 @@
         return {
           cost: acc.cost, baseline, sc: acc.sc, arb: acc.arb, tar: acc.tar, imp: acc.imp,
           exp: acc.exp, charge: acc.charge, discharge: acc.discharge, losses: acc.losses,
+          co2Imp: co2 ? acc.co2Imp / 1000 : null, co2Exp: co2 ? acc.co2Exp / 1000 : null,
         };
       };
       return acc;
     }
 
-    function runYear(pv, load, prices, plan, bat, baseline) {
+    function runYear(pv, load, prices, plan, bat, baseline, co2) {
       const { pvOk, gridOk, disOk, budgets, reserve, target } = plan;
       const eff = bat.eff, powerStep = bat.powerStep, socMin = bat.socMin;
-      const book = yearBook(bat, prices);
+      const book = yearBook(bat, prices, co2);
       let dayI = -1, nextDayAt = 0, gridBudget = 0;
       for (let t = 0; t < n; t++) {
         if (t === nextDayAt) {
@@ -405,6 +408,7 @@
         + (energinetForYear(startYear + off) - energinetY1);
       return {
         pv, load, year, regimeKey,
+        co2: cols["co2_" + req.site.price_area] || null, // co2 hook (co2.py)
         calendarRate: req.battery.calendar_degradation_pct_yr / 100,
         cycleLife: req.battery.cycle_life,
         battery: (soh) => new Battery(req.battery, soh),
@@ -438,7 +442,7 @@
               }
             }
             const bat = life.battery(soh);
-            const run = runYear(life.pv, life.load, shared.prices, plan, bat, shared.base);
+            const run = runYear(life.pv, life.load, shared.prices, plan, bat, shared.base, life.co2);
             entry = { run, efc: cycles(run.discharge, bat) };
             runs.set(key, entry);
           }
@@ -575,10 +579,10 @@
     }
 
     // settle_year: execute the target policy against actual PV/load with the Battery.
-    function settleYear(pv, load, prices, tg, bat, baseline) {
+    function settleYear(pv, load, prices, tg, bat, baseline, co2) {
       const P = bat.powerStep, Pd = bat.powerStep, eff = bat.eff, hi = eff * P;
       const buy = prices.buy;
-      const book = yearBook(bat, prices);
+      const book = yearBook(bat, prices, co2);
       for (let t = 0; t < n; t++) {
         const p = pv[t], lo = load[t];
         const diff = p - lo;
@@ -640,7 +644,7 @@
         const shared = life.year(k);
         const bat = life.battery(soh);
         const tg = rollingTargets(shared.prices.buy, shared.prices.sell, pvFc, loadFc, bat, 0);
-        return settleYear(life.pv, life.load, shared.prices, tg, bat, shared.base);
+        return settleYear(life.pv, life.load, shared.prices, tg, bat, shared.base, life.co2);
       };
       const years = req.battery.lifetime_years;
       const exact = exactYears(life, years);
@@ -962,6 +966,43 @@
       return { errors, req: { battery, pv, consumption, site, scenario } };
     }
 
+    // ---- co2.py: year-1 CO2 of grid import (average hourly intensity) ----------------
+    function co2Summary(req, life, runs) {
+      const co2 = life.co2;
+      if (!co2) return null;
+      let baseImpKg = 0, baseExpKg = 0, baseImpKwh = 0, noPvKg = 0, sumI = 0;
+      for (let t = 0; t < n; t++) {
+        const net = life.load[t] - life.pv[t];
+        const imp = Math.max(net, 0), exp = Math.max(-net, 0);
+        baseImpKg += imp * co2[t];
+        baseExpKg += exp * co2[t];
+        baseImpKwh += imp;
+        noPvKg += life.load[t] * co2[t];
+        sumI += co2[t];
+      }
+      baseImpKg /= 1000; baseExpKg /= 1000;
+      const strategies = {};
+      for (const [name, run] of Object.entries(runs)) {
+        if (run.co2Imp === null || run.co2Imp === undefined) continue;
+        strategies[name] = {
+          with_battery_kg: run.co2Imp,
+          change_kg: run.co2Imp - baseImpKg,
+          change_kg_export_credited: (run.co2Imp - run.co2Exp) - (baseImpKg - baseExpKg),
+          import_change_kwh: run.imp - baseImpKwh,
+          losses_kwh: run.losses,
+        };
+      }
+      return {
+        method: "average_hourly_declaration",
+        data_year: manifest.co2.data_year,
+        price_area: req.site.price_area,
+        avg_intensity_g_per_kwh: sumI / n,
+        without_battery_kg: baseImpKg,
+        without_pv_kg: noPvKg / 1000,
+        strategies,
+      };
+    }
+
     // `options.optimal === false` skips strategy C even when it is wanted (the demo
     // shim renders A/B′ first and adds C in a second pass; see shim.js).
     function runSimulation(req, options) {
@@ -974,10 +1015,11 @@
         price_optimized: economics("price_optimized", bHeadline, b, req, aging.price_optimized),
       };
       const allAging = { ...aging };
-      let extra = [], optimalInfo = null;
+      let extra = [], optimalInfo = null, optimalYear1 = null;
       const [want, reason] = wantsOptimal(req);
       if (want && !(options && options.optimal === false)) {
         const opt = simulateOptimalLifetime(req, life);
+        optimalYear1 = opt.years[0]; // co2 hook
         const cHeadline = opt.years.map((y, i) => blend(y, a[i], OPT.realism_factor));
         strategies.optimal = economics("optimal", cHeadline, opt.years, req, opt.aging);
         allAging.optimal = opt.aging;
@@ -1006,6 +1048,10 @@
           elafgiftForYear(req.scenario.tax_scenario, startYear + i)),
       };
       if (optimalInfo !== null) result.optimal_dispatch = optimalInfo;
+      const co2Runs = { self_consumption: a[0], price_optimized: b[0] }; // co2 hook
+      if (strategies.optimal) co2Runs.optimal = optimalYear1;
+      const co2 = co2Summary(req, life, co2Runs);
+      if (co2 !== null) result.co2 = co2;
       return result;
     }
 

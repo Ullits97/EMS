@@ -92,13 +92,18 @@ def parity_cases() -> dict[str, SimulationRequest]:
     return cases
 
 
+def _year_fields(run) -> dict:
+    # co2 hook: the CO2 sums are not part of the original step loop (tested in test_co2.py)
+    return {k: v for k, v in dataclasses.asdict(run).items() if not k.startswith("co2_")}
+
+
 def raw_fingerprint(raw: LifetimeRaw) -> dict:
     return {
         "reference_year": raw.reference_year,
         "start_year": raw.start_year,
         "no_pv_years": list(raw.no_pv_years),
         "years": {
-            name: [dataclasses.asdict(r) for r in runs] for name, runs in raw.years.items()
+            name: [_year_fields(r) for r in runs] for name, runs in raw.years.items()
         },
         "aging": {
             name: {"soh": list(path.soh), "efc": list(path.efc)}

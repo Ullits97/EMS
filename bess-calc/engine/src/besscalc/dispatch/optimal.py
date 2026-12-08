@@ -366,6 +366,7 @@ def settle_year(
     battery: Battery,
     tolerance_kwh: float,
     baseline_cost_dkk: float,
+    co2_g_per_kwh=None,  # co2 hook
 ):
     """Execute the target policy against actual PV/load and book the year.
 
@@ -455,5 +456,6 @@ def settle_year(
     )
     ctx = SimpleNamespace(n=n, pvs=pvs, res=res)  # the fields account_year reads
     return account_year(
-        pv, load, prices, ctx, dispatched, battery, tolerance_kwh, baseline_cost_dkk
+        pv, load, prices, ctx, dispatched, battery, tolerance_kwh, baseline_cost_dkk,
+        co2_g_per_kwh=co2_g_per_kwh,  # co2 hook
     )
