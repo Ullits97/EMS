@@ -37,7 +37,7 @@ def test_buy_price_formula_pinned():
         tariffs["energinet"]["system_tariff_dkk_kwh"][2026]["value"]
         + tariffs["energinet"]["transmission_tariff_dkk_kwh"][2026]["value"]
     )
-    elafgift = load_taxes()["elafgift_dkk_kwh"]["low_2026_27"][2026]
+    elafgift = load_taxes()["elafgift_dkk_kwh"]["low_2026_27"][2026]["value"]
     expected = (0.50 + peak_rate + energinet + elafgift + 0.04) * 1.25
 
     prices = build_prices(spot, site, "low_2026_27", 2026)
@@ -51,7 +51,7 @@ def test_sell_price_formula_pinned():
     spot = pd.Series([0.30], index=idx)
     site = SiteSpec(price_area="DK1", dso="n1")
     prices = build_prices(spot, site, "low_2026_27", 2026)
-    assert prices.sell[0] == pytest.approx(0.30 - feed_in_fees())
+    assert prices.sell[0] == pytest.approx(0.30 - feed_in_fees("n1"))
     # No VAT and no elafgift on the sell side.
     assert prices.sell[0] < 0.30
 
@@ -133,8 +133,8 @@ def test_energinet_flat_positive():
 
 
 def test_energinet_tariff_year_indexed():
-    """Energinet system + net tariff: 7.2 + 4.3 = 11.5 øre in 2026,
-    10.5 øre total from 2027 (split pro rata); default year is year 1."""
+    """DatahubPricelist (Energinet): 7.2 + 4.3 = 11.5 øre in 2026,
+    4.9 + 5.6 = 10.5 øre in 2027, held flat after; default year is year 1."""
     assert energinet_flat(2026) == pytest.approx(0.115)
     assert energinet_flat(2027) == pytest.approx(0.105)
     assert energinet_flat(2040) == pytest.approx(0.105)
@@ -142,12 +142,26 @@ def test_energinet_tariff_year_indexed():
 
 
 def test_energinet_tariff_keeps_source_metadata():
+    """Published 2026/2027 rates are verified (DatahubPricelist); the held-flat
+    default from 2028 is an assumption and marked unverified."""
     cfg = load_tariffs()["energinet"]
     for key in ("system_tariff_dkk_kwh", "transmission_tariff_dkk_kwh"):
-        for entry in cfg[key].values():
+        for year in (2026, 2027):
+            entry = cfg[key][year]
             assert entry["source"]
-            assert entry["verified"] is False
-            assert entry["valid_from"]
+            assert entry["verified"] is True
+            assert entry["valid_from"] == f"{year}-01-01"
+        default = cfg[key]["default"]
+        assert default["source"] and default["note"]
+        assert default["verified"] is False
+        assert default["valid_from"] == "2028-01-01"
+
+
+def test_energinet_2027_split():
+    """The real 2027 split (not pro rata): 4.9 øre system + 5.6 øre net."""
+    cfg = load_tariffs()["energinet"]
+    assert cfg["system_tariff_dkk_kwh"][2027]["value"] == pytest.approx(0.049)
+    assert cfg["transmission_tariff_dkk_kwh"][2027]["value"] == pytest.approx(0.056)
 
 
 def test_build_prices_uses_year_specific_energinet_tariff():
@@ -190,3 +204,27 @@ def test_lifetime_years_use_year_specific_energinet_tariff():
     y1, y2, y3 = raw.no_pv_years
     assert y2 == pytest.approx(y1 - 5000.0 * 0.01 * 1.25, rel=1e-3)
     assert y3 == y2
+
+
+def test_verified_tax_levels():
+    assert elafgift_for_year("low_2026_27", 2026) == pytest.approx(0.008)
+    assert elafgift_for_year("low_2026_27", 2027) == pytest.approx(0.008)
+    assert elafgift_for_year("low_2026_27", 2028) == pytest.approx(0.727)
+    assert elafgift_for_year("normalized_post_2027", 2026) == pytest.approx(0.727)
+
+
+def test_feed_in_fees_include_dso_feed_in_tariff():
+    assert feed_in_fees() == pytest.approx(0.0053)  # Energinet production tariff
+    assert feed_in_fees("radius") == pytest.approx(0.0053 + 0.004158)
+    assert feed_in_fees("n1") == pytest.approx(0.0053 + 0.011157)
+    assert feed_in_fees("cerius") == pytest.approx(0.0053 + 0.008429)
+
+
+def test_config_values_carry_source_metadata():
+    for entry in load_taxes()["elafgift_dkk_kwh"]["low_2026_27"].values():
+        assert entry["source"] and "verified" in entry
+    for key in ("system_tariff_dkk_kwh", "transmission_tariff_dkk_kwh"):
+        for entry in load_tariffs()["energinet"][key].values():
+            assert entry["source"] and entry["valid_from"]
+    for dso in load_tariffs()["dsos"].values():
+        assert dso["source"] and dso["verified"] is True

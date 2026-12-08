@@ -106,15 +106,20 @@ def energinet_flat(year: int | None = None) -> float:
 
 def elafgift_for_year(scenario: TaxScenario, year: int) -> float:
     timeline = load_taxes()["elafgift_dkk_kwh"][scenario]
-    return float(timeline.get(year, timeline["default"]))
+    return _for_year(timeline, year)
 
 
-def feed_in_fees() -> float:
-    return float(load_taxes()["feed_in_fees_dkk_kwh"])
+def feed_in_fees(dso: str | None = None) -> float:
+    """Sell-side fees [DKK/kWh]: Energinet production tariff plus, given a
+    DSO, its feed-in tariff (`feed_in_tariff_dkk_kwh` in tariffs.yaml)."""
+    fees = _config_value(load_taxes()["feed_in_fees_dkk_kwh"])
+    if dso is not None:
+        fees += _config_value(load_tariffs()["dsos"][dso].get("feed_in_tariff_dkk_kwh", 0.0))
+    return fees
 
 
 def vat_factor() -> float:
-    return 1.0 + float(load_taxes()["vat_rate"])
+    return 1.0 + _config_value(load_taxes()["vat_rate"])
 
 
 @dataclass(frozen=True)
@@ -160,7 +165,7 @@ def build_prices(
     spot_component = (spot_arr + site.supplier_markup_dkk_kwh) * vat
     tariff_tax_component = (dso + grid_flat) * vat
     buy = spot_component + tariff_tax_component
-    sell = spot_arr - feed_in_fees()
+    sell = spot_arr - feed_in_fees(site.dso)
     if not export_allowed:  # advanced-mode hook: surplus is not paid for
         sell = np.zeros_like(spot_arr)
     return PriceSet(

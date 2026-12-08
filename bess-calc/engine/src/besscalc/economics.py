@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from .data import load_reference_meta, load_tariffs, load_taxes
 from .engine_options import EngineOptions  # advanced-mode hook
+from .prices import vat_factor
 from .models import (
     PackageEconomics,
     PVEconomics,
@@ -195,7 +196,7 @@ def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]
         f"Netselskab: {dso_name}, tarifversion {tariff_meta.get('version_date', 'ukendt')}"
         + (" (satser ikke verificeret)." if not tariff_meta.get("verified") else "."),
         f"Afgiftsscenarie: {request.scenario.tax_scenario} med årsindekseret elafgift; "
-        f"moms {taxes['vat_rate'] * 100:.0f}% på hele købsprisen (satser ikke verificeret).",
+        f"moms {(vat_factor() - 1) * 100:.0f}% på hele købsprisen.",
         f"Elaftale: spotpris + {request.site.supplier_markup_dkk_kwh * 100:.1f} øre/kWh "
         "leverandørtillæg.",
         f"Forbrugsprofil: '{request.consumption.profile}' "
@@ -212,8 +213,10 @@ def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]
         f"realismefaktor {request.scenario.realism_factor:.2f} (interval viser begge).",
         "Batteriet eksporterer ikke til nettet (kun solcelleoverskud sælges) — det holder "
         "afgiftsbehandlingen simpel.",
-        "Salg afregnes som spot minus indfødningsgebyr; ingen elafgift eller moms på salg for "
-        "private (regler ikke verificeret). " + taxes.get("sell_side_note_da", ""),
+        "Salg afregnes som spot minus Energinets og netselskabets indfødningstarif; ingen "
+        "elafgift eller moms på salg for private under momsgrænsen (50.000 kr./år); "
+        "elhandlerens eventuelle gebyr for at købe overskudsstrøm er ikke medregnet. "
+        + taxes.get("sell_side_note_da", ""),
         f"Nutidsværdi (NPV) beregnet med {request.scenario.discount_rate * 100:.1f}% "
         "diskonteringsrente.",
     ]

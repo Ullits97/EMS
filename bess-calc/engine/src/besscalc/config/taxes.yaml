@@ -1,24 +1,92 @@
 # Danish electricity taxes and sell-side fees. DKK/kWh ex VAT unless noted.
 #
-# VALUES MARKED "TODO verify" MUST BE CHECKED AGAINST CURRENT LAW before
-# results are shown externally. (SPEC §6.5)
+# Verified 2026-12-07 against primary sources (law text on retsinformation.dk,
+# Skatteforvaltningen on skat.dk, DataHub price list on Energi Data Service);
+# see docs/rate-verification.md. (SPEC §6.5)
+# Provenance per value: {value, source, valid_from, valid_to, verified, note}.
 
-vat_rate: 0.25 # applied to the full buy-side sum
+vat_rate: # fraction, applied to the full buy-side sum (incl. tariffs and elafgift)
+  value: 0.25
+  source: >-
+    Momsloven, LBK nr. 209 af 27/02/2024, § 33 ("Afgiften udgør 25 pct. af
+    afgiftsgrundlaget"); § 27, stk. 2, nr. 1: afgifter indgår i
+    afgiftsgrundlaget, https://www.retsinformation.dk/eli/lta/2024/209
+  valid_from: null
+  valid_to: null
+  verified: true
 
 # elafgift per scenario, year-indexed so a mid-horizon change is possible.
 # "default" applies to every simulation year not listed explicitly.
+# Levels after 2027 are in 2026 prices (real), like the spot prices.
+_elafgift_sources:
+  reduced: &elafgift_reduced_src >-
+    Lov nr. 1775 af 29/12/2025, § 1, nr. 3 (elafgiftsloven § 6, stk. 1: 0,8
+    øre pr. kWh fra og med 1/1 2026 til og med 31/12 2027),
+    https://www.retsinformation.dk/eli/lta/2025/1775 — confirmed by DataHub
+    charge EA-001 "Elafgift" 0.008 DKK/kWh valid 2026-01-01..2028-01-01
+    (Energi Data Service DatahubPricelist) and skat.dk "Midlertidig
+    nedsættelse af elafgiften i 2026 og 2027"
+  statutory: &elafgift_statutory_src >-
+    Lov nr. 1775 af 29/12/2025, § 1, nr. 3 (60,9 øre pr. kWh (2015-niveau)
+    fra og med 1/1 2028, reguleret efter mineralolieafgiftslovens § 32 a),
+    https://www.retsinformation.dk/eli/lta/2025/1775 — 2026 level 72,7 øre:
+    skat.dk "Generelt om godtgørelse af energiafgifter, CO2-afgift og
+    vandafgift" ("60,9 øre pr. kWh (2015-niveau) svarende til en afgiftssats
+    på 72,7 øre pr. kWh i 2026 og 2027")
+
 elafgift_dkk_kwh:
   low_2026_27:
-    2026: 0.0080 # TODO verify: politically reduced rate 2026
-    2027: 0.0080 # TODO verify: politically reduced rate 2027
-    default: 0.7616 # TODO verify: normalized statutory rate from 2028
+    2026:
+      value: 0.0080
+      source: *elafgift_reduced_src
+      valid_from: "2026-01-01"
+      valid_to: "2026-12-31"
+      verified: true
+    2027:
+      value: 0.0080
+      source: *elafgift_reduced_src
+      valid_from: "2027-01-01"
+      valid_to: "2027-12-31"
+      verified: true
+    default:
+      value: 0.727 # statutory rate from 2028, in 2026 prices
+      source: *elafgift_statutory_src
+      valid_from: "2028-01-01"
+      valid_to: null
+      verified: true
+      note: &elafgift_real_note >-
+        Verified in 2026 prices (real terms, as the engine uses). The nominal
+        2028+ rate depends on future net price index regulation and is not
+        published. The law text covers the rate only until 31/12 2029.
   normalized_post_2027:
-    default: 0.7616 # TODO verify: full statutory rate all years
+    default:
+      value: 0.727 # statutory rate all years, in 2026 prices
+      source: *elafgift_statutory_src
+      valid_from: null
+      valid_to: null
+      verified: true
+      note: >-
+        Counterfactual scenario (no temporary reduction): the ordinary rate
+        in 2026 prices applied to every simulation year.
 
-# Sell side: sell_price = spot - feed_in_fees.
-# No elafgift or VAT on revenue for private prosumers.
-# TODO verify: current prosumer feed-in fee levels and tax treatment.
-feed_in_fees_dkk_kwh: 0.009 # TODO verify (Energinet indfoedningstarif + balancing)
+# Sell side: sell_price = spot - feed_in_fees, where feed_in_fees = this
+# Energinet production tariff + the DSO's C feed-in tariff
+# (dsos.<dso>.feed_in_tariff_dkk_kwh in tariffs.yaml).
+# No elafgift on exported electricity (elafgiftsloven § 1: levied on
+# electricity consumed in Denmark) and no VAT for private sellers below the
+# VAT registration threshold (momsloven § 48, stk. 1: 50.000 kr./år).
+feed_in_fees_dkk_kwh:
+  value: 0.0053
+  source: >-
+    Energi Data Service DatahubPricelist, GLN 5790000432752 (Energinet),
+    ChargeTypeCode 45012 "Balancetarif for produktion" (retrieved 2026-12-07)
+  valid_from: "2026-01-01"
+  valid_to: "2026-12-31"
+  verified: true
+  note: >-
+    0.0042 DKK/kWh from 1/1 2027 (not applied: the sell price is not
+    year-indexed). Supplier (elhandler) buy-back fees/spreads are contract
+    specific and not included.
 
 # Informational only — engine does NOT compute income tax (SPEC §6.5).
 sell_side_note_da: >-
