@@ -18,6 +18,34 @@
     return (x < 0 ? "-" : "") + body;
   }
 
+  // ---- format_da.py ----------------------------------------------------------------
+  // fmt_number: Python f"{x:,.Nf}" with "," and "." swapped (12.500 / 5,2).
+  function fmtNumber(x, digits) {
+    const d = digits || 0;
+    const s = pyFixed(x, d);
+    const neg = s.startsWith("-");
+    const [intPart, frac] = (neg ? s.slice(1) : s).split(".");
+    const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    return (neg ? "-" : "") + grouped + (frac === undefined ? "" : "," + frac);
+  }
+  const fmtPercent = (x, digits) => `${fmtNumber(x, digits)} %`;
+  const labelDa = (mapping, code) =>
+    Object.prototype.hasOwnProperty.call(mapping, code) ? mapping[code] : code;
+  function spotSourceDa(meta) {
+    const source = String(meta.spot_source === undefined ? "ukendt kilde" : meta.spot_source);
+    return source.split(" (")[0].trim() || "ukendt kilde";
+  }
+  function consumptionProfileNoteDa(meta, profile) {
+    const synthetic = meta.consumption_synthetic !== undefined
+      ? meta.consumption_synthetic
+      : (meta.synthetic !== undefined ? meta.synthetic : true);
+    if (synthetic) return "standardiseret syntetisk profil.";
+    let note = "forbrugsmønster fra DataHub for danske parcel- og rækkehuse " +
+      `(${meta.reference_year !== undefined ? meta.reference_year : "referenceåret"})`;
+    if (profile.split("_").includes("ev")) note += "; elbilsopladningen er et modelleret tillæg";
+    return note + ".";
+  }
+
   function createEngine(manifest, buffer) {
     const n = manifest.n;
     const cols = {};
@@ -46,7 +74,7 @@
     function buildPrices(spot, site, scenario, year) {
       const rates = manifest.dso_rates[site.dso];
       const gridFlat = energinetForYear(year) + elafgiftForYear(scenario, year);
-      const fee = manifest.feed_in_fees;
+      const fee = manifest.feed_in_fees[site.dso]; // Energinet + the DSO's feed-in tariff
       const buy = new Float64Array(n), sell = new Float64Array(n);
       const spotC = new Float64Array(n), ttc = new Float64Array(n);
       for (let t = 0; t < n; t++) {
@@ -308,8 +336,12 @@
         npv_dkk_high: npv(price, upper.map(total), rate),
       };
     }
+    // pv_ownership.py: existing panels are a sunk cost (no PV / package case).
+    const pvIsExisting = (req) => req.pv !== null && req.pv.ownership === "existing";
+
     function pvEconomics(req, years, noPvYears) {
       if (!req.pv || req.pv.price_dkk_installed === null) return null;
+      if (pvIsExisting(req)) return null;
       const horizon = req.battery.lifetime_years, rate = req.scenario.discount_rate;
       const price = req.pv.price_dkk_installed;
       const withPv = years.self_consumption.map((y) => y.baseline);
@@ -327,6 +359,7 @@
     }
     function packageEconomics(req, noPvYears, bHeadline, bUpper) {
       if (!req.pv || req.pv.price_dkk_installed === null) return null;
+      if (pvIsExisting(req)) return null;
       const horizon = req.battery.lifetime_years, rate = req.scenario.discount_rate;
       const price = req.battery.price_dkk_installed + req.pv.price_dkk_installed;
       const low = noPvYears.map((no, i) => no - bHeadline[i].cost);
@@ -344,27 +377,40 @@
     }
 
     function assumptions(req) {
-      const meta = manifest.meta, tm = manifest.tariff_meta;
-      const out = [`Referenceår for priser og profiler: ${manifest.reference_year} (${meta.spot_source || "ukendt kilde"}).`];
+      const meta = manifest.meta, tm = manifest.tariff_meta, labels = manifest.labels_da;
+      const source = meta.synthetic ? "syntetiske testdata" : spotSourceDa(meta);
+      const out = [`Referenceår for priser og profiler: ${manifest.reference_year} (${source}).`];
       if (meta.synthetic) {
-        out.push("ADVARSEL: Referencedata er syntetiske pladsholdere — kør ingestion-scripts med rigtige data, før resultater vises eksternt.");
+        out.push(
+          "ADVARSEL: Beregningen bruger syntetiske testdata i stedet for rigtige elpriser " +
+            "og solcelledata. Tallene er kun til test.",
+        );
       }
       out.push(
         `Netselskab: ${manifest.dso_names[req.site.dso]}, tarifversion ${tm.version_date || "ukendt"}` +
           (tm.verified ? "." : " (satser ikke verificeret)."),
-        `Afgiftsscenarie: ${req.scenario.tax_scenario} med årsindekseret elafgift; moms ${pyFixed(manifest.vat_rate * 100, 0)}% på hele købsprisen (satser ikke verificeret).`,
-        `Elaftale: spotpris + ${pyFixed(req.site.supplier_markup_dkk_kwh * 100, 1)} øre/kWh leverandørtillæg.`,
-        `Forbrugsprofil: '${req.consumption.profile}' (${pyFixed(req.consumption.annual_kwh, 0)} kWh/år), standardiseret syntetisk profil.`,
+        `Afgiftsscenarie: ${labelDa(labels.tax_scenario, req.scenario.tax_scenario)} ` +
+          `(årsindekseret elafgift); moms ${fmtPercent((vat - 1) * 100)} på hele købsprisen.`,
+        `Elaftale: spotpris + ${fmtNumber(req.site.supplier_markup_dkk_kwh * 100, 1)} øre/kWh leverandørtillæg.`,
+        `Forbrugsprofil: ${labelDa(labels.profile, req.consumption.profile)} ` +
+          `(${fmtNumber(req.consumption.annual_kwh)} kWh/år), ` +
+          consumptionProfileNoteDa(meta, req.consumption.profile),
         req.pv
-          ? `Solceller: ${pyFixed(req.pv.kwp, 1)} kWp, orientering ${req.pv.orientation}, hældning ${req.pv.tilt_deg}°.`
+          ? `Solceller: ${fmtNumber(req.pv.kwp, 1)} kWp, orientering ` +
+            `${labelDa(labels.orientation, req.pv.orientation)}, hældning ${req.pv.tilt_deg}°.`
           : "Ingen solceller medregnet.",
-        `Batteridegradering: lineær ${pyFixed(req.battery.calendar_degradation_pct_yr, 1)}%/år over ${req.battery.lifetime_years} år; hvert år simuleres med reduceret kapacitet.`,
-        `Prisoptimeret styring antager kendte day-ahead-priser; gevinsten er skaleret med realismefaktor ${pyFixed(req.scenario.realism_factor, 2)} (interval viser begge).`,
+        `Batteridegradering: lineær ${fmtPercent(req.battery.calendar_degradation_pct_yr, 1)}/år over ${req.battery.lifetime_years} år; hvert år simuleres med reduceret kapacitet.`,
+        `Prisoptimeret styring antager kendte day-ahead-priser; gevinsten er skaleret med realismefaktor ${fmtNumber(req.scenario.realism_factor, 2)} (interval viser begge).`,
         "Batteriet eksporterer ikke til nettet (kun solcelleoverskud sælges) — det holder afgiftsbehandlingen simpel.",
-        "Salg afregnes som spot minus indfødningsgebyr; ingen elafgift eller moms på salg for private (regler ikke verificeret). " + manifest.sell_side_note_da,
-        `Nutidsværdi (NPV) beregnet med ${pyFixed(req.scenario.discount_rate * 100, 1)}% diskonteringsrente.`,
+        "Salg afregnes som spot minus Energinets og netselskabets indfødningstarif; ingen " +
+          "elafgift eller moms på salg for private under momsgrænsen (50.000 kr./år); " +
+          "elhandlerens eventuelle gebyr for at købe overskudsstrøm er ikke medregnet. " +
+          manifest.sell_side_note_da,
+        `Nutidsværdi (NPV) beregnet med ${fmtPercent(req.scenario.discount_rate * 100, 1)} diskonteringsrente.`,
       );
-      if (req.pv && req.pv.price_dkk_installed) {
+      if (pvIsExisting(req)) {
+        out.push(manifest.existing_pv_assumption_da);
+      } else if (req.pv && req.pv.price_dkk_installed) {
         out.push(
           "Solceller alene og den samlede pakke (solceller + batteri): tilbagebetalingstid " +
             `og nutidsværdi beregnes over samme horisont (${req.battery.lifetime_years} år) ` +
@@ -422,6 +468,10 @@
           price_dkk_installed:
             r.pv.price_dkk_installed == null ? null : num(r.pv, "price_dkk_installed", pp, (v) => v > 0),
         };
+        // Optional; like PVSpec's serializer, an unset ownership is not echoed back.
+        if (r.pv.ownership != null) {
+          pv.ownership = oneOf(r.pv, "ownership", pp, ["existing", "considering"]);
+        }
       }
       const c = need(r.consumption, ["body", "request", "consumption"]);
       const cp = ["body", "request", "consumption"];
@@ -475,7 +525,7 @@
     };
   }
 
-  const api = { createEngine, EnergyBalanceError, pyFixed };
+  const api = { createEngine, EnergyBalanceError, pyFixed, fmtNumber };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.BessEngine = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

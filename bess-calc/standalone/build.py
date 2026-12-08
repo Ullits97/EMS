@@ -25,8 +25,9 @@ for p in (ROOT / "engine" / "src", ROOT):
         sys.path.insert(0, str(p))
 
 import numpy as np
-from besscalc import ENGINE_VERSION, data, prices
+from besscalc import ENGINE_VERSION, data, format_da, prices
 from besscalc.models import DISCLAIMER
+from besscalc.pv_ownership import EXISTING_PV_ASSUMPTION_DA
 from besscalc.simulate import _day_start_indices, make_strategies
 
 ORIENTATIONS = ("S", "SE_SW", "E_W")
@@ -83,13 +84,20 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
             str(year): sum(prices._for_year(v, year) for v in tariffs["energinet"].values())
             for year in _energinet_years(tariffs["energinet"])
         },
-        "vat_rate": taxes["vat_rate"],
-        "feed_in_fees": prices.feed_in_fees(),
+        "vat_rate": prices._config_value(taxes["vat_rate"]),
+        # Energinet production tariff + the DSO's feed-in tariff, per DSO.
+        "feed_in_fees": {dso: prices.feed_in_fees(dso) for dso in tariffs["dsos"]},
         "elafgift": {
-            scenario: {str(year): float(v) for year, v in timeline.items()}
+            scenario: {str(year): prices._for_year(timeline, year) for year in timeline}
             for scenario, timeline in taxes["elafgift_dkk_kwh"].items()
         },
         "sell_side_note_da": taxes.get("sell_side_note_da", ""),
+        "labels_da": {
+            "orientation": format_da.ORIENTATION_DA,
+            "profile": format_da.CONSUMPTION_PROFILE_DA,
+            "tax_scenario": format_da.TAX_SCENARIO_DA,
+        },
+        "existing_pv_assumption_da": EXISTING_PV_ASSUMPTION_DA,
         "defaults": data.load_defaults(),
         "strategy_labels": {s.name: s.label_da for s in make_strategies()},
         "meta": data.load_reference_meta(),

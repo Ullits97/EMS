@@ -84,6 +84,12 @@ def _parity_cases() -> dict[str, SimulationRequest]:
     cases["golden_b_priced_pv_post_2027"] = _with_pv_price(golden_b, 54000.0).model_copy(
         update={"scenario": ScenarioConfig(tax_scenario="normalized_post_2027")}
     )
+    # pv.ownership: an existing PV system is a sunk cost (no PV / package case).
+    priced_b = _with_pv_price(golden_b, 54000.0)
+    for ownership in ("existing", "considering"):
+        cases[f"golden_b_pv_{ownership}"] = priced_b.model_copy(
+            update={"pv": priced_b.pv.model_copy(update={"ownership": ownership})}
+        )
     # Exact binary ties in every formatted assumption figure and the payback rounding
     # (Python rounds half to even, JS toFixed rounds half up).
     cases["format_ties_short_life"] = SimulationRequest(
@@ -216,6 +222,7 @@ INVALID = {
     "pv_bad_orientation": (["pv", "orientation"], "N"),
     "pv_tilt_out_of_range": (["pv", "tilt_deg"], 91),
     "pv_price_negative": (["pv", "price_dkk_installed"], -5),
+    "pv_bad_ownership": (["pv", "ownership"], "rented"),
     "consumption_unknown_profile": (["consumption", "profile"], "office"),
     "site_unknown_dso": (["site", "dso"], "trefor"),
     "site_bad_area": (["site", "price_area"], "SE3"),
@@ -279,4 +286,19 @@ def test_py_fixed_matches_python_format():
     )
     proc = subprocess.run([NODE, "-e", script], check=True, capture_output=True, text=True)
     expected = [format(x, f".{d}f") for x in values for d in (0, 1, 2)]
+    assert json.loads(proc.stdout) == expected
+
+
+def test_fmt_number_matches_format_da():
+    from besscalc.format_da import fmt_number
+
+    values = [0.0, 0.125, 2.25, 999.5, 1000.0, 4500.5, 12500.0, 123456.789, 1234567.891, -1.5,
+              -1234.5, 0.04 * 100, 0.015 * 100]
+    script = (
+        f"const {{fmtNumber}}=require({json.dumps(str(STANDALONE / 'engine.js'))});"
+        f"const v={json.dumps(values)};"
+        "console.log(JSON.stringify(v.flatMap(x=>[0,1,2].map(d=>fmtNumber(x,d)))));"
+    )
+    proc = subprocess.run([NODE, "-e", script], check=True, capture_output=True, text=True)
+    expected = [fmt_number(x, d) for x in values for d in (0, 1, 2)]
     assert json.loads(proc.stdout) == expected
