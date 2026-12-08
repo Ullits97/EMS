@@ -20,6 +20,12 @@
   margin: 0 0 16px;
 }
 
+.bc-adv-tablist {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
 .bc-adv-tab {
   background: none;
   border: 1px solid transparent;

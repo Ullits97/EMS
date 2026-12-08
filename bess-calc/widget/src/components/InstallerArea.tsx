@@ -80,26 +80,30 @@ export function InstallerArea({ installer, catalog }: AreaProps) {
     <>
       {installer.promptOpen && !unlocked ? <KeyPrompt installer={installer} /> : null}
       {unlocked ? (
-        <div className="bc-adv-keep bc-adv-tabs" role="tablist" aria-label="Visning">
-          {(
-            [
-              ["overview", "Overblik"],
-              ["advanced", "Avanceret"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              id={`bc-tab-${id}`}
-              aria-selected={installer.tab === id}
-              aria-controls={id === "advanced" ? "bc-panel-advanced" : undefined}
-              className={"bc-adv-tab" + (installer.tab === id ? " is-active" : "")}
-              onClick={() => installer.setTab(id)}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="bc-adv-keep bc-adv-tabs">
+          {/* The tablist holds only the tabs (ARIA: no other children); the
+              logout button sits next to it. */}
+          <div className="bc-adv-tablist" role="tablist" aria-label="Visning">
+            {(
+              [
+                ["overview", "Overblik"],
+                ["advanced", "Avanceret"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`bc-tab-${id}`}
+                aria-selected={installer.tab === id}
+                aria-controls={id === "advanced" ? "bc-panel-advanced" : undefined}
+                className={"bc-adv-tab" + (installer.tab === id ? " is-active" : "")}
+                onClick={() => installer.setTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <button type="button" className="bc-adv-reset bc-adv-logout" onClick={installer.logout}>
             Log ud
           </button>
