@@ -40,6 +40,12 @@ test("input -> result -> lead, read back through the leads API", async ({ page, 
 
   await page.locator("#bc-postcode").fill("8000");
   await expect(page.getByText("Netområde: N1")).toBeVisible();
+  // Hold the request briefly so the loading state is observable: the API
+  // caches results, so a repeated identical calculation answers in ms.
+  await page.route(`${API_URL}/api/v1/simulate`, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.fallback();
+  });
   const simulation = page.waitForResponse(
     (r) => r.url() === `${API_URL}/api/v1/simulate` && r.request().method() === "POST",
   );

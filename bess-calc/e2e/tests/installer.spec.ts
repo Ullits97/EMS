@@ -27,11 +27,23 @@ test("installer: login -> Avanceret tab -> calculation -> back to overview", asy
   const key = page.getByLabel(T.installerKey);
   await expect(key).toBeVisible();
 
-  // Wrong key: rejected with an error, still locked.
+  // Wrong key: rejected with an error, still locked. The API's answer is
+  // stubbed here: real failed attempts count towards the server's brute-force
+  // limit (5 per client per 10 min, covered by api/tests/test_installer.py),
+  // which retries and repeated runs would otherwise exhaust.
+  const verifyUrl = `**/api/v1/tenants/${INSTALLER_TENANT}/installer/verify`;
+  await page.route(verifyUrl, (route) =>
+    route.fulfill({
+      status: 403,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "Forkert installatørnøgle." }),
+    }),
+  );
   await key.fill("wrong-key");
   await page.getByRole("button", { name: T.unlock }).click();
-  await expect(page.locator("#bc-installer-key-err")).toBeVisible();
+  await expect(page.locator("#bc-installer-key-err")).toContainText("Forkert installatørnøgle.");
   await expect(page.getByRole("tab")).toHaveCount(0);
+  await page.unroute(verifyUrl);
 
   await key.fill(INSTALLER_KEY);
   await page.getByRole("button", { name: T.unlock }).click();
