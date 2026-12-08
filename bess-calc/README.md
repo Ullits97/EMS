@@ -286,3 +286,16 @@ the installer journey: key login → "Avanceret" tab → calculation. CI: the
 
 The widget asks "Har du solceller?" (Nej / Ja, jeg har solceller / Jeg overvejer
 solceller); owners enter their own kWp and orientation, with no price field.
+
+## Optional: Avanceret prefill from Overblik
+
+With installer mode on (`advanced_mode` in the tenant file), the "Avanceret" tab starts from what
+is entered in "Overblik": postcode (price area + DSO), household type / annual kWh, solar (Nej / Ja, jeg
+har solceller / Jeg overvejer solceller, kWp, orientation) and the chosen battery. Fields Overblik has
+no value for keep the catalog values. A note "Udfyldt fra Overblik" with an "Opdatér fra Overblik"
+button re-syncs; an edited form is never overwritten without confirmation. Avanceret also has a
+postcode field (same validation and mapping as Overblik) and a "Har kunden solceller?" selector.
+
+No API change: the request carries `site` and `pv.ownership` in the base request, so Beregn with no
+overrides equals the Overblik result for the same inputs. Nothing to enable beyond installer mode;
+tenants without it are unaffected.

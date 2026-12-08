@@ -9,6 +9,7 @@ interface Props {
   error: string | null;
   disabled?: boolean;
   disabledNote?: string;
+  extraHint?: string; // e.g. the DSO area for a postcode
   onChange: (value: FieldValue) => void;
   onReset: () => void;
 }
@@ -23,6 +24,7 @@ export function AdvancedField({
   error,
   disabled,
   disabledNote,
+  extraHint,
   onChange,
   onReset,
 }: Props) {
@@ -86,15 +88,16 @@ export function AdvancedField({
             <input
               id={id}
               className="bc-input"
-              inputMode="decimal"
+              inputMode={field.kind === "text" ? "numeric" : "decimal"}
+              maxLength={field.kind === "text" ? field.maxLength : undefined}
               value={String(value)}
-              placeholder={field.optional ? "ikke sat" : undefined}
+              placeholder={field.kind === "text" ? "fx 2100" : field.optional ? "ikke sat" : undefined}
               disabled={disabled}
               aria-invalid={error ? true : undefined}
               aria-describedby={describedBy}
               onChange={(e) => onChange(e.target.value)}
             />
-            {field.unit ? <span className="bc-adv-unit">{field.unit}</span> : null}
+            {field.kind === "number" && field.unit ? <span className="bc-adv-unit">{field.unit}</span> : null}
           </>
         )}
       </div>
@@ -103,7 +106,7 @@ export function AdvancedField({
           ? disabledNote
           : field.kind === "number"
             ? rangeHint(field)
-            : null}
+            : (extraHint ?? null)}
         {field.help && !(disabled && disabledNote) ? (
           <span className="bc-adv-help">{field.help}</span>
         ) : null}

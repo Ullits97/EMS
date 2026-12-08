@@ -1,23 +1,34 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   FIELDS,
   SECTIONS,
   buildBaseRequest,
   buildOverrides,
   composedLoad,
-  defaultValues,
   isChanged,
+  POSTCODE_ID,
+  PV_OWNERSHIP_ID,
   validateAll,
+  withPostcode,
   type FieldValue,
   type FormValues,
   type SectionId,
 } from "../advanced/fields";
 import { InstallerError, simulateAdvanced } from "../advanced/installerApi";
+import {
+  makeSeed,
+  seedKey,
+  seedProduct,
+  seededDefaults,
+  type OverviewDraft,
+  type Seed,
+} from "../advanced/prefill";
 import { computeQuote } from "../advanced/quote";
 import { parseScenario, scenarioText, scenarioToJson, toScenario } from "../advanced/scenario";
 import type { AdvancedSimulationResult } from "../advanced/types";
 import type { InstallerMode } from "../advanced/useInstallerMode";
 import { dkk, paybackYearsText } from "../format";
+import { mapPostcode } from "../postcode";
 import type { TenantCatalog } from "../types";
 import { AdvancedField } from "./AdvancedField";
 import { ParamsUsedTable } from "./ParamsUsedTable";
@@ -28,6 +39,10 @@ import { ResultStep } from "./ResultStep";
 interface Props {
   catalog: TenantCatalog;
   installer: InstallerMode;
+  /** Current Overblik inputs; Avanceret starts from them. */
+  draft?: OverviewDraft | null;
+  /** True while the Avanceret tab is the visible one. */
+  active?: boolean;
 }
 
 type Phase =
@@ -44,11 +59,15 @@ function sectionDisabled(id: string, values: FormValues): boolean {
   return false;
 }
 
-export function AdvancedTab({ catalog, installer }: Props) {
-  const [productName, setProductName] = useState(catalog.products[0]?.name ?? "");
+export function AdvancedTab({ catalog, installer, draft = null, active = true }: Props) {
+  // Overblik prefill: the seed layers the customer's inputs on the catalog defaults.
+  const [seed, setSeed] = useState<Seed>(() => makeSeed(draft, catalog));
+  const [productName, setProductName] = useState(() => seedProduct(seed, catalog)?.name ?? "");
   const product = catalog.products.find((p) => p.name === productName) ?? catalog.products[0];
-  const defaults = useMemo(() => defaultValues(product), [product]);
-  const [values, setValues] = useState<FormValues>(() => defaultValues(product));
+  const defaults = useMemo(() => seededDefaults(product, seed), [product, seed]);
+  const [values, setValues] = useState<FormValues>(() => seededDefaults(product, seed));
+  const [stale, setStale] = useState(false); // Overblik changed while Avanceret has edits
+  const [confirmResync, setConfirmResync] = useState(false);
   const [quoteText, setQuoteText] = useState<QuoteText>(DEFAULT_QUOTE_TEXT);
   const [useQuoteChoice, setUseQuoteChoice] = useState<boolean | null>(null);
   const [phase, setPhase] = useState<Phase>({ step: "form" });
@@ -58,13 +77,18 @@ export function AdvancedTab({ catalog, installer }: Props) {
 
   const { quote, errors: quoteErrors } = quoteFromText(quoteText);
   const pvOn = values["pv.enabled"] === true;
-  const quoteResult = computeQuote(quote, pvOn);
+  const pvExisting = pvOn && values[PV_OWNERSHIP_ID] === "existing"; // already paid: not in the quote
+  const pvPaid = pvOn && !pvExisting;
+  const quoteResult = computeQuote(quote, pvPaid);
   const useQuote = (useQuoteChoice ?? quoteResult.customerTotalDkk > 0) && quoteResult.customerTotalDkk > 0;
   const composed = composedLoad(values);
 
   function lockNote(id: string): string | undefined {
     if (useQuote && (id === "battery.price_dkk" || id === "battery.installation_cost_dkk" || id === "pv.price_dkk")) {
       return "Styres af tilbuddet nedenfor.";
+    }
+    if (id === "pv.price_dkk" && pvExisting) {
+      return "Eksisterende solceller er allerede betalt — prisen indgår ikke.";
     }
     if (id === "household.profile" && composed) {
       return "Standardprofil — elbil/varmepumpe lægges til separat.";
@@ -80,14 +104,49 @@ export function AdvancedTab({ catalog, installer }: Props) {
   const errorCount = Object.keys(errors).length + Object.keys(quoteErrors).length;
 
   function setValue(id: string, v: FieldValue): void {
+    if (id === POSTCODE_ID) {
+      setValues((prev) => withPostcode(prev, String(v).replace(/\D/g, "")));
+      return;
+    }
     setValues((prev) => ({ ...prev, [id]: v }));
   }
+
+  // --- Overblik sync -------------------------------------------------------
+  const dirty =
+    FIELDS.some((f) => isChanged(f.id, values, defaults)) ||
+    productName !== seedProduct(seed, catalog)?.name ||
+    JSON.stringify(quoteText) !== JSON.stringify(DEFAULT_QUOTE_TEXT);
+
+  function applySeed(next: Seed): void {
+    const p = seedProduct(next, catalog);
+    setSeed(next);
+    setProductName(p.name);
+    setValues(seededDefaults(p, next));
+    setStale(false);
+    setConfirmResync(false);
+    setPhase({ step: "form" });
+  }
+
+  // Opening the tab picks up changes made in Overblik meanwhile: silently when
+  // the form is untouched, otherwise only flagged (never overwrites edits).
+  const wasActive = useRef(false);
+  useEffect(() => {
+    if (active && !wasActive.current) {
+      const next = makeSeed(draft, catalog);
+      if (seedKey(next) !== seedKey(seed)) {
+        if (dirty) setStale(true);
+        else applySeed(next);
+      }
+    }
+    wasActive.current = active;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
 
   function changeProduct(name: string): void {
     const next = catalog.products.find((p) => p.name === name);
     if (!next) return;
     const oldDefaults = defaults;
-    const newDefaults = defaultValues(next);
+    const newDefaults = seededDefaults(next, seed);
     // Keep the installer's edits; move untouched fields to the new product's defaults.
     setValues((prev) => {
       const out: FormValues = { ...prev };
@@ -108,11 +167,11 @@ export function AdvancedTab({ catalog, installer }: Props) {
     if (errorCount > 0 || !installer.token) return;
     setPhase({ step: "loading" });
     const prices = useQuote
-      ? { batteryPriceDkk: quoteResult.batteryShareDkk, pvPriceDkk: pvOn ? quoteResult.pvShareDkk : null }
+      ? { batteryPriceDkk: quoteResult.batteryShareDkk, pvPriceDkk: pvPaid ? quoteResult.pvShareDkk : null }
       : null;
     try {
       const result = await simulateAdvanced(installer.apiBase, installer.tenantId, installer.token, {
-        ...buildBaseRequest(product),
+        ...buildBaseRequest(product, defaults, values),
         advanced: buildOverrides(values, defaults, prices),
       });
       setPhase({ step: "result", result });
@@ -146,7 +205,7 @@ export function AdvancedTab({ catalog, installer }: Props) {
       const s = parseScenario(await file.text());
       const nextProduct = catalog.products.find((p) => p.name === s.product) ?? product;
       setProductName(nextProduct.name);
-      setValues({ ...defaultValues(nextProduct), ...s.values });
+      setValues({ ...seededDefaults(nextProduct, seed), ...s.values });
       setQuoteText(quoteToText(s.quote));
       setUseQuoteChoice(s.use_quote);
       setPhase({ step: "form" });
@@ -182,6 +241,14 @@ export function AdvancedTab({ catalog, installer }: Props) {
       setNotice(ok ? "Opsummeringen er kopieret som tekst." : "Kopiering mislykkedes i denne browser.");
     }
   }
+
+  const pcText = String(values[POSTCODE_ID] ?? "");
+  const pcSite = /^\d{4}$/.test(pcText) ? mapPostcode(parseInt(pcText, 10)) : null;
+  const postcodeHint = pcSite
+    ? `Netområde: ${pcSite.label}`
+    : pcText === ""
+      ? "Uden postnummer bruges elområdet og netselskabet nedenfor (som standard DK1 og N1)."
+      : undefined;
 
   const toolbar = (
     <div className="bc-adv-toolbar">
@@ -293,6 +360,43 @@ export function AdvancedTab({ catalog, installer }: Props) {
   return (
     <form className="bc-form bc-adv-form" onSubmit={calculate} noValidate>
       {toolbar}
+      {draft ? (
+        <div className="bc-adv-sync" data-testid="adv-sync">
+          <p className="bc-adv-sync-title">
+            <strong>Udfyldt fra Overblik</strong>
+            {seed.summary ? `: ${seed.summary}` : null}
+          </p>
+          {seed.notes.map((n) => (
+            <p key={n} className="bc-adv-hint">
+              {n}
+            </p>
+          ))}
+          {stale ? (
+            <p className="bc-adv-hint" role="status">
+              Overblik er ændret, siden formularen blev udfyldt. Dine ændringer her er bevaret.
+            </p>
+          ) : null}
+          {confirmResync ? (
+            <p className="bc-adv-hint" role="alert">
+              Dine ændringer i Avanceret overskrives.{" "}
+              <button type="button" className="bc-adv-reset" onClick={() => applySeed(makeSeed(draft, catalog))}>
+                Overskriv
+              </button>{" "}
+              <button type="button" className="bc-adv-reset" onClick={() => setConfirmResync(false)}>
+                Behold mine ændringer
+              </button>
+            </p>
+          ) : (
+            <button
+              type="button"
+              className="bc-adv-tool"
+              onClick={() => (dirty ? setConfirmResync(true) : applySeed(makeSeed(draft, catalog)))}
+            >
+              Opdatér fra Overblik
+            </button>
+          )}
+        </div>
+      ) : null}
       <div className="bc-field">
         <label className="bc-label" htmlFor="bc-adv-product">
           Udgangspunkt (batterimodel fra kataloget)
@@ -310,13 +414,13 @@ export function AdvancedTab({ catalog, installer }: Props) {
           ))}
         </select>
         <p className="bc-adv-hint">
-          Felterne starter på modellens værdier. Kun ændrede felter sendes som avancerede
+          Felterne starter på modellens værdier og dine indtastninger i Overblik. Kun ændrede felter sendes som avancerede
           parametre.{" "}
           <button
             type="button"
             className="bc-adv-reset"
             onClick={() => {
-              setValues(defaultValues(product));
+              setValues(defaults);
               setQuoteText(DEFAULT_QUOTE_TEXT);
               setUseQuoteChoice(null);
             }}
@@ -330,7 +434,7 @@ export function AdvancedTab({ catalog, installer }: Props) {
         const count = changedIn(section.id);
         const sectionErrors = FIELDS.filter((f) => f.section === section.id && errors[f.id]).length;
         return (
-          <details key={section.id} className="bc-adv-section" open={section.id === "battery" || sectionErrors > 0}>
+          <details key={section.id} className="bc-adv-section" open={section.id === "battery" || section.id === "grid" || sectionErrors > 0}>
             <summary>
               <span>{section.title}</span>
               {count ? <span className="bc-adv-badge">{count} ændret</span> : null}
@@ -349,6 +453,7 @@ export function AdvancedTab({ catalog, installer }: Props) {
                     error={errors[f.id] ?? null}
                     disabled={disabled}
                     disabledNote={lockNote(f.id)}
+                    extraHint={f.id === POSTCODE_ID ? postcodeHint : undefined}
                     onChange={(v) => setValue(f.id, v)}
                     onReset={() => setValue(f.id, defaults[f.id])}
                   />
@@ -366,7 +471,7 @@ export function AdvancedTab({ catalog, installer }: Props) {
         </summary>
         <QuoteBuilder
           text={quoteText}
-          includePv={pvOn}
+          includePv={pvPaid}
           useQuote={useQuote}
           onChange={setQuoteText}
           onUseQuote={setUseQuoteChoice}

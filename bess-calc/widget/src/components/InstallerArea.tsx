@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import "../advanced/advanced.css";
 import type { InstallerMode } from "../advanced/useInstallerMode";
+import type { OverviewDraft } from "../advanced/prefill";
 import type { TenantCatalog } from "../types";
 import { AdvancedTab } from "./AdvancedTab";
 
@@ -14,6 +15,7 @@ export { useInstallerMode } from "../advanced/useInstallerMode";
 interface AreaProps {
   installer: InstallerMode;
   catalog: TenantCatalog | null;
+  draft?: OverviewDraft | null; // current Overblik inputs, for prefilling Avanceret
 }
 
 function KeyPrompt({ installer }: { installer: InstallerMode }) {
@@ -74,7 +76,7 @@ function KeyPrompt({ installer }: { installer: InstallerMode }) {
   );
 }
 
-export function InstallerArea({ installer, catalog }: AreaProps) {
+export function InstallerArea({ installer, catalog, draft = null }: AreaProps) {
   const unlocked = installer.token !== null;
   return (
     <>
@@ -117,7 +119,7 @@ export function InstallerArea({ installer, catalog }: AreaProps) {
           aria-labelledby="bc-tab-advanced"
           hidden={installer.tab !== "advanced"}
         >
-          <AdvancedTab catalog={catalog} installer={installer} />
+          <AdvancedTab catalog={catalog} installer={installer} draft={draft} active={installer.tab === "advanced"} />
         </div>
       ) : null}
     </>

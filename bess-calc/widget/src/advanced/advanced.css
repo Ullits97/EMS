@@ -341,3 +341,26 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* "Udfyldt fra Overblik" note on top of the Avanceret form */
+.bc-adv-sync {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--bc-border);
+  border-radius: 8px;
+  background: var(--bc-surface);
+}
+
+.bc-adv-sync-title {
+  margin: 0;
+  font-size: 13px;
+  color: var(--bc-text);
+}
+
+.bc-adv-sync .bc-adv-tool {
+  margin-top: 4px;
+}
