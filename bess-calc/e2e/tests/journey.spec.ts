@@ -117,7 +117,7 @@ test("PV catalog product, chosen battery with edited price and own consumption",
   await page.getByRole("button", { name: T.ownKwh }).click();
   await page.locator("#bc-kwh").fill("6000");
 
-  await page.getByLabel(T.hasPv).check();
+  await page.getByLabel(T.pvConsidering).check();
   await page.locator("#bc-pv").selectOption("Mellem anlæg");
   await expect(page.locator("#bc-pv-price")).toHaveValue("54000");
   await page.locator("#bc-orient").selectOption("SE_SW");
@@ -141,10 +141,32 @@ test("PV catalog product, chosen battery with edited price and own consumption",
   await details.locator("summary").click();
   await expect(details).toContainText("DK2 · netselskab Radius");
   await expect(details).toContainText("6.000 kWh/år");
-  await expect(details).toContainText("6 kWp, orientering SE_SW · 54.000 kr. installeret");
+  await expect(details).toContainText("6 kWp, orientering sydøst/sydvest · 54.000 kr. installeret");
   await expect(details).toContainText("Standard 10 kWh — 10 kWh · 49.900 kr. installeret");
   await expectNoBrokenNumbers(page);
   await expectNoHorizontalScroll(page, "result with PV");
+});
+
+test("existing solar panels: own kWp, no price, battery-only investment", async ({ page }) => {
+  await openWidget(page);
+  await page.getByLabel(T.pvExisting).check();
+  // Owners enter their own system; no catalog choice and no PV price.
+  await expect(page.locator("#bc-pv")).toHaveCount(0);
+  await expect(page.locator("#bc-pv-price")).toHaveCount(0);
+  await page.locator("#bc-kwp").fill("7,5");
+  await page.locator("#bc-orient").selectOption("E_W");
+  await page.locator("#bc-battery").selectOption("Standard 10 kWh");
+  await calculate(page, "2100");
+
+  await expect(page.getByRole("heading", { name: "Giver solceller alene mening?" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /Samlet pakke-økonomi/ })).toHaveCount(0);
+  await expect(headline(page)).toContainText("Standard 10 kWh");
+  const details = page.locator("details.bc-details", { hasText: "Dine indtastninger" });
+  await details.locator("summary").click();
+  await expect(details).toContainText("7,5 kWp, orientering øst/vest · eksisterende anlæg");
+  await expect(page.locator(".bc-root")).toContainText("Solcellerne findes allerede");
+  await expectNoBrokenNumbers(page);
+  await expectNoHorizontalScroll(page, "result with existing PV");
 });
 
 test("'Ret indtastning' returns to the form with the entered values", async ({ page }) => {
@@ -152,7 +174,7 @@ test("'Ret indtastning' returns to the form with the entered values", async ({ p
   await page.locator("#bc-household").selectOption({ index: 2 });
   await page.getByRole("button", { name: T.ownKwh }).click();
   await page.locator("#bc-kwh").fill("7500");
-  await page.getByLabel(T.hasPv).check();
+  await page.getByLabel(T.pvConsidering).check();
   await page.locator("#bc-pv").selectOption("Lille anlæg");
   await page.locator("#bc-orient").selectOption("E_W");
   await page.locator("#bc-battery").selectOption("Kompakt 5 kWh");
@@ -166,7 +188,7 @@ test("'Ret indtastning' returns to the form with the entered values", async ({ p
   await expect(page.locator("#bc-postcode")).toHaveValue("5000");
   await expect(page.locator("#bc-household")).toHaveValue("2");
   await expect(page.locator("#bc-kwh")).toHaveValue("7500");
-  await expect(page.getByLabel(T.hasPv)).toBeChecked();
+  await expect(page.getByLabel(T.pvConsidering)).toBeChecked();
   await expect(page.locator("#bc-pv")).toHaveValue("Lille anlæg");
   await expect(page.locator("#bc-orient")).toHaveValue("E_W");
   await expect(page.locator("#bc-battery")).toHaveValue("Kompakt 5 kWh");

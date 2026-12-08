@@ -25,7 +25,7 @@ test("accessibility and layout of input, result and lead screens", async ({ page
   // Every optional input visible at once.
   await page.locator("#bc-postcode").fill("8000");
   await page.getByRole("button", { name: T.ownKwh }).click();
-  await page.getByLabel(T.hasPv).check();
+  await page.getByLabel(T.pvConsidering).check();
   await page.locator("#bc-pv").selectOption("Mellem anlæg");
   await page.locator("#bc-battery").selectOption("Standard 10 kWh");
   await page.getByRole("button", { name: "Forklaring: postnummer" }).click();

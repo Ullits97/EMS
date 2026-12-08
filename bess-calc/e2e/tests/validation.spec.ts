@@ -54,7 +54,7 @@ test("consumption and price overrides must be positive", async ({ page }) => {
   await page.locator("#bc-battery-price").fill("45000");
   await expect(submitButton(page)).toBeEnabled();
 
-  await page.getByLabel(T.hasPv).check();
+  await page.getByLabel(T.pvConsidering).check();
   await page.locator("#bc-pv").selectOption("Lille anlæg");
   await page.locator("#bc-pv-price").fill("0");
   await expect(submitButton(page)).toBeDisabled();
