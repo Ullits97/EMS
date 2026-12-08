@@ -22,7 +22,12 @@ export function BatteryComparisonTable({ alternatives, selectedName }: Props) {
   const npvRange = maxNpv - minNpv;
 
   return (
-    <div className="bc-table-wrap">
+    <div
+      className="bc-table-wrap"
+      tabIndex={0}
+      role="region"
+      aria-label="Sammenligning af batteristørrelser"
+    >
       <table className="bc-table">
         <thead>
           <tr>

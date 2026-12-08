@@ -18,7 +18,12 @@ export function SystemComparisonTable({ costWithoutPv, strategyB }: Props) {
   ];
 
   return (
-    <div className="bc-table-wrap">
+    <div
+      className="bc-table-wrap"
+      tabIndex={0}
+      role="region"
+      aria-label="Ingen anlæg vs. kun solceller vs. solceller + batteri"
+    >
       <table className="bc-table">
         <thead>
           <tr>

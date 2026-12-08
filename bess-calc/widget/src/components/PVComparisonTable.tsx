@@ -26,7 +26,12 @@ export function PVComparisonTable({ alternatives, selectedKwp }: Props) {
   const npvRange = maxNpv - minNpv;
 
   return (
-    <div className="bc-table-wrap">
+    <div
+      className="bc-table-wrap"
+      tabIndex={0}
+      role="region"
+      aria-label="Sammenligning af solcellestørrelser"
+    >
       <table className="bc-table">
         <thead>
           <tr>

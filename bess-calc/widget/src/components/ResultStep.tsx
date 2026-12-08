@@ -204,6 +204,8 @@ export function ResultStep({
             <Tooltip
               formatter={(value: number | string) => dkk(Number(value))}
               cursor={{ fill: "rgba(0,0,0,0.04)" }}
+              // Series colors fail WCAG contrast as text on white; keep text dark.
+              itemStyle={{ color: "#2b2b2b" }}
             />
             <Legend wrapperStyle={{ fontSize: 13 }} />
             <Bar
@@ -263,7 +265,12 @@ export function ResultStep({
       ) : null}
 
       <h3 className="bc-section-title">Standard vs. prisoptimeret styring</h3>
-      <div className="bc-table-wrap">
+      <div
+        className="bc-table-wrap"
+        tabIndex={0}
+        role="region"
+        aria-label="Standard vs. prisoptimeret styring"
+      >
         <table className="bc-table">
           <thead>
             <tr>
