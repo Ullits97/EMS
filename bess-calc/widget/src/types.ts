@@ -25,7 +25,8 @@ export interface SimulationRequest {
   pv: PVSpec | null;
   consumption: { annual_kwh: number; profile: string };
   site: { price_area: "DK1" | "DK2"; dso: string };
-  scenario: { tax_scenario: string };
+  // optimal_dispatch: strategy C ("Optimal styring (beta)"); omitted = only with PV.
+  scenario: { tax_scenario: string; optimal_dispatch?: boolean };
 }
 
 export interface SavingsBreakdown {
@@ -50,6 +51,30 @@ export interface StrategyEconomics {
   payback_years_high: number | null;
   npv_dkk: number;
   npv_dkk_high: number;
+  // Optional: results from engines before cycle aging lack it.
+  degradation?: DegradationSummary | null;
+}
+
+export interface DegradationSummary {
+  soh_by_year_pct: number[];
+  soh_end_of_life_pct: number;
+  equivalent_full_cycles_year1: number;
+  equivalent_full_cycles_avg: number;
+  equivalent_full_cycles_total: number;
+  cycle_life_used_pct: number;
+  capacity_loss_calendar_pct: number;
+  capacity_loss_cycle_pct: number;
+  end_of_life_threshold_pct: number;
+  end_of_life_year: number | null;
+  reaches_end_of_life: boolean;
+}
+
+export interface OptimalDispatchInfo {
+  computed_because: "pv" | "requested";
+  realism_factor: number;
+  wear_cost_dkk_kwh: number;
+  decision_hour: number;
+  exact_years: number[];
 }
 
 export interface PVEconomics {
@@ -87,6 +112,8 @@ export interface SimulationResult {
   cost_without_pv_dkk_avg?: number;
   start_year?: number;
   elafgift_dkk_kwh_by_year?: number[];
+  // Present only when strategy C was computed (strategies.optimal is then set).
+  optimal_dispatch?: OptimalDispatchInfo;
 }
 
 export interface Branding {

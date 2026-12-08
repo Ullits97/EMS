@@ -51,8 +51,10 @@ test("accessibility and layout of input, result and lead screens", async ({ page
 
   // Wide tables scroll inside their own region; keyboard users must be able
   // to focus that region to scroll it (WCAG 2.1.1).
+  // (battery sizes, PV sizes, no system vs. PV vs. PV + battery; the control
+  // strategies are compared in cards, not a table).
   const regions = page.locator(".bc-table-wrap");
-  await expect(regions).toHaveCount(4);
+  await expect(regions).toHaveCount(3);
   for (const region of await regions.all()) {
     await expect(region).toHaveAttribute("tabindex", "0");
     await expect(region).toHaveRole("region");

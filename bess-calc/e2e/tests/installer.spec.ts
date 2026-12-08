@@ -76,3 +76,29 @@ test("installer: login -> Avanceret tab -> calculation -> back to overview", asy
   await page.getByRole("tab", { name: T.tabOverview }).click();
   await expect(panel).toBeHidden();
 });
+
+test("installer: 'Optimal styring (beta)' can be chosen as the strategy", async ({ page }) => {
+  await openWidget(page, INSTALLER_TENANT, INSTALLER_BRAND);
+  await page.getByRole("button", { name: T.installerLink, exact: true }).click();
+  await page.getByLabel(T.installerKey).fill(INSTALLER_KEY);
+  await page.getByRole("button", { name: T.unlock }).click();
+  await page.getByRole("tab", { name: T.tabAdvanced }).click();
+  const panel = page.locator("#bc-panel-advanced");
+  await panel.locator("details.bc-adv-section > summary", { hasText: "Økonomi" }).click();
+  const select = panel.getByLabel("Styring i overblikket");
+  await select.selectOption("optimal");
+
+  const simulate = page.waitForResponse(
+    (r) => r.url().endsWith("/api/v1/simulate") && r.request().method() === "POST",
+  );
+  await panel.getByRole("button", { name: T.advCalculate, exact: true }).click();
+  const response = await simulate;
+  expect(response.status()).toBe(200);
+  const body = await response.json();
+  expect(body.strategies.optimal.label_da).toBe("Optimal styring (beta)");
+  expect(body.optimal_dispatch.computed_because).toBe("requested");
+  await expect(panel.locator(".bc-headline").first()).toContainText("Optimal styring (beta)", {
+    timeout: 60_000,
+  });
+  await expectNoBrokenNumbers(page);
+});

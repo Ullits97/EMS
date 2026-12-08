@@ -16,7 +16,7 @@ test("savings labels say 'gns.' or '2026 (år 1)'; tax note explains the differe
   await resultWithPv(page);
   const labels = await page
     .locator(
-      ".bc-stat-label, .bc-table th, .bc-table td[data-label], .bc-table td.bc-cell-title, .bc-worked-row > span:first-child, .bc-section-title",
+      ".bc-stat-label, .bc-table th, .bc-table td[data-label], .bc-table td.bc-cell-title, .bc-worked-row > span:first-child, .bc-section-title, .bc-strategy-label",
     )
     .evaluateAll((els) =>
       els.flatMap((el) => [el.textContent ?? "", el.getAttribute("data-label") ?? ""]).filter(Boolean),
@@ -46,7 +46,7 @@ test("390 px: comparison tables are not clipped and the chart tooltip stays off 
       return { stacked, fits: w.scrollWidth <= w.clientWidth, clippedCells };
     }),
   );
-  expect(tables.length).toBeGreaterThan(2);
+  expect(tables.length).toBeGreaterThan(1);
   for (const t of tables) {
     expect(t.stacked || t.fits).toBe(true);
     expect(t.clippedCells).toEqual([]);
@@ -65,4 +65,44 @@ test("390 px: comparison tables are not clipped and the chart tooltip stays off 
   expect(fills.length).toBeGreaterThanOrEqual(3);
   for (const f of fills) expect(f).not.toMatch(/none|rgba\(0, 0, 0, 0\)/);
   expect(new Set(fills).size).toBeGreaterThanOrEqual(3);
+});
+
+test("strategy cards: Selvforbrug, Prisoptimeret and Optimal (beta) with PV; stacked on phones", async ({ page }) => {
+  await resultWithPv(page);
+  const cards = page.locator(".bc-strategy-card");
+  await expect(cards).toHaveCount(3);
+  await expect(cards.locator(".bc-strategy-name")).toHaveText([
+    "Selvforbrug",
+    "PrisoptimeretAnbefalet",
+    "Optimal (beta)",
+  ]);
+  for (const card of await cards.all()) {
+    await expect(card.locator(".bc-strategy-text")).not.toBeEmpty();
+    await expect(card).toContainText(/Gns\. besparelse pr\. år \(2026–2040\)/);
+    await expect(card).toContainText(/Besparelse 2026 \(år 1\)/);
+    await expect(card).toContainText(/kr\./);
+    await expect(card).not.toContainText("NaN");
+  }
+  // The chart has one bar per strategy.
+  await expect(page.locator(".bc-chart-values > li")).toHaveCount(3);
+  const boxes = await cards.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+  const phone = (page.viewportSize()?.width ?? 1000) <= 560;
+  if (phone) {
+    for (let i = 1; i < boxes.length; i++) expect(boxes[i].top).toBeGreaterThan(boxes[i - 1].bottom - 1);
+    for (const b of boxes) expect(Math.abs(b.left - boxes[0].left)).toBeLessThan(1);
+  } else {
+    for (const b of boxes) expect(Math.abs(b.top - boxes[0].top)).toBeLessThan(1);
+  }
+});
+
+test("without PV: two strategy cards and a note on Optimal (beta)", async ({ page }) => {
+  await openWidget(page);
+  await page.locator("#bc-postcode").fill("2100");
+  await submitButton(page).click();
+  await expectResult(page);
+  await expect(page.locator(".bc-strategy-card")).toHaveCount(2);
+  await expect(page.locator(".bc-result")).toContainText(
+    "Optimal styring (beta) beregnes kun, når der er solceller",
+  );
+  await expect(page.locator(".bc-result")).not.toContainText("NaN");
 });

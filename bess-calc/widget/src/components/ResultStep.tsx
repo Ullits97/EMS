@@ -29,6 +29,7 @@ import { SystemComparisonTable } from "./SystemComparisonTable";
 import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
+import { STRATEGY_ORDER, STRATEGY_SHORT, StrategyCards } from "./StrategyCards";
 
 interface Alternative {
   product: BatterySpec;
@@ -108,7 +109,6 @@ export function ResultStep({
   onBack,
 }: Props) {
   const strategyB = result.strategies.price_optimized;
-  const strategyA = result.strategies.self_consumption;
   const lifetime = battery.lifetime_years;
 
   const period = savingsPeriod(result, lifetime);
@@ -116,13 +116,18 @@ export function ResultStep({
   const narrow = useNarrow();
 
   // Lifetime-average split (same basis as the headline); `lifetime` sums all years.
-  const chartData = [strategyA, strategyB].map((s) => ({
-    name: s.label_da.replace(/ \(.*\)$/, ""), // short axis label; full name in the list below
-    fullName: s.label_da,
-    Egetforbrug: Math.max(Math.round(s.lifetime.savings_self_consumption_dkk / lifetime), 0),
-    Tarifbesparelse: Math.max(Math.round(s.lifetime.savings_tariff_avoidance_dkk / lifetime), 0),
-    Arbitrage: Math.max(Math.round(s.lifetime.savings_arbitrage_dkk / lifetime), 0),
-  }));
+  // One bar per computed strategy (Optimal (beta) only when the engine ran it).
+  const perYear = (v: number) => (Number.isFinite(v) ? Math.max(Math.round(v / lifetime), 0) : 0);
+  const chartData = STRATEGY_ORDER.filter((key) => result.strategies[key] != null).map((key) => {
+    const s = result.strategies[key];
+    return {
+      name: STRATEGY_SHORT[key], // short axis label; full name in the list below
+      fullName: s.label_da,
+      Egetforbrug: perYear(s.lifetime.savings_self_consumption_dkk),
+      Tarifbesparelse: perYear(s.lifetime.savings_tariff_avoidance_dkk),
+      Arbitrage: perYear(s.lifetime.savings_arbitrage_dkk),
+    };
+  });
 
   const syntheticWarning = hasSyntheticWarning(result.assumptions);
   const unverified = unverifiedNotes(result.assumptions);
@@ -227,7 +232,12 @@ export function ResultStep({
         <ResponsiveContainer width="100%" height={260}>
           <BarChart data={chartData} margin={{ top: 8, right: 8, bottom: 4, left: 8 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e6e5e0" />
-            <XAxis dataKey="name" interval={0} tick={{ fontSize: 12, fill: "#52514e" }} />
+            <XAxis
+              dataKey="name"
+              interval={0}
+              // Three strategy names must fit side by side on a phone.
+              tick={{ fontSize: narrow && chartData.length > 2 ? 11 : 12, fill: "#52514e" }}
+            />
             <YAxis
               tickFormatter={(v: number) => v.toLocaleString("da-DK")}
               tick={{ fontSize: 12, fill: "#52514e" }}
@@ -332,48 +342,14 @@ export function ResultStep({
         </>
       ) : null}
 
-      <h3 className="bc-section-title">Standard vs. prisoptimeret styring</h3>
-      <div
-        className="bc-table-wrap"
-        tabIndex={0}
-        role="region"
-        aria-label="Standard vs. prisoptimeret styring"
-      >
-        <table className="bc-table bc-table--stack">
-          <thead>
-            <tr>
-              <th></th>
-              <th>{strategyA.label_da}</th>
-              <th>
-                {strategyB.label_da}
-                <span className="bc-badge">Anbefalet</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {[
-              [period.avgLabel, avgSavingsText(strategyA), avgSavingsText(strategyB)],
-              [
-                `Besparelse ${period.year1Label}`,
-                year1Interval(strategyA),
-                year1Interval(strategyB),
-              ],
-              [
-                "Tilbagebetalingstid",
-                paybackInterval(strategyA, lifetime),
-                paybackInterval(strategyB, lifetime),
-              ],
-              ["Nutidsværdi (NPV)", dkk(strategyA.npv_dkk), dkk(strategyB.npv_dkk)],
-            ].map(([label, a, b]) => (
-              <tr key={label}>
-                <td className="bc-cell-title">{label}</td>
-                <td data-label={strategyA.label_da}>{a}</td>
-                <td data-label={strategyB.label_da}>{b}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <h3 className="bc-section-title">Sammenlign styringer af batteriet</h3>
+      <StrategyCards
+        strategies={result.strategies}
+        lifetimeYears={lifetime}
+        avgLabel={period.avgLabel}
+        year1Label={period.year1Label}
+        hasPv={echo.pv != null}
+      />
 
       <details className="bc-details">
         <summary>Dine indtastninger</summary>

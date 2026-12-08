@@ -34,10 +34,15 @@ type Phase =
     }
   | { step: "error"; message: string };
 
+// `sweep`: a candidate in a size comparison. Those skip the optimal strategy C
+// (it adds runtime and the ranking uses prisoptimeret styring); the winning
+// combination is then requested once more with the default, which adds C
+// when there is PV.
 function buildRequest(
   values: InputValues,
   battery: BatterySpec,
   pv: PVSpec | null,
+  sweep = false,
 ): SimulationRequest {
   const site = mapPostcode(values.postcode)!;
   return {
@@ -45,7 +50,9 @@ function buildRequest(
     pv,
     consumption: { annual_kwh: values.annualKwh, profile: values.profile },
     site: { price_area: site.price_area, dso: site.dso },
-    scenario: { tax_scenario: "low_2026_27" },
+    scenario: sweep
+      ? { tax_scenario: "low_2026_27", optimal_dispatch: false }
+      : { tax_scenario: "low_2026_27" },
   };
 }
 
@@ -155,10 +162,12 @@ export function App({ tenantId, apiBase }: Props) {
       const runs = await Promise.all(
         combos.map(async (combo) => ({
           ...combo,
-          result: await client.simulate(buildRequest(values, combo.battery, combo.pv.spec)),
+          result: await client.simulate(buildRequest(values, combo.battery, combo.pv.spec, true)),
         })),
       );
       const best = runs.reduce((a, b) => (metric(b.result) > metric(a.result) ? b : a));
+      // A/B′ figures are unchanged by C, so the comparison tables keep the sweep runs.
+      const full = await client.simulate(buildRequest(values, best.battery, best.pv.spec));
 
       // Two separate 1D comparisons rather than a full N×M grid: each
       // dimension held at the overall winner's choice for the other.
@@ -177,7 +186,7 @@ export function App({ tenantId, apiBase }: Props) {
 
       setPhase({
         step: "result",
-        result: best.result,
+        result: full,
         battery: best.battery,
         alternatives,
         pvAlternatives,

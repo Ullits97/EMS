@@ -80,7 +80,7 @@ export const FIELDS: FieldDef[] = [
   { id: "battery.roundtrip_efficiency_pct", section: "battery", kind: "number", label: "Virkningsgrad (round-trip)", unit: "%", min: 50, max: 100, step: 0.5 },
   { id: "battery.min_soc_pct", section: "battery", kind: "number", label: "Min. ladetilstand", unit: "%", min: 0, max: 50, step: 1 },
   { id: "battery.max_soc_pct", section: "battery", kind: "number", label: "Maks. ladetilstand", unit: "%", min: 50, max: 100, step: 1 },
-  { id: "battery.cycle_life", section: "battery", kind: "number", label: "Cykluslevetid", unit: "cykler", min: 500, max: 20000, step: 100, integer: true, help: "Fulde cyklusser til 80 %. Ændres den, medregnes cyklusaldring." },
+  { id: "battery.cycle_life", section: "battery", kind: "number", label: "Cykluslevetid", unit: "cykler", min: 500, max: 20000, step: 100, integer: true, help: "Fulde cyklusser til 80 % restkapacitet; styrer cyklusaldringen i hver styring." },
   { id: "battery.calendar_degradation_pct_yr", section: "battery", kind: "number", label: "Kalenderdegradering", unit: "%/år", min: 0, max: 10, step: 0.1 },
   { id: "battery.end_of_life_pct", section: "battery", kind: "number", label: "Levetidsgrænse (restkapacitet)", unit: "%", min: 40, max: 95, step: 1, optional: true, help: "Under denne restkapacitet giver batteriet ingen besparelse." },
   { id: "battery.price_dkk", section: "battery", kind: "number", label: "Batteripris (installeret, inkl. moms)", unit: "kr.", min: 1, max: 2000000, step: 100 },
@@ -134,7 +134,7 @@ export const FIELDS: FieldDef[] = [
   { id: "economics.spot_escalation_pct_yr", section: "economics", kind: "number", label: "Spotprisudvikling", unit: "%/år", min: -10, max: 15, step: 0.1 },
   { id: "economics.tariff_escalation_pct_yr", section: "economics", kind: "number", label: "Tarifudvikling", unit: "%/år", min: -10, max: 15, step: 0.1 },
   { id: "economics.realism_factor", section: "economics", kind: "number", label: "Realismefaktor", unit: "", min: 0.3, max: 1, step: 0.01, help: "Andel af den prisoptimerede gevinst, der regnes som realistisk." },
-  { id: "economics.strategy", section: "economics", kind: "select", label: "Styring i overblikket", options: [{ value: "price_optimized", label: "Prisoptimeret styring" }, { value: "self_consumption", label: "Standardstyring (egetforbrug)" }] },
+  { id: "economics.strategy", section: "economics", kind: "select", label: "Styring i overblikket", options: [{ value: "price_optimized", label: "Prisoptimeret styring" }, { value: "self_consumption", label: "Standardstyring (egetforbrug)" }, { value: "optimal", label: "Optimal styring (beta)" }], help: "Optimal styring (beta) beregnes altid, når den vælges her (ellers kun med solceller)." },
 ];
 
 export const FIELD_BY_ID: Record<string, FieldDef> = Object.fromEntries(
