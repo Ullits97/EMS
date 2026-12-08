@@ -114,6 +114,26 @@ export interface SimulationResult {
   elafgift_dkk_kwh_by_year?: number[];
   // Present only when strategy C was computed (strategies.optimal is then set).
   optimal_dispatch?: OptimalDispatchInfo;
+  // co2 hook: year-1 CO₂ effect; absent without bundled intensity data.
+  co2?: Co2Summary | null;
+}
+
+export interface Co2StrategyEffect {
+  with_battery_kg: number;
+  change_kg: number; // negative = less CO₂
+  change_kg_export_credited: number;
+  import_change_kwh: number;
+  losses_kwh: number;
+}
+
+export interface Co2Summary {
+  method: string;
+  data_year: number;
+  price_area: string;
+  avg_intensity_g_per_kwh: number;
+  without_battery_kg: number;
+  without_pv_kg: number;
+  strategies: Record<string, Co2StrategyEffect>;
 }
 
 export interface Branding {
