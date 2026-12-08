@@ -1,21 +1,56 @@
 import type { StrategyEconomics } from "../types";
-import { dkk } from "../format";
+import { dkk, dkkInterval } from "../format";
 
 interface Props {
-  costWithoutPv: number;
+  costWithoutPv: number; // year 1
+  costWithoutPvAvg: number; // average per year over the horizon
   strategyB: StrategyEconomics;
+  lifetimeYears: number;
+  avgLabel: string;
+  year1Label: string;
 }
 
 // Three-tier waterfall: shows the marginal value of adding a battery on top
 // of solar, vs. having no system at all. Needs no PV price — pure cost
 // comparison, so it's shown whenever PV is present regardless of whether an
-// installed price was entered.
-export function SystemComparisonTable({ costWithoutPv, strategyB }: Props) {
+// installed price was entered. The headline column is the lifetime average
+// (same basis as the headline cards); year 1 is the secondary figure.
+export function SystemComparisonTable({
+  costWithoutPv,
+  costWithoutPvAvg,
+  strategyB,
+  lifetimeYears,
+  avgLabel,
+  year1Label,
+}: Props) {
+  const n = lifetimeYears;
+  const avgOnly = strategyB.lifetime.baseline_cost_dkk / n;
+  const avgWith = strategyB.lifetime.cost_with_battery_dkk / n;
+  const avgWithUpper = strategyB.lifetime_upper.cost_with_battery_dkk / n;
   const rows = [
-    { label: "Ingen anlæg", cost: costWithoutPv },
-    { label: "Kun solceller", cost: strategyB.year1.baseline_cost_dkk },
-    { label: "Solceller + batteri", cost: strategyB.year1.cost_with_battery_dkk },
+    {
+      label: "Ingen anlæg",
+      year1Cost: costWithoutPv,
+      avgSavings: dkk(0),
+      year1Savings: dkk(0),
+    },
+    {
+      label: "Kun solceller",
+      year1Cost: strategyB.year1.baseline_cost_dkk,
+      avgSavings: dkk(costWithoutPvAvg - avgOnly),
+      year1Savings: dkk(costWithoutPv - strategyB.year1.baseline_cost_dkk),
+    },
+    {
+      label: "Solceller + batteri",
+      year1Cost: strategyB.year1.cost_with_battery_dkk,
+      // Interval like the battery's own headline: realism-scaled to upper bound.
+      avgSavings: dkkInterval(costWithoutPvAvg - avgWith, costWithoutPvAvg - avgWithUpper),
+      year1Savings: dkk(costWithoutPv - strategyB.year1.cost_with_battery_dkk),
+    },
   ];
+  const avgHead = `${avgLabel} vs. ingen anlæg`;
+  const y1Head = `Besparelse ${year1Label}`;
+  const costHead = `Elregning ${year1Label}`;
 
   return (
     <div
@@ -24,20 +59,22 @@ export function SystemComparisonTable({ costWithoutPv, strategyB }: Props) {
       role="region"
       aria-label="Ingen anlæg vs. kun solceller vs. solceller + batteri"
     >
-      <table className="bc-table">
+      <table className="bc-table bc-table--stack">
         <thead>
           <tr>
             <th></th>
-            <th>Elregning (år 1)</th>
-            <th>Besparelse vs. ingen anlæg</th>
+            <th>{avgHead}</th>
+            <th>{y1Head}</th>
+            <th>{costHead}</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.label}>
-              <td>{r.label}</td>
-              <td>{dkk(r.cost)}</td>
-              <td>{dkk(costWithoutPv - r.cost)}</td>
+              <td className="bc-cell-title">{r.label}</td>
+              <td data-label={avgHead}>{r.avgSavings}</td>
+              <td data-label={y1Head}>{r.year1Savings}</td>
+              <td data-label={costHead}>{dkk(r.year1Cost)}</td>
             </tr>
           ))}
         </tbody>

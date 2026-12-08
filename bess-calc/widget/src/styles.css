@@ -261,7 +261,21 @@
   gap: 10px;
 }
 
-.bc-lead-form .bc-section-title {
+.bc-lead-form .bc-stat-sub {
+  font-size: 12px;
+  color: var(--bc-text-2);
+}
+
+.bc-note {
+  margin: 8px 0 14px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--bc-text-2);
+  border-left: 3px solid var(--bc-border);
+}
+
+.bc-section-title {
   margin: 0;
 }
 
@@ -351,8 +365,101 @@
 }
 
 .bc-table th {
+  white-space: normal;
+  vertical-align: bottom;
   color: var(--bc-text-2);
   font-weight: 600;
+}
+
+/* Phone widths: every row becomes a labelled card instead of a clipped or
+   sideways-scrolling table (the wrapper stays focusable for the rest). */
+@media (max-width: 560px) {
+  .bc-table--stack,
+  .bc-table--stack tbody,
+  .bc-table--stack tr,
+  .bc-table--stack td {
+    display: block;
+    width: 100%;
+  }
+
+  .bc-table--stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .bc-table--stack tr {
+    border: 1px solid var(--bc-border);
+    border-radius: 10px;
+    padding: 4px 0;
+    margin-bottom: 10px;
+  }
+
+  .bc-table--stack td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    border-bottom: 0;
+    white-space: normal;
+    text-align: right;
+  }
+
+  .bc-table--stack td::before {
+    content: attr(data-label);
+    flex: 1 1 50%;
+    text-align: left;
+    color: var(--bc-text-2);
+    font-weight: 600;
+  }
+
+  .bc-table--stack td > :not(.bc-badge):not(.bc-npv-bar-track) {
+    flex: 0 1 auto;
+  }
+
+  .bc-table--stack td.bc-cell-title {
+    display: block;
+    text-align: left;
+    font-weight: 700;
+  }
+
+  .bc-table--stack td.bc-cell-title::before {
+    content: none;
+  }
+}
+
+.bc-chart-values {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 12px;
+  color: var(--bc-text);
+}
+
+.bc-chart-values li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 4px 0;
+}
+
+.bc-chart-values strong {
+  flex: 1 1 100%;
+}
+
+.bc-chart-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bc-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
 }
 
 .bc-row-recommended td {
@@ -402,6 +509,11 @@
   justify-content: space-between;
   gap: 12px;
   padding: 4px 0;
+}
+
+.bc-worked-row > span:last-child {
+  white-space: nowrap;
+  text-align: right;
 }
 
 .bc-worked-row--total {

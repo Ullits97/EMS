@@ -532,6 +532,10 @@
         cost_without_pv_dkk_year1: noPvYears[0],
         pv_economics: pvEconomics(req, years, noPvYears),
         package_economics: packageEconomics(req, noPvYears, bHeadline, b),
+        cost_without_pv_dkk_avg: noPvYears.reduce((a, v) => a + v, 0) / req.battery.lifetime_years,
+        start_year: startYear,
+        elafgift_dkk_kwh_by_year: Array.from({ length: req.battery.lifetime_years }, (_, i) =>
+          elafgiftForYear(req.scenario.tax_scenario, startYear + i)),
       };
     }
 

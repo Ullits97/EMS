@@ -1,5 +1,6 @@
 import type { BatterySpec, SimulationResult } from "../types";
 import { dkk, num } from "../format";
+import { avgSavingsText } from "../savings";
 
 interface Alternative {
   product: BatterySpec;
@@ -9,9 +10,10 @@ interface Alternative {
 interface Props {
   alternatives: Alternative[];
   selectedName: string;
+  avgLabel: string;
 }
 
-export function BatteryComparisonTable({ alternatives, selectedName }: Props) {
+export function BatteryComparisonTable({ alternatives, selectedName, avgLabel }: Props) {
   const rows = [...alternatives].sort(
     (a, b) =>
       b.result.strategies.price_optimized.npv_dkk - a.result.strategies.price_optimized.npv_dkk,
@@ -28,12 +30,13 @@ export function BatteryComparisonTable({ alternatives, selectedName }: Props) {
       role="region"
       aria-label="Sammenligning af batteristørrelser"
     >
-      <table className="bc-table">
+      <table className="bc-table bc-table--stack">
         <thead>
           <tr>
             <th>Batteri</th>
             <th>Kapacitet</th>
             <th>Pris installeret</th>
+            <th>{avgLabel}</th>
             <th>Nutidsværdi (NPV)</th>
           </tr>
         </thead>
@@ -43,13 +46,16 @@ export function BatteryComparisonTable({ alternatives, selectedName }: Props) {
             const isSelected = product.name === selectedName;
             return (
               <tr key={product.name} className={isSelected ? "bc-row-recommended" : undefined}>
-                <td>
+                <td className="bc-cell-title">
                   {product.name}
                   {isSelected ? <span className="bc-badge">Valgt</span> : null}
                 </td>
-                <td>{num(product.capacity_kwh)} kWh</td>
-                <td>{dkk(product.price_dkk_installed)}</td>
-                <td>
+                <td data-label="Kapacitet">{num(product.capacity_kwh)} kWh</td>
+                <td data-label="Pris installeret">{dkk(product.price_dkk_installed)}</td>
+                <td data-label={avgLabel}>
+                  {avgSavingsText(result.strategies.price_optimized)}
+                </td>
+                <td data-label="Nutidsværdi (NPV)">
                   {dkk(npv)}
                   <span className="bc-npv-bar-track">
                     <span

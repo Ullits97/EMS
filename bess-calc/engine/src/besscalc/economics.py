@@ -14,7 +14,7 @@ import logging
 
 from .data import load_reference_meta, load_tariffs, load_taxes
 from .engine_options import EngineOptions  # advanced-mode hook
-from .prices import vat_factor
+from .prices import elafgift_for_year, vat_factor
 from .models import (
     PackageEconomics,
     PVEconomics,
@@ -310,4 +310,10 @@ def run_simulation(
         cost_without_pv_dkk_year1=raw.no_pv_years[0],
         pv_economics=_pv_economics(request, raw),
         package_economics=_package_economics(request, raw, b_headline, b_years),
+        cost_without_pv_dkk_avg=sum(raw.no_pv_years) / request.battery.lifetime_years,
+        start_year=raw.start_year,
+        elafgift_dkk_kwh_by_year=[
+            elafgift_for_year(request.scenario.tax_scenario, raw.start_year + i)
+            for i in range(request.battery.lifetime_years)
+        ],
     )

@@ -3,6 +3,7 @@ import { dkk } from "../format";
 
 interface Props {
   strategy: StrategyEconomics;
+  year1Label: string; // e.g. "2026 (år 1)"
 }
 
 // Renders the year-1 savings figure as a derived calculation rather than an
@@ -11,7 +12,7 @@ interface Props {
 // (the baseline scenario has no battery, so realism-scaling doesn't touch
 // it) — a single point here is a factual input, not one of the intervals
 // SPEC §10.2 requires for results.
-export function WorkedExample({ strategy }: Props) {
+export function WorkedExample({ strategy, year1Label }: Props) {
   const baseline = strategy.year1.baseline_cost_dkk;
   const withBattery = strategy.year1.cost_with_battery_dkk;
   const withBatteryUpper = strategy.year1_upper.cost_with_battery_dkk;
@@ -32,15 +33,15 @@ export function WorkedExample({ strategy }: Props) {
   return (
     <div className="bc-worked-example">
       <div className="bc-worked-row">
-        <span>Din elregning uden batteri (år 1)</span>
+        <span>Din elregning uden batteri i {year1Label}</span>
         <span>{dkk(baseline)}</span>
       </div>
       <div className="bc-worked-row">
-        <span>Din elregning med batteri ({strategy.label_da}, år 1)</span>
+        <span>Din elregning med batteri i {year1Label} ({strategy.label_da})</span>
         <span>{withBatteryText}</span>
       </div>
       <div className="bc-worked-row bc-worked-row--total">
-        <span>= Besparelse år 1</span>
+        <span>= Besparelse {year1Label}</span>
         <span>{savingsText}</span>
       </div>
     </div>
