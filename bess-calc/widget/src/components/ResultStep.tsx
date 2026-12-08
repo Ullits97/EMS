@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -18,6 +19,7 @@ import type {
 } from "../types";
 import { dkk, dkkInterval, num, paybackYearsText } from "../format";
 import { labelOf, ORIENTATION_LABELS, PROFILE_LABELS, TAX_SCENARIO_LABELS } from "../labels";
+import { avgSavingsText, elafgiftNote, savingsPeriod } from "../savings";
 import { assumptionSeverity, hasSyntheticWarning, unverifiedNotes } from "../assumptions";
 import { WorkedExample } from "./WorkedExample";
 import { BatteryComparisonTable } from "./BatteryComparisonTable";
@@ -63,18 +65,28 @@ const DSO_LABELS: Record<string, string> = {
   cerius: "Cerius",
 };
 
-function savingsInterval(s: StrategyEconomics): string {
-  const low = Math.round(s.annual_savings_dkk_low);
-  const high = Math.round(s.annual_savings_dkk_high);
-  if (Math.abs(high - low) < 50) return `ca. ${low.toLocaleString("da-DK")} kr./år`;
-  return `${low.toLocaleString("da-DK")}–${high.toLocaleString("da-DK")} kr./år`;
-}
-
 function year1Interval(s: StrategyEconomics): string {
   return dkkInterval(
     Math.min(s.year1.savings_total_dkk, s.year1_upper.savings_total_dkk),
     Math.max(s.year1.savings_total_dkk, s.year1_upper.savings_total_dkk),
   );
+}
+
+// True on phone-width viewports; the floating chart tooltip is replaced by an
+// always-visible value list there (it would cover the bars).
+function useNarrow(maxWidth = 560): boolean {
+  const query = `(max-width: ${maxWidth}px)`;
+  const get = () => typeof window !== "undefined" && window.matchMedia?.(query).matches === true;
+  const [narrow, setNarrow] = useState(get);
+  useEffect(() => {
+    const mq = window.matchMedia?.(query);
+    if (!mq) return;
+    const onChange = () => setNarrow(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [query]);
+  return narrow;
 }
 
 function paybackInterval(s: StrategyEconomics, lifetime: number): string {
@@ -99,11 +111,17 @@ export function ResultStep({
   const strategyA = result.strategies.self_consumption;
   const lifetime = battery.lifetime_years;
 
+  const period = savingsPeriod(result, lifetime);
+  const taxNote = elafgiftNote(result);
+  const narrow = useNarrow();
+
+  // Lifetime-average split (same basis as the headline); `lifetime` sums all years.
   const chartData = [strategyA, strategyB].map((s) => ({
-    name: s.label_da,
-    Egetforbrug: Math.max(Math.round(s.year1.savings_self_consumption_dkk), 0),
-    Tarifbesparelse: Math.max(Math.round(s.year1.savings_tariff_avoidance_dkk), 0),
-    Arbitrage: Math.max(Math.round(s.year1.savings_arbitrage_dkk), 0),
+    name: s.label_da.replace(/ \(.*\)$/, ""), // short axis label; full name in the list below
+    fullName: s.label_da,
+    Egetforbrug: Math.max(Math.round(s.lifetime.savings_self_consumption_dkk / lifetime), 0),
+    Tarifbesparelse: Math.max(Math.round(s.lifetime.savings_tariff_avoidance_dkk / lifetime), 0),
+    Arbitrage: Math.max(Math.round(s.lifetime.savings_arbitrage_dkk / lifetime), 0),
   }));
 
   const syntheticWarning = hasSyntheticWarning(result.assumptions);
@@ -149,8 +167,11 @@ export function ResultStep({
 
       <div className="bc-headline">
         <div className="bc-stat">
-          <span className="bc-stat-label">Besparelse med prisoptimeret styring</span>
-          <span className="bc-stat-value">{savingsInterval(strategyB)}</span>
+          <span className="bc-stat-label">{period.avgLabel}, prisoptimeret styring</span>
+          <span className="bc-stat-value">{avgSavingsText(strategyB)}</span>
+          <span className="bc-stat-sub">
+            {period.year1Label}: {year1Interval(strategyB)}
+          </span>
         </div>
         <div className="bc-stat">
           <span className="bc-stat-label">Tilbagebetalingstid</span>
@@ -169,32 +190,44 @@ export function ResultStep({
         </div>
       </div>
 
-      <h3 className="bc-section-title">Sådan hænger tallene sammen (år 1)</h3>
-      <WorkedExample strategy={strategyB} />
+      {taxNote ? <p className="bc-note">{taxNote}</p> : null}
+
+      <h3 className="bc-section-title">Sådan hænger tallene sammen – {period.year1Label}</h3>
+      <WorkedExample strategy={strategyB} year1Label={period.year1Label} />
 
       {echo.pv ? (
         <>
           {echo.pv.ownership !== "existing" ? ( // existing-solar: PV already paid for
             <>
               <h3 className="bc-section-title">Giver solceller alene mening?</h3>
-              <PVEconomicsCard pvEconomics={result.pv_economics} lifetimeYears={lifetime} />
+              <PVEconomicsCard
+                pvEconomics={result.pv_economics}
+                lifetimeYears={lifetime}
+                avgLabel={period.avgLabel}
+                year1Label={period.year1Label}
+              />
             </>
           ) : null}
 
           <h3 className="bc-section-title">Ingen anlæg vs. kun solceller vs. solceller + batteri</h3>
           <SystemComparisonTable
             costWithoutPv={result.cost_without_pv_dkk_year1}
+            costWithoutPvAvg={result.cost_without_pv_dkk_avg}
             strategyB={strategyB}
+            lifetimeYears={lifetime}
+            avgLabel={period.avgLabel}
+            year1Label={period.year1Label}
           />
+          {taxNote ? <p className="bc-note">{taxNote}</p> : null}
         </>
       ) : null}
 
-      <h3 className="bc-section-title">Hvor kommer besparelsen fra? (år 1)</h3>
+      <h3 className="bc-section-title">Hvor kommer besparelsen fra? (gns. pr. år, {period.range})</h3>
       <div className="bc-chart">
         <ResponsiveContainer width="100%" height={260}>
           <BarChart data={chartData} margin={{ top: 8, right: 8, bottom: 4, left: 8 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e6e5e0" />
-            <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#52514e" }} />
+            <XAxis dataKey="name" interval={0} tick={{ fontSize: 12, fill: "#52514e" }} />
             <YAxis
               tickFormatter={(v: number) => v.toLocaleString("da-DK")}
               tick={{ fontSize: 12, fill: "#52514e" }}
@@ -206,12 +239,14 @@ export function ResultStep({
                 style: { fontSize: 12, fill: "#52514e" },
               }}
             />
-            <Tooltip
-              formatter={(value: number | string) => dkk(Number(value))}
-              cursor={{ fill: "rgba(0,0,0,0.04)" }}
-              // Series colors fail WCAG contrast as text on white; keep text dark.
-              itemStyle={{ color: "#2b2b2b" }}
-            />
+            {narrow ? null : (
+              <Tooltip
+                formatter={(value: number | string) => dkk(Number(value))}
+                cursor={{ fill: "rgba(0,0,0,0.04)" }}
+                // Series colors fail WCAG contrast as text on white; keep text dark.
+                itemStyle={{ color: "#2b2b2b" }}
+              />
+            )}
             <Legend wrapperStyle={{ fontSize: 13 }} />
             <Bar
               dataKey="Egetforbrug"
@@ -242,20 +277,47 @@ export function ResultStep({
         </ResponsiveContainer>
       </div>
       <p className="bc-chart-caption">
-        Bjælken for '{strategyB.label_da}' svarer til tallene ovenfor.
+        Bjælken for '{strategyB.label_da}' svarer til den gennemsnitlige besparelse ovenfor.
       </p>
+      <ul className="bc-chart-values" aria-label="Værdier pr. år i diagrammet">
+        {chartData.map((row) => (
+          <li key={row.name}>
+            <strong>{row.fullName}</strong>
+            {(
+              [
+                ["Egetforbrug", COLORS.self_consumption],
+                ["Tarifbesparelse", COLORS.tariff],
+                ["Arbitrage", COLORS.arbitrage],
+              ] as const
+            ).map(([key, color]) => (
+              <span key={key} className="bc-chart-value">
+                <span className="bc-swatch" style={{ background: color }} aria-hidden="true" />
+                {key}: {dkk(row[key])}/år
+              </span>
+            ))}
+          </li>
+        ))}
+      </ul>
 
       {alternatives && alternatives.length > 1 ? (
         <>
           <h3 className="bc-section-title">Sammenligning af batteristørrelser (nutidsværdi)</h3>
-          <BatteryComparisonTable alternatives={alternatives} selectedName={battery.name} />
+          <BatteryComparisonTable
+            alternatives={alternatives}
+            selectedName={battery.name}
+            avgLabel={period.avgLabel}
+          />
         </>
       ) : null}
 
       {pvAlternatives && pvAlternatives.length > 1 && echo.pv ? (
         <>
           <h3 className="bc-section-title">Sammenligning af solcellestørrelser (nutidsværdi)</h3>
-          <PVComparisonTable alternatives={pvAlternatives} selectedKwp={echo.pv.kwp} />
+          <PVComparisonTable
+            alternatives={pvAlternatives}
+            selectedKwp={echo.pv.kwp}
+            avgLabel={period.avgLabel}
+          />
         </>
       ) : null}
 
@@ -265,6 +327,7 @@ export function ResultStep({
           <PackageEconomicsCard
             packageEconomics={result.package_economics}
             lifetimeYears={lifetime}
+            avgLabel={period.avgLabel}
           />
         </>
       ) : null}
@@ -276,7 +339,7 @@ export function ResultStep({
         role="region"
         aria-label="Standard vs. prisoptimeret styring"
       >
-        <table className="bc-table">
+        <table className="bc-table bc-table--stack">
           <thead>
             <tr>
               <th></th>
@@ -288,26 +351,26 @@ export function ResultStep({
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>Besparelse år 1</td>
-              <td>{year1Interval(strategyA)}</td>
-              <td>{year1Interval(strategyB)}</td>
-            </tr>
-            <tr>
-              <td>Gns. årlig besparelse ({lifetime} år)</td>
-              <td>{savingsInterval(strategyA)}</td>
-              <td>{savingsInterval(strategyB)}</td>
-            </tr>
-            <tr>
-              <td>Tilbagebetalingstid</td>
-              <td>{paybackInterval(strategyA, lifetime)}</td>
-              <td>{paybackInterval(strategyB, lifetime)}</td>
-            </tr>
-            <tr>
-              <td>Nutidsværdi (NPV)</td>
-              <td>{dkk(strategyA.npv_dkk)}</td>
-              <td>{dkk(strategyB.npv_dkk)}</td>
-            </tr>
+            {[
+              [period.avgLabel, avgSavingsText(strategyA), avgSavingsText(strategyB)],
+              [
+                `Besparelse ${period.year1Label}`,
+                year1Interval(strategyA),
+                year1Interval(strategyB),
+              ],
+              [
+                "Tilbagebetalingstid",
+                paybackInterval(strategyA, lifetime),
+                paybackInterval(strategyB, lifetime),
+              ],
+              ["Nutidsværdi (NPV)", dkk(strategyA.npv_dkk), dkk(strategyB.npv_dkk)],
+            ].map(([label, a, b]) => (
+              <tr key={label}>
+                <td className="bc-cell-title">{label}</td>
+                <td data-label={strategyA.label_da}>{a}</td>
+                <td data-label={strategyB.label_da}>{b}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

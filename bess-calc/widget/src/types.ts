@@ -82,6 +82,9 @@ export interface SimulationResult {
   cost_without_pv_dkk_year1: number;
   pv_economics: PVEconomics | null;
   package_economics: PackageEconomics | null;
+  cost_without_pv_dkk_avg: number;
+  start_year: number;
+  elafgift_dkk_kwh_by_year: number[];
 }
 
 export interface Branding {

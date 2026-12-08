@@ -184,6 +184,14 @@ class SimulationResult(BaseModel):
     package_economics: PackageEconomics | None = Field(
         default=None, description="Set only when PV is present with a price"
     )
+    cost_without_pv_dkk_avg: float = Field(
+        description="Grid cost with neither PV nor battery, average per year over the horizon [DKK]"
+    )
+    start_year: int = Field(description="Calendar year of simulation year 1")
+    elafgift_dkk_kwh_by_year: list[float] = Field(
+        description="Elafgift [DKK/kWh ex VAT] per simulation year (index 0 = start_year); "
+        "lets the UI explain why year-1 savings differ from the lifetime average"
+    )
     # advanced-mode hook: set only for requests with an `advanced` block (advanced.py)
     advanced_used: list[AdvancedParam] | None = None
     effective_input: SimulationRequest | None = None

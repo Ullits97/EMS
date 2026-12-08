@@ -23,6 +23,18 @@ def test_decomposition_sums_to_total_every_year(request_pv):
             )
 
 
+def test_result_exposes_elafgift_timeline_and_average_no_pv_cost(request_pv):
+    result = run_simulation(request_pv)
+    rates = result.elafgift_dkk_kwh_by_year
+    assert len(rates) == request_pv.battery.lifetime_years
+    assert result.start_year == int(load_defaults()["start_year"])
+    if request_pv.scenario.tax_scenario == "low_2026_27":
+        assert rates[0] == pytest.approx(0.008)
+        assert rates[-1] == pytest.approx(0.727)
+    # The average over the horizon is not below the (reduced-tax) year-1 cost.
+    assert result.cost_without_pv_dkk_avg >= result.cost_without_pv_dkk_year1
+
+
 def test_decomposition_no_pv_has_no_self_consumption(request_no_pv):
     raw = simulate_lifetime(request_no_pv)
     for year in raw.years["price_optimized"]:

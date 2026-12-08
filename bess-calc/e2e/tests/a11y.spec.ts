@@ -63,11 +63,13 @@ test("accessibility and layout of input, result and lead screens", async ({ page
   await page.keyboard.press("Tab");
   await expect(regions.first()).toBeFocused();
 
-  // Chart tooltip text must stay readable.
+  // Chart tooltip text must stay readable (phones list the values below the
+  // chart instead of a floating tooltip, see savings-clarity.spec.ts).
+  const phone = (page.viewportSize()?.width ?? 1000) <= 560;
   const bar = page.locator(".bc-chart path.recharts-rectangle").first();
   await bar.scrollIntoViewIfNeeded();
   await bar.hover();
-  await expect(page.locator(".bc-chart .recharts-tooltip-item").first()).toBeVisible();
+  if (!phone) await expect(page.locator(".bc-chart .recharts-tooltip-item").first()).toBeVisible();
   await expectNoA11yViolations(page, "savings chart tooltip", ".bc-chart");
 
   await page.locator("#bc-lead-email").fill("a11y@example.com");
