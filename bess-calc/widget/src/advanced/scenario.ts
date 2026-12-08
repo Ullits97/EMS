@@ -106,7 +106,7 @@ export function scenarioText(
     for (const f of changed) lines.push(`- ${f.label}: ${displayValue(f, values[f.id])}`);
   }
   if (useQuote) {
-    const q = computeQuote(quote, values["pv.enabled"] === true);
+    const q = computeQuote(quote, values["pv.enabled"] === true && values["pv.ownership"] !== "existing");
     lines.push("", `Tilbudspris: ${kr(q.customerTotalDkk)}${quote.vatIncluded ? " inkl. moms" : " ekskl. moms"}`);
     if (q.discountDkk > 0) lines.push(`Heraf rabat: ${kr(q.discountDkk)} ekskl. moms`);
   }

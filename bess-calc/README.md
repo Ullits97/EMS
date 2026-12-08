@@ -326,3 +326,16 @@ widget requests fired in parallel; before / after defaults / with the limit):
 | Anbefal størrelse, "Jeg overvejer solceller" (9)     | 3.51 s | 3.13 s  | 2.65 s    |
 | One chosen battery (1 request)                       | 0.26 s | 0.21 s  | 0.21 s    |
 | Same battery again with an edited price (1 request)  | 0.24 s | 0.003 s | 0.003 s   |
+
+## Optional: Avanceret prefill from Overblik
+
+With installer mode on (`advanced_mode` in the tenant file), the "Avanceret" tab starts from what
+is entered in "Overblik": postcode (price area + DSO), household type / annual kWh, solar (Nej / Ja, jeg
+har solceller / Jeg overvejer solceller, kWp, orientation) and the chosen battery. Fields Overblik has
+no value for keep the catalog values. A note "Udfyldt fra Overblik" with an "Opdatér fra Overblik"
+button re-syncs; an edited form is never overwritten without confirmation. Avanceret also has a
+postcode field (same validation and mapping as Overblik) and a "Har kunden solceller?" selector.
+
+No API change: the request carries `site` and `pv.ownership` in the base request, so Beregn with no
+overrides equals the Overblik result for the same inputs. Nothing to enable beyond installer mode;
+tenants without it are unaffected.

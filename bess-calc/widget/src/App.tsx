@@ -3,6 +3,7 @@ import { ApiClient } from "./api";
 import { InputStep, type InputValues } from "./components/InputStep";
 import { InstallerArea, InstallerLink, useInstallerMode } from "./components/InstallerArea"; // advanced-mode hook
 import { ResultStep } from "./components/ResultStep";
+import type { OverviewDraft } from "./advanced/prefill"; // advanced-prefill hook
 import { mapPostcode } from "./postcode";
 import type {
   BatterySpec,
@@ -125,6 +126,7 @@ export function App({ tenantId, apiBase }: Props) {
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ step: "input" });
   const installer = useInstallerMode(apiBase, tenantId); // advanced-mode hook
+  const [draft, setDraft] = useState<OverviewDraft | null>(null); // advanced-prefill hook
 
   useEffect(() => {
     client
@@ -199,7 +201,7 @@ export function App({ tenantId, apiBase }: Props) {
           </p>
         </div>
       </header>
-      <InstallerArea installer={installer} catalog={catalog} /* advanced-mode hook */ />
+      <InstallerArea installer={installer} catalog={catalog} draft={draft} /* advanced-mode hook */ />
 
       {catalogError ? (
         <p className="bc-error">Kunne ikke kontakte beregningstjenesten: {catalogError}</p>
@@ -213,6 +215,7 @@ export function App({ tenantId, apiBase }: Props) {
             products={catalog.products}
             pvProducts={catalog.pv_products}
             onSubmit={onSubmit}
+            onDraft={setDraft}
           />
         </div>
       ) : null}

@@ -146,6 +146,30 @@ def test_neutral_overrides_keep_pv_ownership(ownership):
     assert (adv.package_economics is None) == (ownership == "existing")
 
 
+def test_neutral_overrides_equal_normal_for_dk2_site_with_existing_pv():
+    """The widget's Avanceret tab sends the Overblik site (here a Zealand
+    postcode: DK2 + Radius) and pv.ownership in the base request with no
+    overrides; that must equal the normal calculation for the same inputs."""
+    req = base_request().model_copy(
+        update={
+            "site": SiteSpec(price_area="DK2", dso="radius"),
+            "pv": PVSpec(kwp=6.0, orientation="S", ownership="existing"),
+        }
+    )
+    plain = run_simulation(req)
+    adv_req = req.model_copy(update={"advanced": AdvancedOverrides.model_validate({})})
+    effective, ctx = resolve(adv_req)
+    assert engine_options(effective, ctx).is_neutral()
+    assert effective == req
+    assert effective.site.price_area == "DK2" and effective.site.dso == "radius"
+    adv = run_simulation(adv_req)
+    assert _without_advanced(adv) == _without_advanced(plain)
+    assert adv.package_economics is None  # existing solar: only the battery is invested
+    # The site matters: the DK1/N1 default the old Avanceret form silently sent differs.
+    dk1 = run_simulation(req.model_copy(update={"site": SiteSpec(price_area="DK1", dso="n1")}))
+    assert dk1.strategies["price_optimized"].year1 != plain.strategies["price_optimized"].year1
+
+
 def test_advanced_runs_through_regular_simulate_lifetime(monkeypatch):
     """Overrides become a regular request + EngineOptions for the one engine."""
     import besscalc.economics as economics

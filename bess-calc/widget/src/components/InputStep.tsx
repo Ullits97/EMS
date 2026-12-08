@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { num } from "../format";
+import type { OverviewDraft } from "../advanced/prefill";
 import { mapPostcode } from "../postcode";
 import type { BatterySpec, PVProduct } from "../types";
 import { InfoTooltip } from "./InfoTooltip";
@@ -23,6 +24,7 @@ interface Props {
   products: BatterySpec[];
   pvProducts: PVProduct[];
   onSubmit: (values: InputValues) => void;
+  onDraft?: (draft: OverviewDraft) => void; // advanced-prefill hook: reports the current inputs
 }
 
 const HOUSEHOLD_PRESETS = [
@@ -33,7 +35,7 @@ const HOUSEHOLD_PRESETS = [
   { label: "Hus med elbil og varmepumpe (12.500 kWh/år)", kwh: 12500, profile: "base_ev_hp" },
 ];
 
-export function InputStep({ products, pvProducts, onSubmit }: Props) {
+export function InputStep({ products, pvProducts, onSubmit, onDraft }: Props) {
   // existing-solar: owners enter their own kWp (no catalog, no price)
   const [pvChoice, setPvChoice] = useState<PvChoice>("none");
   const pvExisting = pvChoice === "existing";
@@ -66,6 +68,22 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
     (!hasPv || !catalogPv || pvName === "auto" || !pvPrice || parseFloat(pvPrice) > 0) &&
     (!hasPv || catalogPv || (kwp > 0 && kwp <= 50)) &&
     (batteryName === "auto" || !batteryPrice || parseFloat(batteryPrice) > 0);
+
+  // advanced-prefill hook: the installer's Avanceret tab starts from these inputs.
+  useEffect(() => {
+    onDraft?.({
+      postcodeText,
+      annualKwh,
+      profile: preset.profile,
+      pvChoice,
+      pvKwpText: pvKwp,
+      pvOrientation,
+      pvName: hasPv && catalogPv ? pvName : undefined,
+      pvPriceText: pvPrice,
+      batteryName,
+      batteryPriceText: batteryPrice,
+    });
+  }, [onDraft, postcodeText, annualKwh, preset.profile, pvChoice, pvKwp, pvOrientation, hasPv, catalogPv, pvName, pvPrice, batteryName, batteryPrice]);
 
   function selectBattery(name: string): void {
     setBatteryName(name);

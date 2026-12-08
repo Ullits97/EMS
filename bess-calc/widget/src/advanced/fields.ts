@@ -2,7 +2,8 @@
 // (engine/src/besscalc/advanced.py), with Danish label, unit, range and the
 // wire path. Ranges mirror the engine's pydantic bounds.
 
-import type { BatterySpec, SimulationRequest } from "../types";
+import { mapPostcode } from "../postcode";
+import type { BatterySpec, PVSpec, SimulationRequest } from "../types";
 import type { AdvancedOverrides } from "./types";
 
 export type SectionId =
@@ -54,7 +55,17 @@ export interface BoolField extends BaseField {
   kind: "bool";
 }
 
-export type FieldDef = NumberField | SelectField | BoolField;
+/** Free text (digits only in practice), e.g. the postcode. */
+export interface TextField extends BaseField {
+  kind: "text";
+  maxLength?: number;
+}
+
+export type FieldDef = NumberField | SelectField | BoolField | TextField;
+
+/** Pseudo-fields that are part of the form but never sent as engine overrides. */
+export const POSTCODE_ID = "site.postcode";
+export const PV_OWNERSHIP_ID = "pv.ownership";
 
 const HOURS = Array.from({ length: 24 }, (_, h) => ({
   value: String(h),
@@ -77,6 +88,7 @@ export const FIELDS: FieldDef[] = [
   { id: "battery.warranty_years", section: "battery", kind: "number", label: "Garanti", unit: "år", min: 0, max: 30, integer: true, optional: true },
   // Solceller
   { id: "pv.enabled", section: "pv", kind: "bool", label: "Solceller med i beregningen" },
+  { id: PV_OWNERSHIP_ID, section: "pv", kind: "select", label: "Har kunden solceller?", options: [{ value: "existing", label: "Ja, jeg har solceller" }, { value: "considering", label: "Jeg overvejer solceller" }], help: "Eksisterende solceller er allerede betalt: kun batteriets pris regnes som investering." },
   { id: "pv.kwp", section: "pv", kind: "number", label: "Anlægsstørrelse", unit: "kWp", min: 0.5, max: 50, step: 0.1 },
   { id: "pv.azimuth_deg", section: "pv", kind: "number", label: "Orientering (azimut)", unit: "°", min: 0, max: 360, step: 1, help: "Kompasretning: 90 = øst, 180 = syd, 270 = vest. Afrundes til nærmeste profil (syd, sydøst/sydvest, øst/vest)." },
   { id: "pv.tilt_deg", section: "pv", kind: "number", label: "Hældning", unit: "°", min: 0, max: 90, step: 1, help: "Skalerer årsudbyttet tilnærmet i forhold til 35°." },
@@ -105,6 +117,7 @@ export const FIELDS: FieldDef[] = [
     help: "Når elbil eller varmepumpe angives ovenfor, bruges standardprofilen, og de lægges til separat.",
   },
   // Net og afgifter
+  { id: POSTCODE_ID, section: "grid", kind: "text", label: "Postnummer", maxLength: 4, help: "Sætter elområde og netselskab nedenfor." },
   { id: "grid.price_area", section: "grid", kind: "select", label: "Elområde", options: [{ value: "DK1", label: "DK1 (Jylland/Fyn)" }, { value: "DK2", label: "DK2 (Sjælland/øerne)" }] },
   { id: "grid.dso", section: "grid", kind: "select", label: "Netselskab", options: [{ value: "n1", label: "N1" }, { value: "radius", label: "Radius" }, { value: "cerius", label: "Cerius" }] },
   { id: "grid.tax_scenario", section: "grid", kind: "select", label: "Afgiftsscenarie", options: [{ value: "low_2026_27", label: "Lav elafgift 2026-27, derefter normal" }, { value: "normalized_post_2027", label: "Normal elafgift alle år" }] },
@@ -149,6 +162,7 @@ export function defaultValues(product: BatterySpec): FormValues {
     "battery.installation_cost_dkk": "",
     "battery.warranty_years": "",
     "pv.enabled": false,
+    "pv.ownership": "considering",
     "pv.kwp": "6",
     "pv.azimuth_deg": "180",
     "pv.tilt_deg": "35",
@@ -164,6 +178,7 @@ export function defaultValues(product: BatterySpec): FormValues {
     "heat_pump.annual_kwh": "0",
     "household.annual_kwh": "4500",
     "household.profile": "base",
+    "site.postcode": "",
     "grid.price_area": "DK1",
     "grid.dso": "n1",
     "grid.tax_scenario": "low_2026_27",
@@ -202,6 +217,7 @@ export function rangeHint(f: NumberField): string {
 
 /** Danish validation message for one field, or null when valid. */
 export function validateField(f: FieldDef, value: FieldValue): string | null {
+  if (f.id === POSTCODE_ID) return validatePostcode(String(value));
   if (f.kind !== "number") return null;
   const text = String(value);
   if (text.trim() === "") return f.optional ? null : "Skal udfyldes.";
@@ -212,6 +228,24 @@ export function validateField(f: FieldDef, value: FieldValue): string | null {
     return `Skal være mellem ${fmtNum(f.min)} og ${fmtNum(f.max)}${f.unit ? " " + f.unit : ""}.`;
   }
   return null;
+}
+
+/** Same rule as the Overblik form: a four-digit postcode must be a known one. Blank is allowed. */
+export function validatePostcode(text: string): string | null {
+  const t = text.trim();
+  if (t === "") return null;
+  return /^\d{4}$/.test(t) && mapPostcode(parseInt(t, 10)) ? null : "Ukendt postnummer.";
+}
+
+/** Setting a valid postcode also sets price area and DSO (as Overblik does). */
+export function withPostcode(values: FormValues, text: string): FormValues {
+  const out: FormValues = { ...values, [POSTCODE_ID]: text };
+  const site = /^\d{4}$/.test(text) ? mapPostcode(parseInt(text, 10)) : null;
+  if (site) {
+    out["grid.price_area"] = site.price_area;
+    out["grid.dso"] = site.dso;
+  }
+  return out;
 }
 
 export function validateAll(values: FormValues): Record<string, string> {
@@ -272,7 +306,11 @@ export function buildOverrides(
   };
   const evOn = values["ev.has_ev"] === true;
   const composed = composedLoad(values);
+  const pvExisting = values[PV_OWNERSHIP_ID] === "existing";
   for (const f of FIELDS) {
+    // Postcode and ownership travel in the base request (site / pv.ownership), not as overrides.
+    if (f.id === POSTCODE_ID || f.id === PV_OWNERSHIP_ID) continue;
+    if (f.id === "pv.price_dkk" && pvExisting) continue; // existing panels: sunk cost
     if (prices && (f.id === "battery.price_dkk" || f.id === "battery.installation_cost_dkk" || f.id === "pv.price_dkk")) {
       continue;
     }
@@ -314,13 +352,62 @@ export function buildOverrides(
   return out as AdvancedOverrides;
 }
 
-/** Base (consumer-shaped) request the overrides apply on top of. */
-export function buildBaseRequest(product: BatterySpec): SimulationRequest {
+const AZIMUTH_FOR: Record<PVSpec["orientation"], string> = { S: "180", SE_SW: "135", E_W: "90" };
+export const azimuthForOrientation = (o: PVSpec["orientation"]): string => AZIMUTH_FOR[o];
+
+/** Mirrors engine map_orientation: nearest bundled profile for a compass azimuth. */
+export function orientationForAzimuth(azimuth: number): PVSpec["orientation"] {
+  const dev = Math.abs((((azimuth - 180 + 180) % 360) + 360) % 360 - 180);
+  return dev <= 22.5 ? "S" : dev <= 67.5 ? "SE_SW" : "E_W";
+}
+
+/**
+ * Base (consumer-shaped) request the overrides apply on top of. With
+ * `defaults` (the Overblik-seeded baseline) the site, consumption, battery
+ * price and PV come from the baseline, so a form with no edits sends the same
+ * request as Overblik. PV ownership comes from the current `values`.
+ */
+export function buildBaseRequest(
+  product: BatterySpec,
+  defaults?: FormValues,
+  values?: FormValues,
+): SimulationRequest {
+  if (!defaults) {
+    return {
+      battery: product,
+      pv: null,
+      consumption: { annual_kwh: 4500, profile: "base" },
+      site: { price_area: "DK1", dso: "n1" },
+      scenario: { tax_scenario: "low_2026_27" },
+    };
+  }
+  const num = (id: string): number => parseNumber(String(defaults[id]));
+  const cur = values ?? defaults;
+  const pvOn = defaults["pv.enabled"] === true || cur["pv.enabled"] === true;
+  const price = num("pv.price_dkk");
+  const kwp = num("pv.kwp");
+  const pv: PVSpec | null = pvOn
+    ? {
+        kwp: Number.isFinite(kwp) ? kwp : 6,
+        orientation: orientationForAzimuth(Number.isFinite(num("pv.azimuth_deg")) ? num("pv.azimuth_deg") : 180),
+        tilt_deg: Number.isFinite(num("pv.tilt_deg")) ? Math.round(num("pv.tilt_deg")) : 35,
+        price_dkk_installed: Number.isFinite(price) ? price : null,
+        ownership: cur[PV_OWNERSHIP_ID] === "existing" ? "existing" : "considering",
+      }
+    : null;
   return {
-    battery: product,
-    pv: null,
-    consumption: { annual_kwh: 4500, profile: "base" },
-    site: { price_area: "DK1", dso: "n1" },
+    battery: Number.isFinite(num("battery.price_dkk"))
+      ? { ...product, price_dkk_installed: num("battery.price_dkk") }
+      : product,
+    pv,
+    consumption: {
+      annual_kwh: Number.isFinite(num("household.annual_kwh")) ? num("household.annual_kwh") : 4500,
+      profile: String(defaults["household.profile"]),
+    },
+    site: {
+      price_area: defaults["grid.price_area"] === "DK2" ? "DK2" : "DK1",
+      dso: String(defaults["grid.dso"]),
+    },
     scenario: { tax_scenario: "low_2026_27" },
   };
 }
@@ -330,6 +417,7 @@ export function displayValue(f: FieldDef, value: FieldValue): string {
   if (f.kind === "select") {
     return f.options.find((o) => o.value === value)?.label ?? String(value);
   }
+  if (f.kind === "text") return String(value).trim() === "" ? "ikke sat" : String(value);
   const text = String(value).trim();
   if (text === "") return "ikke sat";
   const v = parseNumber(text);
