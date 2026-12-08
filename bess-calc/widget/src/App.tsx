@@ -79,6 +79,7 @@ function pvCandidates(values: InputValues, catalog: TenantCatalog): PvCandidate[
           orientation: values.pvOrientation,
           tilt_deg: 35,
           price_dkk_installed: values.pvPriceDkk ?? null,
+          ownership: values.pvOwnership, // existing-solar hook (catalog paths = considering)
         },
       },
     ];

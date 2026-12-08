@@ -173,8 +173,12 @@ export function ResultStep({
 
       {echo.pv ? (
         <>
-          <h3 className="bc-section-title">Giver solceller alene mening?</h3>
-          <PVEconomicsCard pvEconomics={result.pv_economics} lifetimeYears={lifetime} />
+          {echo.pv.ownership !== "existing" ? ( // existing-solar: PV already paid for
+            <>
+              <h3 className="bc-section-title">Giver solceller alene mening?</h3>
+              <PVEconomicsCard pvEconomics={result.pv_economics} lifetimeYears={lifetime} />
+            </>
+          ) : null}
 
           <h3 className="bc-section-title">Ingen anlæg vs. kun solceller vs. solceller + batteri</h3>
           <SystemComparisonTable
@@ -325,7 +329,8 @@ export function ResultStep({
               ? `${echo.pv.kwp} kWp, orientering ${echo.pv.orientation}` +
                 (echo.pv.price_dkk_installed
                   ? ` · ${echo.pv.price_dkk_installed.toLocaleString("da-DK")} kr. installeret`
-                  : "")
+                  : "") +
+                (echo.pv.ownership === "existing" ? " · eksisterende anlæg" : "")
               : "Ingen solceller"}
           </dd>
           <dt>Batteri</dt>

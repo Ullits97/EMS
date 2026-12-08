@@ -252,3 +252,22 @@ changed its source. A second tenant (`e2e/tenants/e2e-installer.yaml`, the
 plain one plus advanced mode with a throwaway key set by `serve.py`) covers
 the installer journey: key login → "Avanceret" tab → calculation. CI: the
 `e2e` job in `.github/workflows/bess-calc.yml`.
+
+## Optional: existing solar panels
+
+`PVSpec` accepts an optional `ownership` field: `"existing"` or `"considering"`.
+
+- `"existing"` — the customer already owns the panels. The PV price is ignored
+  (sunk cost): the battery investment is the battery price only, PV production
+  is in both the with- and without-battery baseline, and `pv_economics` /
+  `package_economics` are `null`. An extra assumption line explains this.
+- `"considering"` or omitted — unchanged behaviour (PV price counts in the
+  PV-alone and PV+battery package cases). Omitted `ownership` is not echoed
+  back, so old requests give byte-identical responses.
+
+```json
+"pv": {"kwp": 6, "orientation": "S", "ownership": "existing"}
+```
+
+The widget asks "Har du solceller?" (Nej / Ja, jeg har solceller / Jeg overvejer
+solceller); owners enter their own kWp and orientation, with no price field.

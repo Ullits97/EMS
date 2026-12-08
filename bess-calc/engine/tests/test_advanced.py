@@ -131,6 +131,21 @@ def test_neutral_overrides_equal_normal_calculation_full_lifetime(advanced):
     assert _without_advanced(run_simulation(adv_req)) == _without_advanced(plain)
 
 
+@pytest.mark.parametrize("ownership", ["existing", "considering"])
+def test_neutral_overrides_keep_pv_ownership(ownership):
+    """pv.ownership survives the advanced resolve: an owner's sunk PV cost
+    stays out of the investment (no PV / package case) in advanced mode too."""
+    req = base_request().model_copy(
+        update={"pv": base_request().pv.model_copy(update={"ownership": ownership})}
+    )
+    adv_req = req.model_copy(update={"advanced": AdvancedOverrides.model_validate({})})
+    effective, _ = resolve(adv_req)
+    assert effective == req
+    plain, adv = run_simulation(req), run_simulation(adv_req)
+    assert _without_advanced(adv) == _without_advanced(plain)
+    assert (adv.package_economics is None) == (ownership == "existing")
+
+
 def test_advanced_runs_through_regular_simulate_lifetime(monkeypatch):
     """Overrides become a regular request + EngineOptions for the one engine."""
     import besscalc.economics as economics

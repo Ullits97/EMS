@@ -2,6 +2,7 @@ import { useState } from "react";
 import { mapPostcode } from "../postcode";
 import type { BatterySpec, PVProduct } from "../types";
 import { InfoTooltip } from "./InfoTooltip";
+import { type PvChoice, PvOwnershipRadios } from "./PvOwnershipRadios";
 
 export interface InputValues {
   postcode: number;
@@ -12,6 +13,7 @@ export interface InputValues {
   pvOrientation: "S" | "SE_SW" | "E_W";
   pvPriceDkk?: number;
   pvName?: string; // product name or "auto"; undefined in free-form fallback mode
+  pvOwnership?: "existing" | "considering"; // existing-solar hook
   batteryName: string; // product name or "auto"
   batteryPriceDkk?: number; // override; only meaningful when batteryName !== "auto"
 }
@@ -31,17 +33,20 @@ const HOUSEHOLD_PRESETS = [
 ];
 
 export function InputStep({ products, pvProducts, onSubmit }: Props) {
-  const catalogPv = pvProducts.length > 0;
+  // existing-solar: owners enter their own kWp (no catalog, no price)
+  const [pvChoice, setPvChoice] = useState<PvChoice>("none");
+  const pvExisting = pvChoice === "existing";
+  const catalogPv = pvProducts.length > 0 && !pvExisting;
 
   const [postcodeText, setPostcodeText] = useState("");
   const [presetIndex, setPresetIndex] = useState(1);
   const [customKwh, setCustomKwh] = useState<string>("");
   const [showCustomKwh, setShowCustomKwh] = useState(false);
-  const [hasPv, setHasPv] = useState(false);
+  const hasPv = pvChoice !== "none";
   const [pvKwp, setPvKwp] = useState("6");
   const [pvOrientation, setPvOrientation] = useState<"S" | "SE_SW" | "E_W">("S");
   const [pvPrice, setPvPrice] = useState("");
-  const [pvName, setPvName] = useState(catalogPv ? "auto" : "");
+  const [pvName, setPvName] = useState(pvProducts.length > 0 ? "auto" : "");
   const [batteryName, setBatteryName] = useState("auto");
   const [batteryPrice, setBatteryPrice] = useState("");
 
@@ -86,8 +91,9 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
       hasPv,
       pvKwp: kwp,
       pvOrientation,
-      pvPriceDkk: hasPv ? pvPriceValue : undefined,
+      pvPriceDkk: hasPv && !pvExisting ? pvPriceValue : undefined,
       pvName: hasPv && catalogPv ? pvName : undefined,
+      pvOwnership: hasPv ? pvChoice : undefined,
       batteryName,
       batteryPriceDkk: batteryPriceValue,
     });
@@ -170,16 +176,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
       <fieldset className="bc-fieldset">
         <legend className="bc-legend">Solceller</legend>
 
-        <div className="bc-field">
-          <label className="bc-check">
-            <input
-              type="checkbox"
-              checked={hasPv}
-              onChange={(e) => setHasPv(e.target.checked)}
-            />{" "}
-            Jeg har (eller får) solceller
-          </label>
-        </div>
+        <PvOwnershipRadios value={pvChoice} onChange={setPvChoice} />
 
         {hasPv && catalogPv ? (
           <>
@@ -280,6 +277,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
               </div>
             </div>
 
+            {!pvExisting ? ( // existing-solar: sunk cost, no price input
             <div className="bc-field">
               <label className="bc-label" htmlFor="bc-pv-price">
                 Installeret pris for solcelleanlæg (kr.) — valgfrit
@@ -297,6 +295,7 @@ export function InputStep({ products, pvProducts, onSubmit }: Props) {
                 onChange={(e) => setPvPrice(e.target.value.replace(/\D/g, ""))}
               />
             </div>
+            ) : null}
           </>
         ) : null}
       </fieldset>

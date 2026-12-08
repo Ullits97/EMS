@@ -460,6 +460,8 @@ def resolve(request: "SimulationRequest") -> tuple["SimulationRequest", Advanced
             base_pv.price_dkk_installed if base_pv else None
         )
         pv = PVSpec(kwp=kwp, orientation=orientation, tilt_deg=int(round(tilt)), price_dkk_installed=pv_price)
+        if base_pv is not None and base_pv.ownership is not None:  # existing-solar hook
+            pv = pv.model_copy(update={"ownership": base_pv.ownership})
         pv_factor = pv_tilt_factor(pvo.tilt_deg)
         if pvo.azimuth_deg is not None or pvo.tilt_deg is not None:
             notes.append(
