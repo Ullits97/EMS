@@ -10,6 +10,8 @@ the headline (low) figure; the unscaled run is the upper bound (high).
 
 from __future__ import annotations
 
+import logging
+
 from .data import load_reference_meta, load_tariffs, load_taxes
 from .engine_options import EngineOptions  # advanced-mode hook
 from .prices import vat_factor
@@ -20,6 +22,16 @@ from .models import (
     SimulationRequest,
     SimulationResult,
     StrategyEconomics,
+)
+from .format_da import (
+    CONSUMPTION_PROFILE_DA,
+    ORIENTATION_DA,
+    TAX_SCENARIO_DA,
+    consumption_profile_note_da,
+    fmt_number,
+    fmt_percent,
+    label_da,
+    spot_source_da,
 )
 from .pv_ownership import EXISTING_PV_ASSUMPTION_DA, pv_is_existing
 from .simulate import LifetimeRaw, YearRun, make_strategies, simulate_lifetime
@@ -181,6 +193,9 @@ def _package_economics(
     )
 
 
+_SYNTHETIC_LOGGED = False
+
+
 def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]:
     """Machine-generated assumption list (Danish), SPEC §10 item 3."""
     meta = load_reference_meta()
@@ -188,41 +203,56 @@ def build_assumptions(request: SimulationRequest, raw: LifetimeRaw) -> list[str]
     taxes = load_taxes()
     dso_name = load_tariffs()["dsos"][request.site.dso].get("display_name", request.site.dso)
 
-    source = meta.get("spot_source", "ukendt kilde")
+    source = spot_source_da(meta)
+    if meta.get("synthetic"):
+        # Operator hint goes to the log (once); homeowners get a plain Danish note.
+        global _SYNTHETIC_LOGGED
+        if not _SYNTHETIC_LOGGED:
+            _SYNTHETIC_LOGGED = True
+            logging.getLogger("besscalc").warning(
+                "Synthetic reference data in use (%s) — run the ingestion scripts with real "
+                "data before showing results externally.",
+                source,
+            )
+        source = "syntetiske testdata"
     assumptions = [
         f"Referenceår for priser og profiler: {raw.reference_year} ({source}).",
     ]
     if meta.get("synthetic"):
         assumptions.append(
-            "ADVARSEL: Referencedata er syntetiske pladsholdere — kør ingestion-scripts "
-            "med rigtige data, før resultater vises eksternt."
+            "ADVARSEL: Beregningen bruger syntetiske testdata i stedet for rigtige elpriser "
+            "og solcelledata. Tallene er kun til test."
         )
     assumptions += [
         f"Netselskab: {dso_name}, tarifversion {tariff_meta.get('version_date', 'ukendt')}"
         + (" (satser ikke verificeret)." if not tariff_meta.get("verified") else "."),
-        f"Afgiftsscenarie: {request.scenario.tax_scenario} med årsindekseret elafgift; "
-        f"moms {(vat_factor() - 1) * 100:.0f}% på hele købsprisen.",
-        f"Elaftale: spotpris + {request.site.supplier_markup_dkk_kwh * 100:.1f} øre/kWh "
-        "leverandørtillæg.",
-        f"Forbrugsprofil: '{request.consumption.profile}' "
-        f"({request.consumption.annual_kwh:.0f} kWh/år), standardiseret syntetisk profil.",
+        f"Afgiftsscenarie: {label_da(TAX_SCENARIO_DA, request.scenario.tax_scenario)} "
+        f"(årsindekseret elafgift); moms {fmt_percent((vat_factor() - 1) * 100)} på hele "
+        "købsprisen.",
+        f"Elaftale: spotpris + {fmt_number(request.site.supplier_markup_dkk_kwh * 100, 1)} "
+        "øre/kWh leverandørtillæg.",
+        f"Forbrugsprofil: {label_da(CONSUMPTION_PROFILE_DA, request.consumption.profile)} "
+        f"({fmt_number(request.consumption.annual_kwh)} kWh/år), "
+        + consumption_profile_note_da(meta, request.consumption.profile),
         (
-            f"Solceller: {request.pv.kwp:.1f} kWp, orientering {request.pv.orientation}, "
-            f"hældning {request.pv.tilt_deg}°."
+            f"Solceller: {fmt_number(request.pv.kwp, 1)} kWp, orientering "
+            f"{label_da(ORIENTATION_DA, request.pv.orientation)}, hældning {request.pv.tilt_deg}°."
             if request.pv
             else "Ingen solceller medregnet."
         ),
-        f"Batteridegradering: lineær {request.battery.calendar_degradation_pct_yr:.1f}%/år "
+        "Batteridegradering: lineær "
+        f"{fmt_percent(request.battery.calendar_degradation_pct_yr, 1)}/år "
         f"over {request.battery.lifetime_years} år; hvert år simuleres med reduceret kapacitet.",
         f"Prisoptimeret styring antager kendte day-ahead-priser; gevinsten er skaleret med "
-        f"realismefaktor {request.scenario.realism_factor:.2f} (interval viser begge).",
+        f"realismefaktor {fmt_number(request.scenario.realism_factor, 2)} "
+        "(interval viser begge).",
         "Batteriet eksporterer ikke til nettet (kun solcelleoverskud sælges) — det holder "
         "afgiftsbehandlingen simpel.",
         "Salg afregnes som spot minus Energinets og netselskabets indfødningstarif; ingen "
         "elafgift eller moms på salg for private under momsgrænsen (50.000 kr./år); "
         "elhandlerens eventuelle gebyr for at købe overskudsstrøm er ikke medregnet. "
         + taxes.get("sell_side_note_da", ""),
-        f"Nutidsværdi (NPV) beregnet med {request.scenario.discount_rate * 100:.1f}% "
+        f"Nutidsværdi (NPV) beregnet med {fmt_percent(request.scenario.discount_rate * 100, 1)} "
         "diskonteringsrente.",
     ]
     if pv_is_existing(request):  # existing-solar hook

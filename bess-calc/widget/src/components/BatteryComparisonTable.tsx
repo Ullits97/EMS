@@ -1,5 +1,5 @@
 import type { BatterySpec, SimulationResult } from "../types";
-import { dkk } from "../format";
+import { dkk, num } from "../format";
 
 interface Alternative {
   product: BatterySpec;
@@ -47,7 +47,7 @@ export function BatteryComparisonTable({ alternatives, selectedName }: Props) {
                   {product.name}
                   {isSelected ? <span className="bc-badge">Valgt</span> : null}
                 </td>
-                <td>{product.capacity_kwh} kWh</td>
+                <td>{num(product.capacity_kwh)} kWh</td>
                 <td>{dkk(product.price_dkk_installed)}</td>
                 <td>
                   {dkk(npv)}

@@ -16,7 +16,8 @@ import type {
   SimulationResult,
   StrategyEconomics,
 } from "../types";
-import { dkk, dkkInterval, paybackYearsText } from "../format";
+import { dkk, dkkInterval, num, paybackYearsText } from "../format";
+import { labelOf, ORIENTATION_LABELS, PROFILE_LABELS, TAX_SCENARIO_LABELS } from "../labels";
 import { assumptionSeverity, hasSyntheticWarning, unverifiedNotes } from "../assumptions";
 import { WorkedExample } from "./WorkedExample";
 import { BatteryComparisonTable } from "./BatteryComparisonTable";
@@ -320,13 +321,13 @@ export function ResultStep({
           </dd>
           <dt>Forbrug</dt>
           <dd>
-            {echo.consumption.annual_kwh.toLocaleString("da-DK")} kWh/år (profil "
-            {echo.consumption.profile}")
+            {echo.consumption.annual_kwh.toLocaleString("da-DK")} kWh/år (
+            {labelOf(PROFILE_LABELS, echo.consumption.profile)})
           </dd>
           <dt>Solceller</dt>
           <dd>
             {echo.pv
-              ? `${echo.pv.kwp} kWp, orientering ${echo.pv.orientation}` +
+              ? `${num(echo.pv.kwp)} kWp, orientering ${labelOf(ORIENTATION_LABELS, echo.pv.orientation)}` +
                 (echo.pv.price_dkk_installed
                   ? ` · ${echo.pv.price_dkk_installed.toLocaleString("da-DK")} kr. installeret`
                   : "") +
@@ -335,11 +336,11 @@ export function ResultStep({
           </dd>
           <dt>Batteri</dt>
           <dd>
-            {battery.name} — {battery.capacity_kwh} kWh ·{" "}
+            {battery.name} — {num(battery.capacity_kwh)} kWh ·{" "}
             {battery.price_dkk_installed.toLocaleString("da-DK")} kr. installeret
           </dd>
           <dt>Afgiftsscenarie</dt>
-          <dd>{echo.scenario.tax_scenario}</dd>
+          <dd>{labelOf(TAX_SCENARIO_LABELS, echo.scenario.tax_scenario)}</dd>
         </dl>
       </details>
 
@@ -362,7 +363,7 @@ export function ResultStep({
           })}
         </ul>
         <p className="bc-hint">
-          Referenceår {result.reference_year} · motor v{result.engine_version}
+          Referenceår {result.reference_year} · beregnerversion {result.engine_version}
         </p>
       </details>
 
