@@ -44,7 +44,7 @@ main{max-width:900px;margin:0 auto;padding-block:28px 56px}
     <h2>Kan et hjemmebatteri betale sig for dig?</h2>
     <p>Prøv vores beregner. Den simulerer et helt år kvarter for kvarter med historiske elpriser, dit netselskabs tariffer og de danske elafgifter.</p>
   </div>
-  <p class="note">Demo: beregningsmotoren kører direkte i din browser, og referencedata, tariffer og afgifter er pladsholdere. Tallene er derfor kun til at prøve programmet. Intet du indtaster, bliver sendt nogen steder hen.</p>
+  <p class="note" id="data-note">Demo: beregningsmotoren kører direkte i din browser med rigtige elpriser, solcelle- og forbrugsdata fra 2025 og de gældende tariffer og afgifter. Installatøren og dens batteripriser er fiktive. Intet du indtaster, bliver sendt nogen steder hen.</p>
   <p id="boot">Indlæser beregningsmotoren…</p>
   <div id="bess-calc" data-tenant="demo" data-api="https://bess-engine.local"></div>
   <section id="inbox" hidden aria-live="polite">
@@ -78,6 +78,13 @@ main{max-width:900px;margin:0 auto;padding-block:28px 56px}
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       boot.hidden = true;
+      if (manifest.meta && manifest.meta.synthetic) {
+        // Built from the offline synthetic fallback data (meta.json).
+        document.getElementById("data-note").textContent =
+          "Demo: beregningsmotoren kører direkte i din browser med syntetiske testdata i stedet " +
+          "for rigtige elpriser og solcelledata. Tallene er derfor kun til at prøve programmet. " +
+          "Intet du indtaster, bliver sendt nogen steder hen.";
+      }
       return BessEngine.createEngine(manifest, bytes.buffer);
     })
     .catch((err) => {
