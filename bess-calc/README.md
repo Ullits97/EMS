@@ -286,3 +286,43 @@ the installer journey: key login → "Avanceret" tab → calculation. CI: the
 
 The widget asks "Har du solceller?" (Nej / Ja, jeg har solceller / Jeg overvejer
 solceller); owners enter their own kWp and orientation, with no price field.
+
+## Optional: faster sizing (reuse of identical work)
+
+The widget's "Anbefal størrelse" flow sends one simulate request per battery
+(× PV) candidate. Work that is identical across those requests or across the
+lifetime years is now done once and reused. Outputs are **bit-identical**
+(goldens, `parity_reference.json`, the standalone parity test and
+`engine/tests/test_reuse.py`, which compares reused and plain results byte for
+byte).
+
+On by default, no configuration needed (`engine/src/besscalc/reuse.py`):
+
+- the dispatch inputs clipped to the battery's power caps are built once per
+  strategy instead of once per lifetime year;
+- years in which the battery never acts (e.g. self-consumption without solar)
+  are accounted once per price shift instead of every year;
+- a bounded, thread-safe cache of lifetime simulations keyed on everything
+  except the purely economic inputs (battery/PV price, battery name, PV
+  ownership, realism factor, discount rate): editing a price and recalculating
+  reuses the simulation. `BESSCALC_LIFETIME_CACHE_SIZE` (default 128 entries,
+  about 6 kB each; `0` disables). Concurrent identical misses compute once.
+
+The browser demo engine (`standalone/engine.js`) reuses the shifted prices,
+no-battery baselines and idle years the same way (about 2x faster there).
+
+Opt-in, off by default (`api/simlimit.py`): `BESSCALC_SIM_CONCURRENCY=1`
+queues simulate computations per API process instead of letting the widget's
+parallel requests contend for Python's GIL (result-cache hits never wait).
+The trade-off is that a lone request arriving behind a large burst waits for
+it, so it is a deployment choice.
+
+Measured on the demo catalog, 4 cores (median wall time the user waits for,
+widget requests fired in parallel; before / after defaults / with the limit):
+
+| Widget flow                                          | before | after   | + limit 1 |
+|------------------------------------------------------|--------|---------|-----------|
+| Anbefal størrelse, no solar (3 requests)             | 0.72 s | 0.61 s  | 0.58 s    |
+| Anbefal størrelse, "Jeg overvejer solceller" (9)     | 3.51 s | 3.13 s  | 2.65 s    |
+| One chosen battery (1 request)                       | 0.26 s | 0.21 s  | 0.21 s    |
+| Same battery again with an edited price (1 request)  | 0.24 s | 0.003 s | 0.003 s   |
