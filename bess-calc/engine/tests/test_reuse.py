@@ -137,10 +137,28 @@ def test_price_only_change_reuses_lifetime_simulation():
     reuse.clear_lifetime_cache()
     cache = reuse.get_lifetime_cache()
     run_simulation(base)
-    assert cache.stats()["misses"] == 1
+    assert cache.stats()["misses"] == 2  # A/B′ lifetime + strategy C (PV present)
     out = run_simulation(edited).model_dump_json()
-    assert cache.stats()["hits"] == 1
+    assert cache.stats()["hits"] == 2
     assert out == _plain(edited)
+
+
+def test_optimal_flag_reuses_ab_lifetime_and_changes_result():
+    """scenario.optimal_dispatch only decides whether C is computed: A/B′ and
+    C lifetimes are reused across it, but results (and the API result cache
+    key, which hashes the whole request) differ."""
+    base = CASES["widget_b_Standard 10 kWh_4.0"]
+    off = base.model_copy(
+        update={"scenario": base.scenario.model_copy(update={"optimal_dispatch": False})}
+    )
+    reuse.clear_lifetime_cache()
+    cache = reuse.get_lifetime_cache()
+    with_c = run_simulation(base)
+    without_c = run_simulation(off)
+    assert (cache.stats()["misses"], cache.stats()["hits"]) == (2, 1)
+    assert "optimal" in with_c.strategies and "optimal" not in without_c.strategies
+    assert without_c.strategies["price_optimized"] == with_c.strategies["price_optimized"]
+    assert without_c.model_dump_json() == _plain(off)
 
 
 @pytest.mark.parametrize(

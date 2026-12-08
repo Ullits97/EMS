@@ -106,6 +106,46 @@ def test_simulate_contract():
             + y1["savings_tariff_avoidance_dkk"]
         )
         assert total == pytest.approx(y1["savings_total_dkk"], abs=1.0)
+    # Cycle aging per strategy; strategy C computed automatically with PV.
+    assert set(body["strategies"]) == {"self_consumption", "price_optimized", "optimal"}
+    for s in body["strategies"].values():
+        deg = s["degradation"]
+        assert len(deg["soh_by_year_pct"]) == body["input_echo"]["battery"]["lifetime_years"]
+        assert 50.0 <= deg["soh_end_of_life_pct"] < 100.0
+        assert deg["equivalent_full_cycles_year1"] > 0
+        assert deg["end_of_life_threshold_pct"] == pytest.approx(80.0)
+    assert body["strategies"]["optimal"]["label_da"] == "Optimal styring (beta)"
+    info = body["optimal_dispatch"]
+    assert info["computed_because"] == "pv"
+    assert info["exact_years"][0] == 1
+    assert "optimal_dispatch" not in body["input_echo"]["scenario"]
+
+
+@pytest.mark.parametrize(
+    ("pv", "flag", "expect_c", "reason"),
+    [
+        (None, None, False, None),
+        (None, True, True, "requested"),
+        ({"kwp": 6, "orientation": "S"}, False, False, None),
+    ],
+)
+def test_simulate_optimal_dispatch_flag(pv, flag, expect_c, reason):
+    import copy
+
+    body = copy.deepcopy(VALID_BODY)
+    body["request"]["pv"] = pv
+    if flag is not None:
+        body["request"]["scenario"]["optimal_dispatch"] = flag
+    resp = client.post("/api/v1/simulate", json=body)
+    assert resp.status_code == 200
+    result = resp.json()
+    assert ("optimal" in result["strategies"]) is expect_c
+    if expect_c:
+        assert result["optimal_dispatch"]["computed_because"] == reason
+    else:
+        assert "optimal_dispatch" not in result
+    if flag is not None:
+        assert result["input_echo"]["scenario"]["optimal_dispatch"] is flag
 
 
 def test_simulate_unknown_tenant_404():

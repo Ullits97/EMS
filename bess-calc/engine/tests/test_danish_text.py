@@ -86,9 +86,13 @@ def test_user_facing_danish_text_is_clean(request_):
     assert "5,2 øre/kWh" in joined
     assert "1,5 % diskonteringsrente" in joined
     assert "realismefaktor 0,85" in joined
-    assert re.search(r"lineær 2,[23] %/år", joined)
+    assert re.search(r"kalenderaldring 2,[23] %/år plus cyklusaldring", joined)
+    assert "Prisoptimeret styring: ca. " in joined
     if request_.pv:
         assert "6,5 kWp" in joined
+        assert "Optimal styring (beta) beregnes automatisk" in joined
+    else:
+        assert "Optimal styring" not in joined
 
 
 def _assert_clean(texts):

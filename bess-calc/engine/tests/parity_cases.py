@@ -1,9 +1,11 @@
 """Requests and raw-result fingerprint for the bit-parity regression test.
 
-`parity_reference.json` was produced by the original (pre-optimisation)
-pure-Python simulation loop; `test_parity.py` asserts that the current engine
-reproduces every raw per-year quantity to within 1e-9 relative. Regenerate
-only after an intentional engine change:
+`parity_reference.json` is produced by the straightforward step-by-step
+lifetime loop in `reference_loop.py` (Battery component, no skipping,
+vectorisation or memoisation), with strategy B′ and calendar + cycle aging.
+`test_parity.py` asserts that the optimised engine reproduces every raw
+per-year quantity and the aging paths to within 1e-9 relative — in practice
+bit for bit. Regenerate only after an intentional engine change:
 `PYTHONPATH=engine/src python engine/tests/parity_cases.py`.
 """
 
@@ -98,13 +100,20 @@ def raw_fingerprint(raw: LifetimeRaw) -> dict:
         "years": {
             name: [dataclasses.asdict(r) for r in runs] for name, runs in raw.years.items()
         },
+        "aging": {
+            name: {"soh": list(path.soh), "efc": list(path.efc)}
+            for name, path in raw.aging.items()
+        },
     }
 
 
 def main() -> None:
-    from besscalc.simulate import simulate_lifetime
+    from reference_loop import reference_simulate_lifetime
 
-    ref = {name: raw_fingerprint(simulate_lifetime(req)) for name, req in parity_cases().items()}
+    ref = {
+        name: raw_fingerprint(reference_simulate_lifetime(req))
+        for name, req in parity_cases().items()
+    }
     REFERENCE_PATH.write_text(json.dumps(ref, indent=1) + "\n", encoding="utf-8")
     print(f"wrote {REFERENCE_PATH}")
 

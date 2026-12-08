@@ -27,7 +27,7 @@ ConsumptionProfile = Literal["base", "base_ev", "base_hp", "base_ev_hp"]
 PriceArea = Literal["DK1", "DK2"]
 Dso = Literal["n1", "radius", "cerius"]
 TaxScenario = Literal["low_2026_27", "normalized_post_2027"]
-StrategyName = Literal["self_consumption", "price_optimized"]
+StrategyName = Literal["self_consumption", "price_optimized", "optimal"]
 
 
 class BatterySpec(BaseModel):
@@ -39,10 +39,13 @@ class BatterySpec(BaseModel):
     )
     depth_of_discharge: float = Field(gt=0, le=1, description="Usable fraction, e.g. 0.90")
     calendar_degradation_pct_yr: float = Field(
-        default=1.5, ge=0, lt=100, description="Linear capacity loss per year [%]"
+        default=1.5, ge=0, lt=100, description="Calendar capacity loss per year [% of nominal]"
     )
     cycle_life: int = Field(
-        default=6000, gt=0, description="Full equivalent cycles to 80% SoH (informative in MVP)"
+        default=6000,
+        gt=0,
+        description="Full equivalent cycles to 80% SoH; drives cycle aging "
+        "(20%/cycle_life capacity loss per equivalent full cycle)",
     )
     lifetime_years: int = Field(default=15, ge=1, le=30, description="Economic horizon [years]")
     price_dkk_installed: float = Field(gt=0, description="Installed price incl. VAT [DKK]")
@@ -92,6 +95,13 @@ class ScenarioConfig(BaseModel):
         description="Scales strategy-B gains vs perfect-information upper bound",
     )
     discount_rate: float = Field(default=0.04, ge=0, lt=1)
+    # optimal-dispatch hook: strategy C ("Optimal styring (beta)").
+    # None = auto (computed when PV is present), True = always, False = never.
+    optimal_dispatch: bool | None = Field(
+        default=None,
+        description="Compute the optimal strategy C: unset = only with PV, true/false = force",
+    )
+    omit_optimal_when_none = omit_none_keys("optimal_dispatch")
 
 
 class SimulationRequest(BaseModel):
@@ -116,6 +126,41 @@ class SavingsBreakdown(BaseModel):
     cost_with_battery_dkk: float
 
 
+class DegradationSummary(BaseModel):
+    """Battery aging along one strategy's own dispatch (calendar + cycle).
+
+    For the price-optimized and optimal strategies this follows the
+    simulated (unscaled) dispatch; the realism factor scales savings, not
+    aging.
+    """
+
+    soh_by_year_pct: list[float] = Field(
+        description="State of health at the start of each lifetime year [% of nominal]"
+    )
+    soh_end_of_life_pct: float = Field(description="State of health after the last year [%]")
+    equivalent_full_cycles_year1: float = Field(description="Equivalent full cycles in year 1")
+    equivalent_full_cycles_avg: float = Field(
+        description="Lifetime-average equivalent full cycles per year"
+    )
+    equivalent_full_cycles_total: float = Field(description="Equivalent full cycles, lifetime")
+    cycle_life_used_pct: float = Field(
+        description="Lifetime cycles as share of the rated cycle_life [%]"
+    )
+    capacity_loss_calendar_pct: float = Field(
+        description="Cumulative calendar capacity loss [% of nominal]"
+    )
+    capacity_loss_cycle_pct: float = Field(
+        description="Cumulative cycle-induced capacity loss [% of nominal]"
+    )
+    end_of_life_threshold_pct: float = Field(description="End-of-life SoH threshold [%]")
+    end_of_life_year: int | None = Field(
+        description="Year in which SoH reaches the threshold; None if not within the horizon"
+    )
+    reaches_end_of_life: bool = Field(
+        description="True if SoH reaches the threshold within the economic lifetime"
+    )
+
+
 class StrategyEconomics(BaseModel):
     strategy: StrategyName
     label_da: str = Field(description="Danish display label for the strategy")
@@ -131,8 +176,27 @@ class StrategyEconomics(BaseModel):
     payback_years_high: float | None = Field(
         description="Longest payback (from headline savings); None if never within horizon"
     )
-    npv_dkk: float = Field(description="NPV over lifetime at discount rate, headline savings")
-    npv_dkk_high: float = Field(description="NPV upper bound (unscaled savings)")
+    npv_dkk: float = Field(
+        description="NPV over lifetime at discount rate, lower end of the headline/unscaled interval"
+    )
+    npv_dkk_high: float = Field(description="NPV, upper end of the interval")
+    degradation: DegradationSummary | None = Field(
+        default=None, description="Capacity aging along this strategy's dispatch"
+    )
+
+
+class OptimalDispatchInfo(BaseModel):
+    """How strategy C ("optimal") was computed (set only when it was)."""
+
+    computed_because: Literal["pv", "requested"] = Field(
+        description="'pv': automatic because the household has PV; 'requested': forced"
+    )
+    realism_factor: float = Field(description="Headline = A + realism_factor * (C - A)")
+    wear_cost_dkk_kwh: float = Field(description="Wear penalty in the dispatch objective")
+    decision_hour: int = Field(description="Local hour of the daily re-planning")
+    exact_years: list[int] = Field(
+        description="Lifetime years (1-based) solved exactly; others interpolated"
+    )
 
 
 class PVEconomics(BaseModel):
@@ -195,4 +259,6 @@ class SimulationResult(BaseModel):
     # advanced-mode hook: set only for requests with an `advanced` block (advanced.py)
     advanced_used: list[AdvancedParam] | None = None
     effective_input: SimulationRequest | None = None
-    omit_advanced_when_none = omit_none_keys("advanced_used", "effective_input")
+    # optimal-dispatch hook: set only when strategy C was computed
+    optimal_dispatch: OptimalDispatchInfo | None = None
+    omit_advanced_when_none = omit_none_keys("advanced_used", "effective_input", "optimal_dispatch")

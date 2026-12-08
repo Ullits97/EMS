@@ -24,9 +24,17 @@ for p in (ROOT / "engine" / "src", ROOT):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
+import dataclasses
+
 import numpy as np
 from besscalc import ENGINE_VERSION, data, format_da, prices
+from besscalc.degradation import EOL_SOH, SOH_FLOOR
+from besscalc.dispatch.optimal import LABEL_DA as OPTIMAL_LABEL_DA
+from besscalc.dispatch.optimal import NAME as OPTIMAL_NAME
+from besscalc.dispatch.optimal import pv_forecast_factor
+from besscalc.economics import _STRATEGY_SHORT_DA
 from besscalc.models import DISCLAIMER
+from besscalc.optimal_lifetime import load_optimal_config
 from besscalc.pv_ownership import EXISTING_PV_ASSUMPTION_DA
 from besscalc.simulate import _day_start_indices, make_strategies
 
@@ -48,6 +56,7 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
     out.mkdir(parents=True, exist_ok=True)
     spot = {area: data.load_spot(area) for area in ("DK1", "DK2")}
     idx = spot["DK1"].index
+    optimal_cfg = load_optimal_config()
     if not spot["DK2"].index.equals(idx):
         raise ValueError("DK1 and DK2 spot series must share one index")
 
@@ -58,6 +67,9 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
         **{f"cons_{p}": data.load_consumption_profile(p).to_numpy() for p in PROFILES},
         "hour": idx.hour.to_numpy().astype(float),
         "winter": np.isin(idx.month.to_numpy(), list(prices.WINTER_MONTHS)).astype(float),
+        # Strategy C's seeded PV forecast error, shipped as data so both engines
+        # use the identical noise (no RNG port needed).
+        "pv_forecast_factor": pv_forecast_factor(len(idx), optimal_cfg),
     }
     n = len(idx)
     for name, values in cols.items():
@@ -99,7 +111,13 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
         },
         "existing_pv_assumption_da": EXISTING_PV_ASSUMPTION_DA,
         "defaults": data.load_defaults(),
-        "strategy_labels": {s.name: s.label_da for s in make_strategies()},
+        "strategy_labels": {
+            **{s.name: s.label_da for s in make_strategies()},
+            OPTIMAL_NAME: OPTIMAL_LABEL_DA,
+        },
+        "strategy_short_da": _STRATEGY_SHORT_DA,
+        "degradation": {"eol_soh": EOL_SOH, "soh_floor": SOH_FLOOR},
+        "optimal_config": dataclasses.asdict(optimal_cfg),
         "meta": data.load_reference_meta(),
         "tenant": _tenant_catalog(tenant_id),
     }

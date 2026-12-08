@@ -32,7 +32,8 @@ _BASE_BLOCK_KWH = 4000.0
 _EV_BLOCK_KWH = 3500.0
 _HP_BLOCK_KWH = 4500.0
 
-# Cycle life is defined as full equivalent cycles to 80 % state of health.
+# Cycle life is defined as full equivalent cycles to 80 % state of health
+# (degradation.EOL_SOH; kept here for callers of the old advanced option).
 CYCLE_LIFE_FADE = 0.20
 
 
@@ -64,8 +65,9 @@ class EngineOptions:
     soc_window: tuple[float, float] | None = None
     charge_power_kw: float | None = None
     discharge_power_kw: float | None = None
-    # Cycle aging (full equivalent cycles to 80 % SoH) on top of calendar
-    # aging, and an end-of-life SoH below which the battery stops contributing.
+    # Rated cycle life override (informational: cycle aging is always on and
+    # uses the effective BatterySpec.cycle_life, which advanced mode sets),
+    # and an end-of-life SoH below which the battery stops contributing.
     cycle_life: int | None = None
     end_of_life: float | None = None
     # PV: yield correction (tilt) and inverter clipping [kW AC].

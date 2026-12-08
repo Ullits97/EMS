@@ -35,7 +35,7 @@ step-by-step implementation; `tests/test_parity.py` pins this):
 from __future__ import annotations
 
 import dataclasses
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 
 import numpy as np
@@ -45,9 +45,9 @@ from .components.battery import Battery
 from .components.consumption import consumption_series
 from .components.pv import pv_generation
 from .data import STEP_HOURS, data_dir, load_defaults, load_spot
+from .degradation import AgingPath, equivalent_full_cycles
 from .dispatch import DispatchStrategy, PriceOptimizedStrategy, SelfConsumptionStrategy
 from .engine_options import (  # advanced-mode hook
-    CYCLE_LIFE_FADE,
     NO_OPTIONS,
     EngineOptions,
     apply_pv_options,
@@ -90,6 +90,7 @@ class LifetimeRaw:
     reference_year: int
     start_year: int
     no_pv_years: list[float]  # grid cost with neither PV nor battery, per year (index 0 = year 1)
+    aging: dict[str, AgingPath] = field(default_factory=dict)  # strategy name -> SoH path
 
 
 def _day_start_indices(index: pd.DatetimeIndex) -> np.ndarray:
@@ -111,13 +112,16 @@ def _seq_sum(values: np.ndarray) -> float:
 
 @dataclass
 class YearPlan:
-    """Full-year slot permissions plus per-day grid-charge budgets."""
+    """Full-year slot permissions, per-day grid-charge budgets and per-slot
+    SoC thresholds (see DayPlan)."""
 
     pv_charge_ok: np.ndarray  # bool per slot
     grid_charge_ok: np.ndarray  # bool per slot
     discharge_ok: np.ndarray  # bool per slot
     day_starts: np.ndarray  # slot index where each local day begins
     grid_budgets_kwh: list[float]  # one per day, bus-side
+    discharge_reserve_kwh: np.ndarray  # storage-side energy kept back per slot
+    grid_charge_target_kwh: np.ndarray  # storage-side grid-charge ceiling per slot
 
 
 def build_year_plan(
@@ -127,24 +131,38 @@ def build_year_plan(
     day_starts: np.ndarray,
     strategy: DispatchStrategy,
 ) -> YearPlan:
-    """Concatenate per-day slot permissions into full-year arrays.
+    """Concatenate per-day slot permissions and SoC thresholds into
+    full-year arrays. Each day sees the next day as lookahead.
 
-    Buy-price *rankings* within a day are invariant across simulation years
-    (elafgift and the Energinet tariff shift the whole year by a constant),
-    so one plan per strategy serves the whole lifetime.
+    The plan is battery-state independent (thresholds are compared with the
+    actual SoC during dispatch), so it is reused across degraded lifetime
+    years. Strategy B′'s profitability gate depends on the absolute price
+    level, so its plan is rebuilt per distinct price level (see
+    `simulate_lifetime`); strategy A's plan ignores prices and is shared.
     """
     n = len(buy)
-    bounds = list(day_starts) + [n]
+    bounds = [int(s) for s in day_starts] + [n]
     pv_ok = np.empty(n, dtype=bool)
     grid_ok = np.empty(n, dtype=bool)
     dis_ok = np.empty(n, dtype=bool)
+    reserve = np.zeros(n)
+    target = np.full(n, np.inf)
     budgets: list[float] = []
+    days = []
     for i in range(len(bounds) - 1):
         lo, hi = bounds[i], bounds[i + 1]
-        plan = strategy.plan_day(buy[lo:hi], pv[lo:hi], load[lo:hi])
+        nxt = bounds[i + 2] if i + 2 < len(bounds) else hi
+        lookahead = (buy[hi:nxt], pv[hi:nxt], load[hi:nxt])
+        days.append((buy[lo:hi], pv[lo:hi], load[lo:hi], lookahead))
+    for i, plan in enumerate(strategy.plan_days(days)):
+        lo, hi = bounds[i], bounds[i + 1]
         pv_ok[lo:hi] = plan.pv_charge_ok
         grid_ok[lo:hi] = plan.grid_charge_ok
         dis_ok[lo:hi] = plan.discharge_ok
+        if plan.discharge_reserve_kwh is not None:
+            reserve[lo:hi] = plan.discharge_reserve_kwh
+        if plan.grid_charge_target_kwh is not None:
+            target[lo:hi] = plan.grid_charge_target_kwh
         budgets.append(float(plan.grid_charge_budget_kwh))
     return YearPlan(
         pv_charge_ok=pv_ok,
@@ -152,6 +170,8 @@ def build_year_plan(
         discharge_ok=dis_ok,
         day_starts=np.asarray(day_starts, dtype=np.int64),
         grid_budgets_kwh=budgets,
+        discharge_reserve_kwh=reserve,
+        grid_charge_target_kwh=target,
     )
 
 
@@ -180,6 +200,9 @@ class DispatchContext:
     charge_cand_l: list[bool]  # slot may charge (PV or grid)
     dis_list: list[int]  # ascending slots that may discharge
     dis_pos: list[int]  # dis_pos[t] = position in dis_list of first slot >= t
+    reserve_l: list[float]  # storage-side energy kept back per slot (strategy B′)
+    target_l: list[float]  # storage-side grid-charge ceiling per slot (strategy B′)
+    has_reserve: bool  # any reserve > 0 (else the reserve checks are skipped)
 
 
 def build_dispatch_context(pv: np.ndarray, load: np.ndarray, plan: YearPlan) -> DispatchContext:
@@ -213,6 +236,9 @@ def build_dispatch_context(pv: np.ndarray, load: np.ndarray, plan: YearPlan) -> 
         dis_pos=np.concatenate([np.cumsum(dis_cand) - dis_cand, [int(dis_cand.sum())]])
         .astype(np.int64)
         .tolist(),
+        reserve_l=plan.discharge_reserve_kwh.tolist(),
+        target_l=plan.grid_charge_target_kwh.tolist(),
+        has_reserve=bool((plan.discharge_reserve_kwh > 0.0).any()),
     )
 
 
@@ -238,6 +264,11 @@ def dispatch_year(
     """Sequential SoC recursion. Reproduces Battery.charge/discharge exactly
     (same float operations, same order) on plain Python floats, visiting
     only slots where the battery can act. Mutates `battery` to the end state.
+
+    Strategy B′'s per-slot thresholds are applied against the actual SoC:
+    grid charging stops at `grid_charge_target_kwh` (usable, storage side),
+    and a discharge may only use the stored energy above
+    `discharge_reserve_kwh`.
 
     Per active step it records only (t, a, b): a charge step stores
     (c_pv, c_g) with a >= 0; a discharge step stores (-delivered, pv_frac)
@@ -268,6 +299,9 @@ def dispatch_year(
     charge_cand = ctx.charge_cand_l
     dis_list = ctx.dis_list
     dis_pos = ctx.dis_pos
+    reserve = ctx.reserve_l
+    target = ctx.target_l
+    has_reserve = ctx.has_reserve
 
     rec_t: list[int] = []
     rec_a: list[float] = []
@@ -293,11 +327,20 @@ def dispatch_year(
                 tt = dis_list[j]
                 usable = soc - soc_min
                 avail = usable * eff
+                if avail <= 0.0:
+                    break  # empty: nothing can happen until the next charge slot
                 delivered = res_l[tt]
+                if has_reserve:
+                    spare = usable - reserve[tt]
+                    if spare <= 0.0:
+                        continue  # energy held back for dearer load later
+                    spare *= eff
+                    if spare < delivered:
+                        delivered = spare
                 if avail < delivered:
                     delivered = avail
                 if delivered <= 0.0:
-                    break  # empty: nothing can happen until the next charge slot
+                    continue
                 drawn = delivered / eff
                 frac = spv / usable  # usable > 0 since delivered > 0
                 soc -= drawn
@@ -329,13 +372,17 @@ def dispatch_year(
                 spv += stored
                 c_pv = drawn
         if gb > 0.0 and grid_ok[t]:
-            drawn = min(gb, ps - c_pv, (soc_max - soc) / eff)
-            if drawn > 0.0:
-                stored = drawn * eff
-                soc += stored
-                sgr += stored
-                c_g = drawn
-                gb -= drawn
+            want = (target[t] - (soc - soc_min)) / eff
+            if gb < want:
+                want = gb
+            if want > 0.0:
+                drawn = min(want, ps - c_pv, (soc_max - soc) / eff)
+                if drawn > 0.0:
+                    stored = drawn * eff
+                    soc += stored
+                    sgr += stored
+                    c_g = drawn
+                    gb -= drawn
         if c_pv > 0.0 or c_g > 0.0:
             put_t(t)
             put_a(c_pv)
@@ -343,6 +390,10 @@ def dispatch_year(
         elif dis_cand[t]:
             usable = soc - soc_min
             delivered = res_l[t]
+            if has_reserve:
+                spare = (usable - reserve[t]) * eff
+                if spare < delivered:
+                    delivered = spare
             avail = usable * eff
             if avail < delivered:
                 delivered = avail
@@ -509,18 +560,37 @@ def run_year(
 
 
 def make_strategies(
-    defaults: dict | None = None, roundtrip_efficiency: float = 0.92
+    defaults: dict | None = None,
+    roundtrip_efficiency: float = 0.92,
+    power_kw: float | None = None,
+    usable_kwh: float | None = None,
 ) -> list[DispatchStrategy]:
+    """Strategies A and B′. `power_kw` / `usable_kwh` (nominal usable
+    capacity) size B′'s planner; None plans without those limits."""
     cfg = (defaults or load_defaults()).get("strategy_b", {})
     return [
         SelfConsumptionStrategy(),
         PriceOptimizedStrategy(
-            charge_quantile=cfg.get("charge_quantile", 0.25),
-            discharge_quantile=cfg.get("discharge_quantile", 0.25),
             no_charge_quantile=cfg.get("no_charge_quantile", 0.75),
             roundtrip_efficiency=roundtrip_efficiency,
+            power_kw=power_kw,
+            usable_kwh=usable_kwh,
+            lookahead_hours=cfg.get("lookahead_hours", 12.0),
         ),
     ]
+
+
+def request_strategies(
+    request: SimulationRequest, options: EngineOptions | None = None, defaults: dict | None = None
+) -> list[DispatchStrategy]:
+    """A and B′ sized for the request's battery (nominal usable capacity of
+    the SoC window, battery power)."""
+    opts = NO_OPTIONS if options is None else options
+    bat = request.battery
+    window = (
+        bat.depth_of_discharge if opts.soc_window is None else opts.soc_window[1] - opts.soc_window[0]
+    )
+    return make_strategies(defaults, bat.roundtrip_efficiency, bat.power_kw, bat.capacity_kwh * window)
 
 
 # --- cached per-call inputs ---------------------------------------------------
@@ -606,12 +676,17 @@ def _pv_load(token: tuple, n: int, pv_key: tuple | None, cons_key: tuple):
 
 # Each entry holds ~5 MB of per-slot lists; 16 covers a PV x battery sweep.
 @lru_cache(maxsize=16)
-def _plan_and_context(price_key: tuple, pv_key, cons_key, strategy_key: tuple):
+def _plan_and_context(
+    price_key: tuple, pv_key, cons_key, strategy_key: tuple, shift: float = 0.0
+):
+    """Plan + dispatch context for prices `price_key` shifted by `shift`
+    (the flat elafgift/Energinet change of a lifetime year)."""
     prices = _year1_prices(*price_key)
     _, day_starts, _ = _reference_inputs(price_key[0], price_key[1])
     pv, load = _pv_load(price_key[1], len(prices.buy), pv_key, cons_key)
     strategy = _strategy_from_key(strategy_key)
-    plan = build_year_plan(prices.buy, pv, load, day_starts, strategy)
+    buy = prices.buy if shift == 0.0 else prices.buy + shift
+    plan = build_year_plan(buy, pv, load, day_starts, strategy)
     return plan, build_dispatch_context(pv, load, plan)
 
 
@@ -619,20 +694,34 @@ def _strategy_key(strategy: DispatchStrategy) -> tuple:
     if isinstance(strategy, PriceOptimizedStrategy):
         return (
             strategy.name,
-            strategy.charge_quantile,
-            strategy.discharge_quantile,
             strategy.no_charge_quantile,
             strategy.roundtrip_efficiency,
+            strategy.power_step_kwh,
+            strategy.usable_kwh,
+            strategy.lookahead_slots,
         )
     return (strategy.name,)
 
 
 def _strategy_from_key(key: tuple) -> DispatchStrategy:
     if key[0] == PriceOptimizedStrategy.name:
-        return PriceOptimizedStrategy(*key[1:])
+        # step_hours=1 makes power_kw / lookahead_hours the per-step values.
+        return PriceOptimizedStrategy(
+            no_charge_quantile=key[1],
+            roundtrip_efficiency=key[2],
+            power_kw=key[3],
+            usable_kwh=key[4],
+            step_hours=1.0,
+            lookahead_hours=float(key[5]),
+        )
     if key[0] == SelfConsumptionStrategy.name:
         return SelfConsumptionStrategy()
     raise ValueError(f"unknown strategy {key[0]!r}")
+
+
+def price_independent(strategy: DispatchStrategy) -> bool:
+    """Plans that ignore prices are shared across all price levels."""
+    return isinstance(strategy, SelfConsumptionStrategy)
 
 
 def retired_year(baseline_cost_dkk: float) -> YearRun:
@@ -658,147 +747,187 @@ def clear_caches() -> None:
     clear_lifetime_cache()  # faster-sizing hook
 
 
+class LifetimeInputs:
+    """Per-request inputs shared by every lifetime year and strategy: the
+    PV/load series, the cache keys and the per-year prices with their
+    no-battery costs (memoised per distinct price set). Used by
+    `simulate_lifetime` (A, B′) and the optimal strategy C
+    (optimal_lifetime.py), so all strategies see identical inputs."""
+
+    def __init__(self, request: SimulationRequest, options: EngineOptions | None = None):
+        opts = NO_OPTIONS if options is None else options  # advanced-mode hook
+        self.request = request
+        self.opts = opts
+        defaults = load_defaults()
+        self.defaults = defaults
+        self.tolerance = float(defaults["energy_balance_tolerance_kwh"])
+        self.start_year = int(defaults["start_year"])
+
+        area = request.site.price_area
+        self.token = token = _reference_token(area)
+        spot, self.day_starts, self.reference_year = _reference_inputs(area, token)
+        self.index = spot.index
+        self.tax_scenario = request.scenario.tax_scenario
+        self.site_key = (area, token, request.site.dso, float(request.site.supplier_markup_dkk_kwh))
+        self.price_key = (*self.site_key, self.tax_scenario, self.start_year, *opts.price_extra(0))
+        pv_key = None if request.pv is None else (float(request.pv.kwp), request.pv.orientation)
+        if pv_key is not None:
+            pv_key = (*pv_key, *opts.pv_extra())  # advanced-mode hook
+        self.pv_key = pv_key
+        cons_key = (float(request.consumption.annual_kwh), request.consumption.profile)
+        if opts.composed_load is not None:  # advanced-mode hook
+            cons_key = (*cons_key, opts.composed_load)
+        self.cons_key = cons_key
+
+        self.year1_prices = _year1_prices(*self.price_key)
+        self.n = len(self.year1_prices.buy)
+        self.pv, self.load = _pv_load(token, self.n, pv_key, cons_key)
+        self._zeros = np.zeros(self.n)
+        self.vat = vat_factor()
+        self.elafgift_y1 = elafgift_for_year(self.tax_scenario, self.start_year)
+        self.energinet_y1 = energinet_flat(self.start_year)
+        self._by_delta: dict[object, tuple[PriceSet, float, float]] = {}
+
+        spec = request.battery
+        self.calendar_rate = spec.calendar_degradation_pct_yr / 100.0
+        self.cycle_life = spec.cycle_life  # advanced mode sets it on the effective battery
+
+    def year(self, year_offset: int) -> tuple[object, int | None, PriceSet, float, float]:
+        """(delta key, plan id, prices, no-PV cost, with-PV cost) of a lifetime
+        year. Years with equal delta keys have identical prices.
+
+        The delta key is the flat elafgift/Energinet shift vs year 1 (float),
+        or ("year", calendar year) when advanced-mode escalation re-prices
+        every year (plan id = that calendar year, else None)."""
+        opts = self.opts
+        sim_year = self.start_year + year_offset
+        if opts.escalating and year_offset > 0:
+            # advanced-mode hook: escalated prices are rebuilt and re-planned.
+            delta: object = ("year", sim_year)
+            plan_id: int | None = sim_year
+            if delta not in self._by_delta:
+                year_key = (*self.site_key, self.tax_scenario, sim_year, *opts.price_extra(year_offset))
+                self._store(delta, _year1_prices(*year_key))
+        else:
+            delta = (
+                (elafgift_for_year(self.tax_scenario, sim_year) - self.elafgift_y1)
+                + (energinet_flat(sim_year) - self.energinet_y1)
+            ) * self.vat
+            plan_id = None
+            if delta not in self._by_delta:
+                y1 = self.year1_prices
+                if delta == 0.0:
+                    prices = y1
+                else:
+                    prices = PriceSet(
+                        buy=y1.buy + delta,
+                        sell=y1.sell,
+                        spot_component=y1.spot_component,
+                        tariff_tax_component=y1.tariff_tax_component + delta,
+                    )
+                self._store(delta, prices)
+        prices, no_pv_cost, base_cost = self._by_delta[delta]
+        return delta, plan_id, prices, no_pv_cost, base_cost
+
+    def _store(self, delta: object, prices: PriceSet) -> None:
+        self._by_delta[delta] = (
+            prices,
+            baseline_cost(self._zeros, self.load, prices),
+            baseline_cost(self.pv, self.load, prices),
+        )
+
+    def plan_and_context(
+        self, strategy: DispatchStrategy, delta: object, plan_id: int | None
+    ) -> tuple[YearPlan, DispatchContext]:
+        """Memoised plan + dispatch context of a strategy for a year's prices."""
+        key = _strategy_key(strategy)
+        if plan_id is not None:
+            year_key = (*self.site_key, self.tax_scenario, plan_id,
+                        *self.opts.price_extra(plan_id - self.start_year))
+            return _plan_and_context(year_key, self.pv_key, self.cons_key, key)
+        shift = 0.0 if price_independent(strategy) else float(delta)
+        return _plan_and_context(self.price_key, self.pv_key, self.cons_key, key, shift)
+
+    def battery(self, capacity_factor: float) -> Battery:
+        opts = self.opts
+        return Battery(
+            self.request.battery,
+            capacity_factor,
+            STEP_HOURS,
+            soc_window=opts.soc_window,
+            charge_power_kw=opts.charge_power_kw,
+            discharge_power_kw=opts.discharge_power_kw,
+        )
+
+    def cycles(self, discharge_kwh: float, battery: Battery) -> float:
+        """Equivalent full cycles of a year's (bus-side) discharge."""
+        return equivalent_full_cycles(
+            discharge_kwh / battery.efficiency, battery.soc_max - battery.soc_min
+        )
+
+
 def simulate_lifetime(
     request: SimulationRequest, options: EngineOptions | None = None
 ) -> LifetimeRaw:
     """Simulate year 1 in full detail and re-run every lifetime year with
-    linearly degraded capacity and the year-indexed tax timeline.
+    degraded capacity and the year-indexed tax timeline.
+
+    Each strategy ages along its own path (degradation.py): the year's
+    discharge throughput (storage side) sets its equivalent full cycles,
+    which together with the calendar rate determine next year's capacity.
 
     `options` (advanced mode, engine_options.py) adds installer knobs on the
     same path; None or a neutral instance gives the regular calculation."""
-    opts = NO_OPTIONS if options is None else options  # advanced-mode hook
-    defaults = load_defaults()
-    tolerance = float(defaults["energy_balance_tolerance_kwh"])
-    start_year = int(defaults["start_year"])
-
-    area = request.site.price_area
-    token = _reference_token(area)
-    _, _, reference_year = _reference_inputs(area, token)
-    tax_scenario = request.scenario.tax_scenario
-    site_key = (area, token, request.site.dso, float(request.site.supplier_markup_dkk_kwh))
-    price_key = (*site_key, tax_scenario, start_year, *opts.price_extra(0))
-    pv_key = None if request.pv is None else (float(request.pv.kwp), request.pv.orientation)
-    if pv_key is not None:
-        pv_key = (*pv_key, *opts.pv_extra())  # advanced-mode hook
-    cons_key = (float(request.consumption.annual_kwh), request.consumption.profile)
-    if opts.composed_load is not None:  # advanced-mode hook
-        cons_key = (*cons_key, opts.composed_load)
-
-    year1_prices = _year1_prices(*price_key)
-    n = len(year1_prices.buy)
-    pv, load = _pv_load(token, n, pv_key, cons_key)
-
-    vat = vat_factor()
-    elafgift_y1 = elafgift_for_year(tax_scenario, start_year)
-    energinet_y1 = energinet_flat(start_year)
-
-    strategies = make_strategies(defaults, request.battery.roundtrip_efficiency)
-    contexts = {
-        s.name: _plan_and_context(price_key, pv_key, cons_key, _strategy_key(s))
-        for s in strategies
-    }
-
-    spec = request.battery
-    deg_rate = spec.calendar_degradation_pct_yr / 100.0
+    life = LifetimeInputs(request, options)
+    opts = life.opts
+    strategies = request_strategies(request, options, life.defaults)
     years: dict[str, list[YearRun]] = {s.name: [] for s in strategies}
+    aging = {s.name: AgingPath.start() for s in strategies}
     no_pv_years: list[float] = []
-    zeros = np.zeros(n)
 
-    # advanced-mode hook: cycle aging per strategy (0 unless opts.cycle_life).
-    cycle_fade = {s.name: 0.0 for s in strategies}
-    window = (
-        spec.depth_of_discharge
-        if opts.soc_window is None
-        else opts.soc_window[1] - opts.soc_window[0]
-    )
-    usable_nominal = spec.capacity_kwh * window
-    eff_dir = spec.roundtrip_efficiency**0.5
-
-    # Memoised per distinct price set (elafgift/Energinet shift of year 1, or
-    # an escalated year) / capacity factor: years that share them have
-    # identical inputs, hence identical results.
-    prices_by_delta: dict[object, tuple[PriceSet, float, float]] = {}
+    # Memoised per (strategy, capacity factor, plan, price set): years that
+    # share them have identical inputs, hence identical results.
     trace_by_key: dict[tuple, tuple[DispatchTrace, Battery]] = {}
     run_by_key: dict[tuple, YearRun] = {}
     year_reuse = YearReuse()  # faster-sizing hook (reuse.py)
 
-    for year_offset in range(spec.lifetime_years):
-        sim_year = start_year + year_offset
-        year_contexts = contexts
-        plan_id = None
-        if opts.escalating and year_offset > 0:
-            # advanced-mode hook: escalated prices are rebuilt and re-planned.
-            year_key = (*site_key, tax_scenario, sim_year, *opts.price_extra(year_offset))
-            delta: object = ("year", sim_year)
-            plan_id = sim_year
-            year_contexts = {
-                s.name: _plan_and_context(year_key, pv_key, cons_key, _strategy_key(s))
-                for s in strategies
-            }
-            if delta not in prices_by_delta:
-                prices = _year1_prices(*year_key)
-                prices_by_delta[delta] = (
-                    prices,
-                    baseline_cost(zeros, load, prices),
-                    baseline_cost(pv, load, prices),
-                )
-        else:
-            delta = (
-                (elafgift_for_year(tax_scenario, sim_year) - elafgift_y1)
-                + (energinet_flat(sim_year) - energinet_y1)
-            ) * vat
-            if delta not in prices_by_delta:
-                if delta == 0.0:
-                    prices = year1_prices
-                else:
-                    prices = PriceSet(
-                        buy=year1_prices.buy + delta,
-                        sell=year1_prices.sell,
-                        spot_component=year1_prices.spot_component,
-                        tariff_tax_component=year1_prices.tariff_tax_component + delta,
-                    )
-                prices_by_delta[delta] = (
-                    prices,
-                    baseline_cost(zeros, load, prices),
-                    baseline_cost(pv, load, prices),
-                )
-        prices, no_pv_cost, base_cost = prices_by_delta[delta]
+    for year_offset in range(request.battery.lifetime_years):
+        delta, plan_id, prices, no_pv_cost, base_cost = life.year(year_offset)
         no_pv_years.append(no_pv_cost)
         for strategy in strategies:
-            soh = 1.0 - deg_rate * year_offset - cycle_fade[strategy.name]
+            path = aging[strategy.name]
+            soh = path.soh[-1]
             if opts.end_of_life is not None and soh < opts.end_of_life:
                 # advanced-mode hook: retired battery, no savings this year.
                 years[strategy.name].append(retired_year(base_cost))
+                path.advance(0.0, life.calendar_rate, life.cycle_life)
                 continue
-            capacity_factor = max(soh, 0.05)
-            run_key = (strategy.name, capacity_factor, delta, plan_id)
-            run = run_by_key.get(run_key)
-            if run is None:
-                _, ctx = year_contexts[strategy.name]
-                trace_key = (strategy.name, capacity_factor, plan_id)
+            plan_shift = 0.0 if price_independent(strategy) else delta
+            run_key = (strategy.name, soh, delta, plan_id)
+            entry = run_by_key.get(run_key)
+            if entry is None:
+                _, ctx = life.plan_and_context(strategy, delta, plan_id)
+                trace_key = (strategy.name, soh, plan_shift, plan_id)
                 if trace_key not in trace_by_key:
-                    battery = Battery(
-                        spec,
-                        capacity_factor,
-                        STEP_HOURS,
-                        soc_window=opts.soc_window,
-                        charge_power_kw=opts.charge_power_kw,
-                        discharge_power_kw=opts.discharge_power_kw,
-                    )
+                    battery = life.battery(soh)
                     clipped = year_reuse.clipped(ctx, battery)  # faster-sizing hook
                     trace_by_key[trace_key] = (dispatch_year(ctx, battery, clipped), battery)
                 trace, battery = trace_by_key[trace_key]
                 run = year_reuse.account(  # faster-sizing hook: idle years share one result
                     trace, (strategy.name, delta, plan_id), lambda: account_year(
-                        pv, load, prices, ctx, trace, battery, tolerance, baseline_cost_dkk=base_cost
+                        life.pv, life.load, prices, ctx, trace, battery, life.tolerance,
+                        baseline_cost_dkk=base_cost,
                     )
                 )
-                run_by_key[run_key] = run
+                entry = run_by_key[run_key] = (run, life.cycles(run.discharge_kwh, battery))
+            run, efc = entry
             years[strategy.name].append(dataclasses.replace(run))
-            if opts.cycle_life is not None and usable_nominal > 0:  # advanced-mode hook
-                cycles = (run.discharge_kwh / eff_dir) / usable_nominal
-                cycle_fade[strategy.name] += CYCLE_LIFE_FADE * cycles / opts.cycle_life
+            path.advance(efc, life.calendar_rate, life.cycle_life)
 
     return LifetimeRaw(
-        years=years, reference_year=reference_year, start_year=start_year, no_pv_years=no_pv_years
+        years=years,
+        reference_year=life.reference_year,
+        start_year=life.start_year,
+        no_pv_years=no_pv_years,
+        aging=aging,
     )

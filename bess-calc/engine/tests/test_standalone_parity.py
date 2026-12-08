@@ -5,6 +5,13 @@ and every field of every result must match the Python engine (1e-9 relative,
 or 1e-6 absolute for near-zero figures). Skipped when
 `node` is not installed. BESSCALC_PARITY_RANDOM raises the number of seeded
 random configs (default 6).
+
+The same tolerance covers strategy C ("Optimal styring (beta)"): its DP takes
+discrete argmin decisions, so the port reproduces every input bit for bit
+rather than approximately — numpy's pairwise sum for the load scaling, the
+explicit sort + interpolation quantile, first-minimum tie-breaking — and the
+seeded PV forecast error is not re-implemented but exported by build.py as a
+data column (`pv_forecast_factor`), so both engines use identical noise.
 """
 
 from __future__ import annotations
@@ -123,6 +130,18 @@ def _parity_cases() -> dict[str, SimulationRequest]:
         site=SiteSpec(price_area="DK1", dso="radius"),
         scenario=ScenarioConfig(realism_factor=1.0, discount_rate=0.12),
     )
+    # Strategy C (optimal_dispatch): forced without PV, switched off with PV, and
+    # with a short lifetime (all years solved exactly, no interpolation).
+    golden_a = GOLDEN_CASES["a_no_pv_dk2_radius"]()
+    cases["optimal_forced_no_pv"] = golden_a.model_copy(
+        update={"scenario": ScenarioConfig(optimal_dispatch=True)}
+    )
+    cases["optimal_off_with_pv"] = golden_b.model_copy(
+        update={"scenario": ScenarioConfig(optimal_dispatch=False)}
+    )
+    cases["optimal_short_life"] = golden_b.model_copy(
+        update={"battery": golden_b.battery.model_copy(update={"lifetime_years": 3})}
+    )
     for i in range(N_RANDOM):
         rng = random.Random(SEED + i)
         request = random_request(rng)
@@ -230,6 +249,7 @@ INVALID = {
     "realism_zero": (["scenario", "realism_factor"], 0),
     "discount_one": (["scenario", "discount_rate"], 1.0),
     "tax_unknown": (["scenario", "tax_scenario"], "high"),
+    "optimal_flag_not_bool": (["scenario", "optimal_dispatch"], "maybe"),
 }
 
 DEFAULTS_OMITTED = {

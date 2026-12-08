@@ -127,6 +127,17 @@ def test_key_uses_normalized_request():
     assert key("demo", a, "fp") != key("other", a, "fp")
 
 
+def test_key_distinguishes_optimal_dispatch_flag():
+    """Unset (auto), true and false give different results, so different keys."""
+    keys = set()
+    for flag in (None, True, False):
+        body = copy.deepcopy(VALID_BODY["request"])
+        if flag is not None:
+            body["scenario"]["optimal_dispatch"] = flag
+        keys.add(simcache.cache_key("demo", SimulationRequest.model_validate(body), "fp"))
+    assert len(keys) == 3
+
+
 def test_key_includes_engine_version(monkeypatch):
     req = SimulationRequest.model_validate(VALID_BODY["request"])
     before = simcache.cache_key("demo", req, "fp")

@@ -1,5 +1,6 @@
 // Browser port of the besscalc Python engine (bess-calc/engine/src/besscalc).
-// Mirrors simulate.py, economics.py, prices.py, components/ and dispatch/ step for step;
+// Mirrors simulate.py, economics.py, prices.py, degradation.py, optimal_lifetime.py,
+// components/ and dispatch/ (A, B′ and the optimal strategy C) step for step;
 // Parity with the Python engine is enforced by engine/tests/test_standalone_parity.py.
 (function (root) {
   "use strict";
@@ -44,6 +45,30 @@
       `(${meta.reference_year !== undefined ? meta.reference_year : "referenceåret"})`;
     if (profile.split("_").includes("ev")) note += "; elbilsopladningen er et modelleret tillæg";
     return note + ".";
+  }
+
+  // Python round() for the values used here (never exact .5 ties).
+  const pyRound = (x) => Math.round(x);
+
+  // numpy's pairwise summation of a contiguous float64 array (np.add.reduce).
+  function pairwiseSum(a, lo, len) {
+    if (len < 8) {
+      let res = 0;
+      for (let i = 0; i < len; i++) res += a[lo + i];
+      return res;
+    }
+    if (len <= 128) {
+      const r = [];
+      for (let j = 0; j < 8; j++) r.push(a[lo + j]);
+      let i = 8;
+      for (; i < len - (len % 8); i += 8) for (let j = 0; j < 8; j++) r[j] += a[lo + i + j];
+      let res = ((r[0] + r[1]) + (r[2] + r[3])) + ((r[4] + r[5]) + (r[6] + r[7]));
+      for (; i < len; i++) res += a[lo + i];
+      return res;
+    }
+    let n2 = Math.trunc(len / 2);
+    n2 -= n2 % 8;
+    return pairwiseSum(a, lo, n2) + pairwiseSum(a, lo + n2, len - n2);
   }
 
   function createEngine(manifest, buffer) {
@@ -125,43 +150,105 @@
     }
 
     // ---- dispatch/ ----------------------------------------------------------------
-    function planSelfConsumption(lo, hi, plan) {
-      for (let t = lo; t < hi; t++) { plan.pvOk[t] = 1; plan.gridOk[t] = 0; plan.disOk[t] = 1; }
-      return 0;
-    }
-
-    function makePriceOptimized(rte) {
-      const cfg = defaults.strategy_b || {};
-      const cq = cfg.charge_quantile ?? 0.25, dq = cfg.discharge_quantile ?? 0.25;
-      const nq = cfg.no_charge_quantile ?? 0.75;
-      return function (lo, hi, plan, buy, pv, load) {
-        const m = hi - lo;
-        const ranked = Float64Array.from(buy.subarray(lo, hi)).sort();
-        const chargeThr = ranked[Math.max(Math.trunc(m * cq) - 1, 0)];
-        const dischargeThr = ranked[Math.min(Math.trunc(m * dq), m - 1)];
-        const topThr = ranked[Math.min(Math.trunc(m * nq), m - 1)];
-        let residualExpensive = 0, pvSurplus = 0;
-        for (let t = lo; t < hi; t++) {
-          const g = buy[t] <= chargeThr;
-          const d = buy[t] >= dischargeThr && !g;
-          const p = buy[t] < topThr;
-          plan.gridOk[t] = g ? 1 : 0; plan.disOk[t] = d ? 1 : 0; plan.pvOk[t] = p ? 1 : 0;
-          const net = load[t] - pv[t];
-          if (d) residualExpensive += Math.max(net, 0);
-          if (p) pvSurplus += Math.max(-net, 0);
-        }
-        const eff = Math.pow(rte, 0.5);
-        return Math.max(0, (residualExpensive / eff - pvSurplus * eff) / eff);
+    // Plans are full-year typed arrays: slot permissions, B′'s discharge reserve and
+    // grid-charge target (stored-energy thresholds) and one grid budget per day.
+    function emptyPlan() {
+      return {
+        pvOk: new Uint8Array(n), gridOk: new Uint8Array(n), disOk: new Uint8Array(n),
+        reserve: new Float64Array(n), target: new Float64Array(n).fill(Infinity), budgets: [],
       };
     }
+    const dayBounds = dayStarts.concat([n]);
 
-    function buildYearPlan(buy, pv, load, planDay) {
-      const plan = { pvOk: new Uint8Array(n), gridOk: new Uint8Array(n), disOk: new Uint8Array(n), budgets: [] };
-      for (let i = 0; i < dayStarts.length; i++) {
-        const lo = dayStarts[i], hi = i + 1 < dayStarts.length ? dayStarts[i + 1] : n;
-        plan.budgets.push(planDay(lo, hi, plan, buy, pv, load));
-      }
+    function planSelfConsumption() {
+      const plan = emptyPlan();
+      plan.pvOk.fill(1);
+      plan.disOk.fill(1);
+      for (let i = 0; i < dayStarts.length; i++) plan.budgets.push(0);
       return plan;
+    }
+
+    // dispatch/price_optimized.py (strategy B′): same float64 operations in the same
+    // order as the vectorised Python planner, one day (row block) at a time.
+    function makePriceOptimized(spec) {
+      const cfg = defaults.strategy_b || {};
+      const nq = cfg.no_charge_quantile ?? 0.75;
+      const k = pyRound((cfg.lookahead_hours ?? 12) / 0.25);
+      const rte = spec.roundtrip_efficiency;
+      const eff = Math.sqrt(rte);
+      const step = spec.power_kw * 0.25;
+      const usable = spec.capacity_kwh * spec.depth_of_discharge;
+      const slotCap = Math.min(step, usable / eff);
+      const cap = usable * eff;
+      const maxLen = 2 * 104;
+      const p = new Float64Array(maxLen), need = new Float64Array(maxLen);
+      const pvRefill = new Float64Array(maxLen), gridRefill = new Float64Array(maxLen);
+      const chargeOkH = new Uint8Array(maxLen), gridable = new Uint8Array(maxLen);
+      const reqR = new Float64Array(maxLen), reqT = new Float64Array(maxLen);
+
+      function chargeAllowed(buy, lo, hi, out, at, count) {
+        const m = hi - lo;
+        const ranked = Float64Array.from(buy.subarray(lo, hi)).sort();
+        const topThr = ranked[Math.min(Math.trunc(m * nq), m - 1)];
+        for (let j = 0; j < count; j++) out[at + j] = buy[lo + j] < topThr ? 1 : 0;
+      }
+
+      return function planYear(buy, pv, load) {
+        const plan = emptyPlan();
+        for (let i = 0; i < dayStarts.length; i++) {
+          const lo = dayBounds[i], hi = dayBounds[i + 1];
+          const nxt = i + 2 < dayBounds.length ? dayBounds[i + 2] : hi;
+          const nd = hi - lo;
+          const extra = k > 0 && nxt > hi ? Math.min(k, nxt - hi) : 0;
+          const m = nd + extra;
+          chargeAllowed(buy, lo, hi, chargeOkH, 0, nd);
+          if (extra > 0) chargeAllowed(buy, hi, nxt, chargeOkH, nd, extra);
+          for (let s = 0; s < m; s++) {
+            const t = lo + s;
+            p[s] = buy[t];
+            const net = load[t] - pv[t];
+            need[s] = Math.min(Math.max(net, 0), step);
+            const pvIn = chargeOkH[s] ? Math.min(Math.max(-net, 0), slotCap) : 0;
+            pvRefill[s] = pvIn * rte;
+            gridRefill[s] = pvIn; // temporarily: PV intake (grid refill set below)
+          }
+          // Profitability gate: dearest strictly-later residual load.
+          let laterMax = -Infinity;
+          for (let s = m - 1; s >= 0; s--) {
+            const g = chargeOkH[s] === 1 && laterMax * rte > p[s];
+            gridable[s] = g ? 1 : 0;
+            gridRefill[s] = g ? Math.max(slotCap - gridRefill[s], 0) * rte : 0;
+            if (need[s] > 0 && p[s] > laterMax) laterMax = p[s];
+          }
+          // Backward walk: rows t < u (reserve: sinks dearer than t; target: sinks
+          // profitable against charging at t), clipped to [0, cap] after each slot.
+          reqR.fill(0, 0, nd);
+          reqT.fill(0, 0, nd);
+          for (let u = m - 1; u > 0; u--) {
+            const pu = p[u], nu = need[u], gu = gridRefill[u], pvu = pvRefill[u];
+            const tMax = Math.min(u, nd);
+            for (let t = 0; t < tMax; t++) {
+              const pt = p[t];
+              let r = reqR[t] + (((pu > pt ? nu : 0) - (pu < pt * rte ? gu : 0)) - pvu);
+              r = Math.min(r, cap);
+              reqR[t] = Math.max(r, 0);
+              let q = reqT[t] + (((pu > pt / rte ? nu : 0) - (pu < pt ? gu : 0)) - pvu);
+              q = Math.min(q, cap);
+              reqT[t] = Math.max(q, 0);
+            }
+          }
+          for (let s = 0; s < nd; s++) {
+            const t = lo + s;
+            plan.pvOk[t] = chargeOkH[s];
+            plan.gridOk[t] = gridable[s];
+            plan.disOk[t] = 1;
+            plan.reserve[t] = need[s] > 0 ? reqR[s] / eff : 0;
+            plan.target[t] = gridable[s] ? reqT[s] / eff : 0;
+          }
+          plan.budgets.push(Infinity);
+        }
+        return plan;
+      };
     }
 
     // ---- simulate.py ------------------------------------------------------------------
@@ -175,13 +262,60 @@
       return imp - exp;
     }
 
-    function runYear(pv, load, prices, plan, bat, baseline) {
+    // Year booking shared by A/B′ (runYear) and C (settleYear): one call per slot,
+    // in slot order, exactly like the Python reference loop / account_year.
+    function yearBook(bat, prices) {
       const { buy, sell, spotC, ttc } = prices;
-      const { pvOk, gridOk, disOk, budgets } = plan;
-      const eff = bat.eff, powerStep = bat.powerStep;
+      const eff = bat.eff;
       const lossC = 1 - eff, lossD = 1 / eff - 1;
-      let cost = 0, sc = 0, arb = 0, tar = 0;
-      let impTot = 0, expTot = 0, chargeTot = 0, dischargeTot = 0, lossesTot = 0;
+      const acc = {
+        cost: 0, sc: 0, arb: 0, tar: 0, imp: 0, exp: 0, charge: 0, discharge: 0, losses: 0,
+      };
+      acc.step = function (t, p, lo, pvs, res, cPv, cG, d, pvFrac) {
+        if (d > 0) {
+          const spotValue = d * spotC[t];
+          acc.sc += spotValue * pvFrac;
+          acc.arb += spotValue * (1 - pvFrac);
+          acc.tar += d * ttc[t];
+        } else if (cPv > 0 || cG > 0) {
+          acc.sc += -(cPv * sell[t]);
+          acc.arb += -(cG * spotC[t]);
+          acc.tar += -(cG * ttc[t]);
+        }
+        const imp = res + cG - d;
+        const exp = pvs - cPv;
+        acc.cost += imp * buy[t] - exp * sell[t];
+        if (cPv > 0 || cG > 0 || d > 0) {
+          const c = cPv + cG;
+          const stepLoss = c * lossC + d * lossD;
+          acc.charge += c; acc.discharge += d; acc.losses += stepLoss;
+          if (bat.soc < bat.socMin - tol || bat.soc > bat.socMax + tol) {
+            throw new EnergyBalanceError(`SoC outside window at step ${t}`);
+          }
+          const err = p + imp - lo - exp - stepLoss - (c * eff - d / eff);
+          if (err > tol || err < -tol) throw new EnergyBalanceError(`Energy balance violated at step ${t}`);
+        }
+        acc.imp += imp; acc.exp += exp;
+      };
+      acc.finish = function (baseline) {
+        if (Math.abs(bat.socMin + acc.charge * eff - acc.discharge / eff - bat.soc) > tol * n) {
+          throw new EnergyBalanceError("Year-aggregate SoC bookkeeping diverged from battery state");
+        }
+        if (Math.abs(bat.storedPv + bat.storedGrid - bat.usable()) > tol * n) {
+          throw new EnergyBalanceError("Battery origin buckets diverged from SoC");
+        }
+        return {
+          cost: acc.cost, baseline, sc: acc.sc, arb: acc.arb, tar: acc.tar, imp: acc.imp,
+          exp: acc.exp, charge: acc.charge, discharge: acc.discharge, losses: acc.losses,
+        };
+      };
+      return acc;
+    }
+
+    function runYear(pv, load, prices, plan, bat, baseline) {
+      const { pvOk, gridOk, disOk, budgets, reserve, target } = plan;
+      const eff = bat.eff, powerStep = bat.powerStep, socMin = bat.socMin;
+      const book = yearBook(bat, prices);
       let dayI = -1, nextDayAt = 0, gridBudget = 0;
       for (let t = 0; t < n; t++) {
         if (t === nextDayAt) {
@@ -193,53 +327,47 @@
         const diff = p - lo;
         let pvs, res;
         if (diff > 0) { pvs = diff; res = 0; } else { pvs = 0; res = -diff; }
-        let cPv = 0, cG = 0, d = 0;
-        if (pvs > 0 && pvOk[t]) {
-          cPv = bat.charge(pvs, true);
-          if (cPv > 0) sc -= cPv * sell[t];
-        }
+        let cPv = 0, cG = 0, d = 0, pvFrac = 0;
+        if (pvs > 0 && pvOk[t]) cPv = bat.charge(pvs, true);
         if (gridOk[t] && gridBudget > 0) {
-          cG = bat.charge(gridBudget, false, powerStep - cPv);
-          if (cG > 0) { gridBudget -= cG; arb -= cG * spotC[t]; tar -= cG * ttc[t]; }
+          const want = Math.min((target[t] - (bat.soc - socMin)) / eff, gridBudget);
+          if (want > 0) cG = bat.charge(want, false, powerStep - cPv);
+          if (cG > 0) gridBudget -= cG;
         }
         if (res > 0 && disOk[t] && cPv === 0 && cG === 0) {
-          const [del, pvFrac] = bat.discharge(res);
-          d = del;
-          if (d > 0) {
-            const spotValue = d * spotC[t];
-            sc += spotValue * pvFrac;
-            arb += spotValue * (1 - pvFrac);
-            tar += d * ttc[t];
-          }
+          const spare = bat.soc - socMin - reserve[t];
+          if (spare > 0) [d, pvFrac] = bat.discharge(Math.min(res, spare * eff));
         }
-        const imp = res + cG - d;
-        const exp = pvs - cPv;
-        cost += imp * buy[t] - exp * sell[t];
-        if (cPv > 0 || cG > 0 || d > 0) {
-          const c = cPv + cG;
-          const stepLoss = c * lossC + d * lossD;
-          chargeTot += c; dischargeTot += d; lossesTot += stepLoss;
-          if (bat.soc < bat.socMin - tol || bat.soc > bat.socMax + tol) {
-            throw new EnergyBalanceError(`SoC outside window at step ${t}`);
-          }
-          const err = p + imp - lo - exp - stepLoss - (c * eff - d / eff);
-          if (err > tol || err < -tol) throw new EnergyBalanceError(`Energy balance violated at step ${t}`);
-        }
-        impTot += imp; expTot += exp;
+        book.step(t, p, lo, pvs, res, cPv, cG, d, pvFrac);
       }
-      if (Math.abs(bat.socMin + chargeTot * eff - dischargeTot / eff - bat.soc) > tol * n) {
-        throw new EnergyBalanceError("Year-aggregate SoC bookkeeping diverged from battery state");
-      }
-      if (Math.abs(bat.storedPv + bat.storedGrid - bat.usable()) > tol * n) {
-        throw new EnergyBalanceError("Battery origin buckets diverged from SoC");
-      }
-      return {
-        cost, baseline: baseline === undefined ? baselineCost(pv, load, prices) : baseline, sc, arb, tar,
-        imp: impTot, exp: expTot, charge: chargeTot, discharge: dischargeTot, losses: lossesTot,
-      };
+      return book.finish(baseline === undefined ? baselineCost(pv, load, prices) : baseline);
     }
 
-    function simulateLifetime(req) {
+    // ---- degradation.py -----------------------------------------------------------------
+    const EOL_SOH = manifest.degradation.eol_soh, SOH_FLOOR = manifest.degradation.soh_floor;
+    const agingStart = () => ({ soh: [1], efc: [], calendarLoss: 0, cycleLoss: 0 });
+    function agingAdvance(path, efc, calendarRate, cycleLife) {
+      const soh = path.soh[path.soh.length - 1];
+      const cyc = Math.max(efc, 0) * (1 - EOL_SOH) / cycleLife;
+      const room = Math.max(soh - SOH_FLOOR, 0);
+      const calA = Math.min(calendarRate, room);
+      const cycA = Math.min(cyc, room - calA);
+      path.efc.push(efc);
+      path.soh.push(soh - calA - cycA);
+      path.calendarLoss += calA;
+      path.cycleLoss += cycA;
+    }
+    function endOfLifeYear(soh) {
+      for (let i = 1; i < soh.length; i++) if (soh[i] <= EOL_SOH + 1e-12) return i;
+      return null;
+    }
+    function cycles(dischargeKwh, bat) {
+      const usable = bat.socMax - bat.socMin;
+      return usable <= 0 ? 0 : Math.max(dischargeKwh / bat.eff, 0) / usable;
+    }
+
+    // simulate.LifetimeInputs: PV/load series and per-year prices (memoised per shift).
+    function lifetimeInputs(req) {
       const spot = cols["spot_" + req.site.price_area];
       const pv = new Float64Array(n);
       if (req.pv) {
@@ -247,9 +375,9 @@
         for (let t = 0; t < n; t++) pv[t] = prof[t] * req.pv.kwp;
       }
       const shares = cols["cons_" + req.consumption.profile];
-      let shareSum = 0;
-      for (let t = 0; t < n; t++) shareSum += shares[t];
-      const scale = req.consumption.annual_kwh / shareSum;
+      // numpy's arr.sum() (pairwise): the load must match bit for bit, since
+      // strategy C's discrete DP decisions amplify last-bit differences.
+      const scale = req.consumption.annual_kwh / pairwiseSum(shares, 0, n);
       const load = new Float64Array(n);
       for (let t = 0; t < n; t++) load[t] = shares[t] * scale;
 
@@ -257,24 +385,9 @@
       const y1 = buildPrices(spot, req.site, scenario, startYear);
       const elafY1 = elafgiftForYear(scenario, startYear);
       const energinetY1 = energinetForYear(startYear);
-      const strategies = {
-        self_consumption: planSelfConsumption,
-        price_optimized: makePriceOptimized(req.battery.roundtrip_efficiency),
-      };
-      const plans = {};
-      for (const name in strategies) plans[name] = buildYearPlan(y1.buy, pv, load, strategies[name]);
-
-      const deg = req.battery.calendar_degradation_pct_yr / 100;
-      const years = { self_consumption: [], price_optimized: [] };
-      const noPvYears = [];
       const zeros = new Float64Array(n);
-      // faster-sizing: years with the same price shift share the shifted prices and
-      // the no-battery baselines; a year in which the battery never acts (no charge
-      // opportunity, e.g. self-consumption without PV) does not depend on the
-      // battery, so later years with the same strategy and shift reuse its result.
       const byDelta = new Map();
-      const idle = new Map();
-      for (let off = 0; off < req.battery.lifetime_years; off++) {
+      function year(off) {
         const delta = ((elafgiftForYear(scenario, startYear + off) - elafY1)
           + (energinetForYear(startYear + off) - energinetY1)) * vat;
         let shared = byDelta.get(delta);
@@ -283,23 +396,280 @@
             buy: y1.buy.map((v) => v + delta), sell: y1.sell, spotC: y1.spotC,
             ttc: y1.ttc.map((v) => v + delta),
           };
-          shared = { prices, noPv: baselineCost(zeros, load, prices), base: baselineCost(pv, load, prices) };
+          shared = { delta, prices, noPv: baselineCost(zeros, load, prices), base: baselineCost(pv, load, prices) };
           byDelta.set(delta, shared);
         }
-        const prices = shared.prices;
+        return shared;
+      }
+      const regimeKey = (off) => (elafgiftForYear(scenario, startYear + off) - elafY1)
+        + (energinetForYear(startYear + off) - energinetY1);
+      return {
+        pv, load, year, regimeKey,
+        calendarRate: req.battery.calendar_degradation_pct_yr / 100,
+        cycleLife: req.battery.cycle_life,
+        battery: (soh) => new Battery(req.battery, soh),
+      };
+    }
+
+    function simulateLifetime(req, life) {
+      const planB = makePriceOptimized(req.battery);
+      const planA = planSelfConsumption();
+      const plansB = new Map(); // B′ is re-planned per price level (profitability gate)
+      const names = ["self_consumption", "price_optimized"];
+      const years = { self_consumption: [], price_optimized: [] };
+      const aging = { self_consumption: agingStart(), price_optimized: agingStart() };
+      const noPvYears = [];
+      const runs = new Map(); // (strategy, SoH, price shift): identical inputs, identical result
+      for (let off = 0; off < req.battery.lifetime_years; off++) {
+        const shared = life.year(off);
         noPvYears.push(shared.noPv);
-        const capacityFactor = Math.max(1 - deg * off, 0.05);
-        for (const name in strategies) {
-          const idleKey = name + "|" + delta;
-          let run = idle.get(idleKey);
-          if (run === undefined) {
-            run = runYear(pv, load, prices, plans[name], new Battery(req.battery, capacityFactor), shared.base);
-            if (run.charge === 0 && run.discharge === 0) idle.set(idleKey, run);
+        for (const name of names) {
+          const path = aging[name];
+          const soh = path.soh[path.soh.length - 1];
+          const key = name + "|" + soh + "|" + shared.delta;
+          let entry = runs.get(key);
+          if (entry === undefined) {
+            let plan = planA;
+            if (name === "price_optimized") {
+              plan = plansB.get(shared.delta);
+              if (plan === undefined) {
+                plan = planB(shared.prices.buy, life.pv, life.load);
+                plansB.set(shared.delta, plan);
+              }
+            }
+            const bat = life.battery(soh);
+            const run = runYear(life.pv, life.load, shared.prices, plan, bat, shared.base);
+            entry = { run, efc: cycles(run.discharge, bat) };
+            runs.set(key, entry);
           }
-          years[name].push({ ...run });
+          years[name].push({ ...entry.run });
+          agingAdvance(path, entry.efc, life.calendarRate, life.cycleLife);
         }
       }
-      return { years, noPvYears };
+      return { years, noPvYears, aging };
+    }
+
+    // ---- dispatch/optimal.py + optimal_lifetime.py (strategy C) -------------------------
+    const OPT = manifest.optimal_config;
+    const EPS = 1e-9;
+    let decisionsCache = null;
+    function decisionPoints() {
+      if (decisionsCache) return decisionsCache;
+      const out = [];
+      for (let i = 0; i < dayStarts.length; i++) {
+        const lo = dayBounds[i], hi = dayBounds[i + 1];
+        let d = hi;
+        for (let t = lo; t < hi; t++) if (hour[t] >= OPT.decision_hour) { d = t; break; }
+        out.push(d);
+      }
+      decisionsCache = out;
+      return out;
+    }
+
+    function lowerQuantilePrice(values, q) {
+      const v = Float64Array.from(values).sort();
+      const pos = q * (v.length - 1);
+      const lo = Math.floor(pos);
+      const hi = Math.min(lo + 1, v.length - 1);
+      return v[lo] + (v[hi] - v[lo]) * (pos - lo);
+    }
+
+    function loadForecast(load) {
+      const days = Math.max(OPT.load_forecast_days, 1);
+      const acc = new Float64Array(n);
+      for (let k = 2; k < 2 + days; k++) {
+        const shift = k * 96;
+        for (let t = 0; t < n; t++) acc[t] += load[(((t - shift) % n) + n) % n];
+      }
+      for (let t = 0; t < n; t++) acc[t] /= days;
+      return acc;
+    }
+
+    function pvForecast(pv) {
+      const factor = cols.pv_forecast_factor;
+      const out = new Float64Array(n);
+      for (let t = 0; t < n; t++) out[t] = pv[t] * factor[t];
+      return out;
+    }
+
+    // Rolling-horizon DP (MPC): one backward pass per daily problem; the targets of
+    // problem r are executed until problem r+1 starts (rolling_targets/solve_batched).
+    function rollingTargets(buy, sell, pvFc, loadFc, bat, extraDays) {
+      const nd = dayStarts.length;
+      const decisions = decisionPoints();
+      const dayEnds = dayBounds.slice(1);
+      const starts = [0], ends = [dayEnds[Math.min(extraDays, nd - 1)]];
+      for (let d = 0; d < nd - 1; d++) {
+        starts.push(decisions[d]);
+        ends.push(dayEnds[Math.min(d + 1 + extraDays, nd - 1)]);
+      }
+      const res = new Float64Array(n), sur = new Float64Array(n);
+      for (let t = 0; t < n; t++) {
+        const net = loadFc[t] - pvFc[t];
+        res[t] = Math.max(net, 0);
+        sur[t] = Math.max(-net, 0);
+      }
+      const K = Math.max(Math.trunc(OPT.soc_levels), 2);
+      const socMin = bat.socMin, span = bat.socMax - bat.socMin;
+      const dE = span > 0 ? span / (K - 1) : 1;
+      const invDE = 1 / dE;
+      const y = new Float64Array(K);
+      for (let k = 0; k < K; k++) y[k] = socMin + dE * k;
+      const eta = bat.eff, P = bat.powerStep, Pd = bat.powerStep, hi = eta * P;
+      const wear = OPT.wear_cost_dkk_kwh, q = OPT.terminal_value_quantile;
+      const yDis = new Float64Array(n), yPv = new Float64Array(n), yGrid = new Float64Array(n);
+      let V = new Float64Array(K), Vn = new Float64Array(K);
+      const interp = (pos) => {
+        let u = (pos - socMin) * invDE;
+        if (u < 0) u = 0; else if (u > K - 1) u = K - 1;
+        let i0 = Math.trunc(u);
+        if (i0 > K - 2) i0 = K - 2;
+        const v0 = V[i0];
+        return v0 + (u - i0) * (V[i0 + 1] - v0);
+      };
+      for (let r = 0; r < starts.length; r++) {
+        const a = starts[r], e = ends[r];
+        const execEnd = r + 1 < starts.length ? starts[r + 1] : n;
+        let tv = 0;
+        if (q > 0 && e < n) tv = Math.max(lowerQuantilePrice(buy.subarray(a, e), q), 0) * eta;
+        for (let k = 0; k < K; k++) V[k] = -tv * (y[k] - socMin);
+        for (let t = e - 1; t >= a; t--) {
+          const b = buy[t], rr = res[t], su = sur[t];
+          const sl = Math.min(sell[t], b);
+          const sigG = b / eta, sigPv = sl / eta, sigD = (b - wear) * eta;
+          // Targets: argmin of sigma*y + V(y); ties -> least activity.
+          let best = Infinity, kd = 0;
+          for (let k = K - 1; k >= 0; k--) {
+            const v = sigD * y[k] + V[k];
+            if (v < best) { best = v; kd = k; }
+          }
+          best = Infinity;
+          let kp = 0;
+          for (let k = 0; k < K; k++) {
+            const v = sigPv * y[k] + V[k];
+            if (v < best) { best = v; kp = k; }
+          }
+          best = Infinity;
+          let kg = 0;
+          for (let k = 0; k < K; k++) {
+            const v = sigG * y[k] + V[k];
+            if (v < best) { best = v; kg = k; }
+          }
+          const yd = y[kd], yp = y[kp], yg = y[kg];
+          if (t < execEnd) { yDis[t] = yd; yPv[t] = yp; yGrid[t] = yg; }
+          const lo = -Math.min(Pd, rr) / eta;
+          const a2 = eta * Math.min(su, P);
+          for (let k = 0; k < K; k++) {
+            const s = y[k];
+            const dd = Math.min(Math.max(yd - s, lo), 0);
+            const dp = Math.min(Math.max(yp - s, 0), a2);
+            const dg = Math.min(Math.max(yg - s, a2), hi) - a2;
+            const costD = sigD * dd + interp(s + dd);
+            const costC = (sigPv * dp + sigG * dg) + interp((s + dp) + dg);
+            Vn[k] = Math.min(costD, costC);
+          }
+          const tmp = V; V = Vn; Vn = tmp;
+        }
+      }
+      return { yDis, yPv, yGrid };
+    }
+
+    // settle_year: execute the target policy against actual PV/load with the Battery.
+    function settleYear(pv, load, prices, tg, bat, baseline) {
+      const P = bat.powerStep, Pd = bat.powerStep, eff = bat.eff, hi = eff * P;
+      const buy = prices.buy;
+      const book = yearBook(bat, prices);
+      for (let t = 0; t < n; t++) {
+        const p = pv[t], lo = load[t];
+        const diff = p - lo;
+        const pvs = diff > 0 ? diff : 0, res = diff > 0 ? 0 : -diff;
+        const s = bat.soc;
+        let dd = tg.yDis[t] - s;
+        const low = -Math.min(Pd, res) / eff;
+        dd = dd > 0 ? 0 : Math.max(dd, low);
+        const a2 = eff * Math.min(pvs, P);
+        let dp = tg.yPv[t] - s;
+        dp = dp < 0 ? 0 : Math.min(dp, a2);
+        let dg = tg.yGrid[t] - s;
+        dg = (dg < a2 ? a2 : Math.min(dg, hi)) - a2;
+        let dc = dp + dg;
+        if (dd < -EPS && dc > EPS) {
+          if (buy[t] < 0) dd = 0; else dc = 0;
+        }
+        let cPv = 0, cG = 0, d = 0, frac = 0;
+        if (dc > EPS) {
+          const want = dc / eff;
+          const wantPv = Math.min(pvs, want);
+          if (wantPv > 0) cPv = bat.charge(wantPv, true);
+          const wantG = want - wantPv;
+          if (wantG > EPS) cG = bat.charge(wantG, false, P - cPv);
+        } else if (dd < -EPS && res > 0) {
+          [d, frac] = bat.discharge(Math.min(-dd * eff, res));
+        }
+        if (d > res + tol) throw new EnergyBalanceError("Battery export to the grid");
+        book.step(t, p, lo, pvs, res, cPv, cG, d, frac);
+      }
+      return book.finish(baseline);
+    }
+
+    function wantsOptimal(req) {
+      const flag = req.scenario.optimal_dispatch;
+      if (flag === undefined || flag === null) return [req.pv !== null, "pv"];
+      return [Boolean(flag), "requested"];
+    }
+
+    function exactYears(life, years) {
+      const out = [];
+      if (!OPT.lifetime_sampling) { for (let k = 0; k < years; k++) out.push(k); return out; }
+      const keys = Array.from({ length: years }, (_, k) => life.regimeKey(k));
+      let k = 0;
+      while (k < years) {
+        let j = k;
+        while (j + 1 < years && keys[j + 1] === keys[k]) j += 1;
+        if (!out.includes(k)) out.push(k);
+        if (!out.includes(j)) out.push(j);
+        k = j + 1;
+      }
+      return out.sort((a, b) => a - b);
+    }
+
+    function simulateOptimalLifetime(req, life) {
+      const pvFc = req.pv ? pvForecast(life.pv) : life.pv;
+      const loadFc = loadForecast(life.load);
+      const solve = (k, soh) => {
+        const shared = life.year(k);
+        const bat = life.battery(soh);
+        const tg = rollingTargets(shared.prices.buy, shared.prices.sell, pvFc, loadFc, bat, 0);
+        return settleYear(life.pv, life.load, shared.prices, tg, bat, shared.base);
+      };
+      const years = req.battery.lifetime_years;
+      const exact = exactYears(life, years);
+      const aging = agingStart();
+      const solved = new Map();
+      const out = [];
+      for (let k = 0; k < years; k++) {
+        const soh = aging.soh[aging.soh.length - 1];
+        let run;
+        if (exact.includes(k)) {
+          if (!solved.has(k)) solved.set(k, solve(k, soh));
+          run = solved.get(k);
+        } else {
+          const lo = Math.max(...exact.filter((e) => e < k));
+          const hi = Math.min(...exact.filter((e) => e > k));
+          if (!solved.has(hi)) {
+            // Project the state of health at `hi` with year `lo`'s cycles.
+            const projected = { soh: aging.soh.slice(), efc: aging.efc.slice(), calendarLoss: 0, cycleLoss: 0 };
+            for (let j = k; j < hi; j++) agingAdvance(projected, aging.efc[lo], life.calendarRate, life.cycleLife);
+            solved.set(hi, solve(hi, projected.soh[projected.soh.length - 1]));
+          }
+          const a = solved.get(lo), b = solved.get(hi), w = (k - lo) / (hi - lo);
+          run = { baseline: a.baseline + w * (b.baseline - a.baseline) };
+          for (const key of KEYS) run[key] = a[key] + w * (b[key] - a[key]);
+        }
+        out.push(run);
+        agingAdvance(aging, cycles(run.discharge, life.battery(soh)), life.calendarRate, life.cycleLife);
+      }
+      return { years: out, exactYears: exact.map((k) => k + 1), aging };
     }
 
     // ---- economics.py ----------------------------------------------------------------
@@ -338,11 +708,31 @@
       savings.forEach((s, y) => { v += s / Math.pow(1 + rate, y + 1); });
       return v;
     }
-    function economics(name, headline, upper, req) {
+    // Interval ends are ordered: with cycle aging the unscaled run can earn less.
+    const sorted2 = (a, b) => (b < a ? [b, a] : [a, b]);
+    function degradationSummary(path, cycleLife) {
+      const eol = endOfLifeYear(path.soh);
+      const totalEfc = sum(path.efc);
+      return {
+        soh_by_year_pct: path.soh.slice(0, -1).map((v) => Number(pyFixed(v * 100, 3))),
+        soh_end_of_life_pct: path.soh[path.soh.length - 1] * 100,
+        equivalent_full_cycles_year1: path.efc[0],
+        equivalent_full_cycles_avg: totalEfc / path.efc.length,
+        equivalent_full_cycles_total: totalEfc,
+        cycle_life_used_pct: totalEfc / cycleLife * 100,
+        capacity_loss_calendar_pct: path.calendarLoss * 100,
+        capacity_loss_cycle_pct: path.cycleLoss * 100,
+        end_of_life_threshold_pct: EOL_SOH * 100,
+        end_of_life_year: eol,
+        reaches_end_of_life: eol !== null,
+      };
+    }
+    function economics(name, headline, upper, req, aging) {
       const price = req.battery.price_dkk_installed, horizon = req.battery.lifetime_years;
       const rate = req.scenario.discount_rate;
       const lh = aggregate(headline), lu = aggregate(upper);
-      const avgLow = total(lh) / horizon, avgHigh = total(lu) / horizon;
+      const [avgLow, avgHigh] = sorted2(total(lh) / horizon, total(lu) / horizon);
+      const [npvLow, npvHigh] = sorted2(npv(price, headline.map(total), rate), npv(price, upper.map(total), rate));
       return {
         strategy: name, label_da: manifest.strategy_labels[name],
         year1: breakdown(headline[0]), year1_upper: breakdown(upper[0]),
@@ -350,8 +740,9 @@
         annual_savings_dkk_low: avgLow, annual_savings_dkk_high: avgHigh,
         payback_years_low: payback(price, avgHigh, horizon),
         payback_years_high: payback(price, avgLow, horizon),
-        npv_dkk: npv(price, headline.map(total), rate),
-        npv_dkk_high: npv(price, upper.map(total), rate),
+        npv_dkk: npvLow,
+        npv_dkk_high: npvHigh,
+        degradation: degradationSummary(aging, req.battery.cycle_life),
       };
     }
     // pv_ownership.py: existing panels are a sunk cost (no PV / package case).
@@ -382,19 +773,64 @@
       const price = req.battery.price_dkk_installed + req.pv.price_dkk_installed;
       const low = noPvYears.map((no, i) => no - bHeadline[i].cost);
       const high = noPvYears.map((no, i) => no - bUpper[i].cost);
-      const avgLow = sum(low) / horizon, avgHigh = sum(high) / horizon;
+      const [avgLow, avgHigh] = sorted2(sum(low) / horizon, sum(high) / horizon);
+      const [npvLow, npvHigh] = sorted2(npv(price, low, rate), npv(price, high, rate));
       return {
         price_dkk_installed: price,
         annual_savings_dkk_low: avgLow,
         annual_savings_dkk_high: avgHigh,
         payback_years_low: payback(price, avgHigh, horizon),
         payback_years_high: payback(price, avgLow, horizon),
-        npv_dkk: npv(price, low, rate),
-        npv_dkk_high: npv(price, high, rate),
+        npv_dkk: npvLow,
+        npv_dkk_high: npvHigh,
       };
     }
 
-    function assumptions(req) {
+    function degradationAssumptions(req, aging) {
+      const bat = req.battery, horizon = bat.lifetime_years;
+      const per100 = (1 - EOL_SOH) / bat.cycle_life * 100 * 100;
+      const lines = [
+        `Batteridegradering: kalenderaldring ${fmtPercent(bat.calendar_degradation_pct_yr, 1)}` +
+          `/år plus cyklusaldring, hvor ${fmtNumber(bat.cycle_life)} fulde ækvivalente cyklusser ` +
+          `koster 20 % af kapaciteten (${fmtNumber(per100, 2)} %-point pr. 100 cyklusser). ` +
+          "Hvert år simuleres med kapaciteten efter forrige års aldring, og hver styring ældes " +
+          "efter sit eget antal cyklusser (afladet energi / brugbar kapacitet). Lineær model " +
+          `uden knæk; kapaciteten holdes på mindst ${fmtPercent(SOH_FLOOR * 100)}, og batteriet ` +
+          "antages ikke udskiftet i perioden.",
+      ];
+      for (const [name, label] of Object.entries(manifest.strategy_short_da)) {
+        const path = aging[name];
+        if (path === undefined || !path.efc.length) continue;
+        const avg = sum(path.efc) / path.efc.length;
+        const eol = endOfLifeYear(path.soh);
+        const eolTxt = eol !== null
+          ? `når ${fmtPercent(EOL_SOH * 100)} i år ${eol}`
+          : `når ikke ${fmtPercent(EOL_SOH * 100)} inden for ${horizon} år`;
+        lines.push(
+          `${label}: ca. ${fmtNumber(path.efc[0])} cyklusser i år 1 og ${fmtNumber(avg)} i snit ` +
+            `pr. år; restkapacitet efter ${horizon} år ${fmtPercent(path.soh[path.soh.length - 1] * 100, 1)} ` +
+            `(${eolTxt}).`,
+        );
+      }
+      return lines;
+    }
+
+    function optimalAssumptions(reason) {
+      const why = reason === "pv" ? "beregnes automatisk, fordi der er solceller" : "er beregnet efter ønske";
+      return [
+        `Optimal styring (beta) ${why}: hver dag kl. ${OPT.decision_hour} – når næste døgns ` +
+          "elpriser kendes – planlægges batteriet optimalt frem til midnat næste døgn ud fra " +
+          "prognoser, og planen følges mod det faktiske forbrug og den faktiske solcelleproduktion.",
+        "Optimal styring (beta): solcelleprognosen har tilfældige fejl (ca. " +
+          `${fmtPercent(OPT.pv_forecast_sigma_day * 100)} pr. dag og ` +
+          `${fmtPercent(OPT.pv_forecast_sigma_hour * 100)} pr. time), forbrugsprognosen er ` +
+          `gennemsnittet af samme tidspunkt 2–${1 + OPT.load_forecast_days} dage før; slid ` +
+          `prissættes med ${fmtNumber(OPT.wear_cost_dkk_kwh, 2)} kr./kWh i planlægningen; ` +
+          `gevinsten er skaleret med realismefaktor ${fmtNumber(OPT.realism_factor, 2)}.`,
+      ];
+    }
+
+    function assumptions(req, aging) {
       const meta = manifest.meta, tm = manifest.tariff_meta, labels = manifest.labels_da;
       const source = meta.synthetic ? "syntetiske testdata" : spotSourceDa(meta);
       const out = [`Referenceår for priser og profiler: ${manifest.reference_year} (${source}).`];
@@ -417,8 +853,12 @@
           ? `Solceller: ${fmtNumber(req.pv.kwp, 1)} kWp, orientering ` +
             `${labelDa(labels.orientation, req.pv.orientation)}, hældning ${req.pv.tilt_deg}°.`
           : "Ingen solceller medregnet.",
-        `Batteridegradering: lineær ${fmtPercent(req.battery.calendar_degradation_pct_yr, 1)}/år over ${req.battery.lifetime_years} år; hvert år simuleres med reduceret kapacitet.`,
-        `Prisoptimeret styring antager kendte day-ahead-priser; gevinsten er skaleret med realismefaktor ${fmtNumber(req.scenario.realism_factor, 2)} (interval viser begge).`,
+        ...degradationAssumptions(req, aging),
+        "Prisoptimeret styring planlægger med kendte day-ahead-priser (op til 12 timer ind i " +
+          "næste døgn): den holder strøm tilbage til de dyreste timer og lader kun fra nettet, når " +
+          "det kan betale sig efter tab; den antager kendt solcelleproduktion og forbrug, så " +
+          "gevinsten er skaleret med realismefaktor " +
+          `${fmtNumber(req.scenario.realism_factor, 2)} (interval viser begge).`,
         "Batteriet eksporterer ikke til nettet (kun solcelleoverskud sælges) — det holder afgiftsbehandlingen simpel.",
         "Salg afregnes som spot minus Energinets og netselskabets indfødningstarif; ingen " +
           "elafgift eller moms på salg for private under momsgrænsen (50.000 kr./år); " +
@@ -512,20 +952,48 @@
         realism_factor: num(sc, "realism_factor", scp, (v) => v > 0 && v <= 1, 0.9),
         discount_rate: num(sc, "discount_rate", scp, (v) => v >= 0 && v < 1, 0.04),
       };
+      // Optional; like ScenarioConfig's serializer, an unset flag is not echoed back.
+      if (sc.optimal_dispatch != null) {
+        if (typeof sc.optimal_dispatch !== "boolean") {
+          errors.push({ loc: [...scp, "optimal_dispatch"], msg: "Input should be a valid boolean" });
+        }
+        scenario.optimal_dispatch = sc.optimal_dispatch;
+      }
       return { errors, req: { battery, pv, consumption, site, scenario } };
     }
 
-    function runSimulation(req) {
-      const { years, noPvYears } = simulateLifetime(req);
+    // `options.optimal === false` skips strategy C even when it is wanted (the demo
+    // shim renders A/B′ first and adds C in a second pass; see shim.js).
+    function runSimulation(req, options) {
+      const life = lifetimeInputs(req);
+      const { years, noPvYears, aging } = simulateLifetime(req, life);
       const a = years.self_consumption, b = years.price_optimized;
       const bHeadline = b.map((y, i) => blend(y, a[i], req.scenario.realism_factor));
-      return {
-        strategies: {
-          self_consumption: economics("self_consumption", a, a, req),
-          price_optimized: economics("price_optimized", bHeadline, b, req),
-        },
+      const strategies = {
+        self_consumption: economics("self_consumption", a, a, req, aging.self_consumption),
+        price_optimized: economics("price_optimized", bHeadline, b, req, aging.price_optimized),
+      };
+      const allAging = { ...aging };
+      let extra = [], optimalInfo = null;
+      const [want, reason] = wantsOptimal(req);
+      if (want && !(options && options.optimal === false)) {
+        const opt = simulateOptimalLifetime(req, life);
+        const cHeadline = opt.years.map((y, i) => blend(y, a[i], OPT.realism_factor));
+        strategies.optimal = economics("optimal", cHeadline, opt.years, req, opt.aging);
+        allAging.optimal = opt.aging;
+        extra = optimalAssumptions(reason);
+        optimalInfo = {
+          computed_because: reason,
+          realism_factor: OPT.realism_factor,
+          wear_cost_dkk_kwh: OPT.wear_cost_dkk_kwh,
+          decision_hour: OPT.decision_hour,
+          exact_years: opt.exactYears,
+        };
+      }
+      const result = {
+        strategies,
         reference_year: manifest.reference_year,
-        assumptions: assumptions(req),
+        assumptions: assumptions(req, allAging).concat(extra),
         disclaimer: manifest.disclaimer,
         engine_version: manifest.engine_version,
         input_echo: req,
@@ -537,12 +1005,14 @@
         elafgift_dkk_kwh_by_year: Array.from({ length: req.battery.lifetime_years }, (_, i) =>
           elafgiftForYear(req.scenario.tax_scenario, startYear + i)),
       };
+      if (optimalInfo !== null) result.optimal_dispatch = optimalInfo;
+      return result;
     }
 
     return {
       catalog: () => manifest.tenant,
       engineVersion: manifest.engine_version,
-      normalize,
+      wantsOptimal: (req) => wantsOptimal(req)[0],      normalize,
       runSimulation,
     };
   }

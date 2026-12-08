@@ -1,0 +1,14 @@
+# Strategy C "Optimal styring (beta)" (dispatch/optimal.py, optimal_lifetime.py).
+# Computed when the request has PV (scenario.optimal_dispatch unset) or when
+# scenario.optimal_dispatch is true; never affects strategies A/B′.
+soc_levels: 61 # DP grid nodes over the usable SoC window (61 is within ~0.2% of 121)
+wear_cost_dkk_kwh: 0.05 # degradation penalty per kWh discharged (dispatch objective only, not booked)
+decision_hour: 13 # day-ahead prices for the next day are known from ~13:00 CET
+terminal_value_quantile: 0.25 # stored energy at horizon end valued at this buy-price quantile
+load_forecast_days: 7 # load forecast = mean of the same slot 2..8 days back
+pv_forecast_sigma_day: 0.30 # day-level relative PV forecast error (proxy; not verified vs real forecasts)
+pv_forecast_sigma_hour: 0.15 # hour-level relative PV forecast error
+forecast_seed: 20260613
+realism_factor: 0.95 # headline = A + 0.95 * (C - A); C already models forecast errors
+lifetime_sampling: true # exact first/last year per price regime, linear in between
+perfect_extra_days: 2 # look-ahead of the perfect-foresight reference (tests/benchmarks only)

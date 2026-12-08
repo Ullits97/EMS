@@ -42,7 +42,7 @@ _ConsumptionProfile = Literal["base", "base_ev", "base_hp", "base_ev_hp"]
 _PriceArea = Literal["DK1", "DK2"]
 _Dso = Literal["n1", "radius", "cerius"]
 _TaxScenario = Literal["low_2026_27", "normalized_post_2027"]
-_Strategy = Literal["self_consumption", "price_optimized"]
+_Strategy = Literal["self_consumption", "price_optimized", "optimal"]
 
 
 def omit_none_keys(*keys: str):
@@ -155,7 +155,9 @@ class EconomicsOverrides(_Strict):
     tariff_escalation_pct_yr: float | None = Field(default=None, ge=-10, le=15)
     realism_factor: float | None = Field(default=None, ge=0.3, le=1.0)
     strategy: _Strategy | None = Field(
-        default=None, description="Headline strategy for the installer view (both are computed)"
+        default=None,
+        description="Headline strategy for the installer view (A and B′ are always computed; "
+        "'optimal' forces strategy C, which is otherwise computed only with PV)",
     )
 
 
@@ -246,6 +248,7 @@ _TARIFF_LABELS = {
 _VALUE_LABELS = {
     "self_consumption": "standardstyring (egetforbrug)",
     "price_optimized": "prisoptimeret styring",
+    "optimal": "optimal styring (beta)",
     "low_2026_27": "lav elafgift 2026-27",
     "normalized_post_2027": "normaliseret elafgift",
     "n1": "N1",
@@ -428,8 +431,8 @@ def resolve(request: "SimulationRequest") -> tuple["SimulationRequest", Advanced
     )
     if b.cycle_life is not None:
         notes.append(
-            "Avanceret: cyklusaldring medregnes (20 % kapacitetstab ved den angivne "
-            "cykluslevetid, lineært i ækvivalente fulde cyklusser) oven i kalenderdegraderingen."
+            "Avanceret: cyklusaldringen bruger den angivne cykluslevetid (20 % kapacitetstab "
+            "ved så mange ækvivalente fulde cyklusser) oven i kalenderdegraderingen."
         )
     if b.end_of_life_pct is not None:
         notes.append(
@@ -522,6 +525,8 @@ def resolve(request: "SimulationRequest") -> tuple["SimulationRequest", Advanced
             if eco.discount_rate_pct is not None
             else request.scenario.discount_rate
         ),
+        # optimal-dispatch hook: choosing "optimal" forces strategy C
+        optimal_dispatch=True if eco.strategy == "optimal" else request.scenario.optimal_dispatch,
     )
     tariff_rates = (
         {k: v for k, v in grid.tariff_rates_dkk_kwh.model_dump().items() if v is not None}

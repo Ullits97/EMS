@@ -51,11 +51,13 @@ if TYPE_CHECKING:
 SIZE_ENV = "BESSCALC_LIFETIME_CACHE_SIZE"
 DEFAULT_SIZE = 128
 
-# Request fields that only enter the economics, never simulate_lifetime.
+# Request fields that only enter the economics, never simulate_lifetime (nor
+# the optimal strategy's lifetime: `optimal_dispatch` only decides whether it
+# is computed).
 ECONOMIC_ONLY_FIELDS = {
     "battery": ("name", "price_dkk_installed"),
     "pv": ("price_dkk_installed", "ownership"),
-    "scenario": ("realism_factor", "discount_rate"),
+    "scenario": ("realism_factor", "discount_rate", "optimal_dispatch"),
 }
 
 _enabled = True
@@ -127,12 +129,25 @@ def lifetime_key(request, token: tuple) -> str:
     return json.dumps([data, repr(token)], sort_keys=True, separators=(",", ":"))
 
 
-def _copy_raw(raw: LifetimeRaw) -> LifetimeRaw:
-    """Fresh containers so callers can never alter the cached entry."""
+def _copy_aging(path):
+    return dataclasses.replace(path, soh=list(path.soh), efc=list(path.efc))
+
+
+def _copy_raw(raw):
+    """Fresh containers so callers can never alter the cached entry
+    (LifetimeRaw of A/B′, or OptimalLifetime of strategy C)."""
+    if not hasattr(raw, "no_pv_years"):  # optimal_lifetime.OptimalLifetime
+        return dataclasses.replace(
+            raw,
+            years=[dataclasses.replace(r) for r in raw.years],
+            exact_years=list(raw.exact_years),
+            aging=_copy_aging(raw.aging),
+        )
     return dataclasses.replace(
         raw,
         years={name: [dataclasses.replace(r) for r in runs] for name, runs in raw.years.items()},
         no_pv_years=list(raw.no_pv_years),
+        aging={name: _copy_aging(p) for name, p in raw.aging.items()},
     )
 
 
@@ -232,4 +247,17 @@ def cached_lifetime(request, options, compute: Callable) -> LifetimeRaw:
     from .simulate import _reference_token  # lazy: simulate imports this module
 
     key = lifetime_key(request, _reference_token(request.site.price_area))
+    return cache.get_or_compute(key, lambda: compute(request, options))
+
+
+def cached_optimal(request, options, compute: Callable):
+    """compute(request, options) for strategy C (optimal_lifetime.py), reused
+    across requests with equal physics like `cached_lifetime` (same key, own
+    namespace; same size limit). Plain requests only."""
+    cache = get_lifetime_cache()
+    if options is not None or not _enabled or cache.maxsize <= 0:
+        return compute(request, options)
+    from .simulate import _reference_token  # lazy: simulate imports this module
+
+    key = "optimal:" + lifetime_key(request, _reference_token(request.site.price_area))
     return cache.get_or_compute(key, lambda: compute(request, options))
