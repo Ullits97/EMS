@@ -3,7 +3,7 @@ import { dkk, dkkInterval } from "../format";
 
 interface Props {
   costWithoutPv: number; // year 1
-  costWithoutPvAvg: number; // average per year over the horizon
+  costWithoutPvAvg?: number; // average per year over the horizon (absent in older results)
   strategyB: StrategyEconomics;
   lifetimeYears: number;
   avgLabel: string;
@@ -27,6 +27,9 @@ export function SystemComparisonTable({
   const avgOnly = strategyB.lifetime.baseline_cost_dkk / n;
   const avgWith = strategyB.lifetime.cost_with_battery_dkk / n;
   const avgWithUpper = strategyB.lifetime_upper.cost_with_battery_dkk / n;
+  // Older results lack the no-system average: show a dash instead of "NaN kr.".
+  const hasAvg = typeof costWithoutPvAvg === "number" && Number.isFinite(costWithoutPvAvg);
+  const avg0 = hasAvg ? costWithoutPvAvg : 0;
   const rows = [
     {
       label: "Ingen anlæg",
@@ -37,14 +40,14 @@ export function SystemComparisonTable({
     {
       label: "Kun solceller",
       year1Cost: strategyB.year1.baseline_cost_dkk,
-      avgSavings: dkk(costWithoutPvAvg - avgOnly),
+      avgSavings: hasAvg ? dkk(avg0 - avgOnly) : "–",
       year1Savings: dkk(costWithoutPv - strategyB.year1.baseline_cost_dkk),
     },
     {
       label: "Solceller + batteri",
       year1Cost: strategyB.year1.cost_with_battery_dkk,
       // Interval like the battery's own headline: realism-scaled to upper bound.
-      avgSavings: dkkInterval(costWithoutPvAvg - avgWith, costWithoutPvAvg - avgWithUpper),
+      avgSavings: hasAvg ? dkkInterval(avg0 - avgWith, avg0 - avgWithUpper) : "–",
       year1Savings: dkk(costWithoutPv - strategyB.year1.cost_with_battery_dkk),
     },
   ];

@@ -4,9 +4,10 @@ import type { SimulationResult, StrategyEconomics } from "./types";
 import { num } from "./format";
 
 export interface SavingsPeriod {
-  startYear: number;
-  endYear: number;
-  /** "2026–2040" */
+  /** null when the result has no (valid) start_year, e.g. an older stored result */
+  startYear: number | null;
+  endYear: number | null;
+  /** "2026–2040" (fallback without start year: "15 år") */
   range: string;
   /** "Gns. besparelse pr. år (2026–2040)" */
   avgLabel: string;
@@ -14,8 +15,24 @@ export interface SavingsPeriod {
   year1Label: string;
 }
 
+/** The result's start year, or null when absent/invalid (older results). */
+export function resultStartYear(result: SimulationResult): number | null {
+  const y = result.start_year;
+  return typeof y === "number" && Number.isFinite(y) ? y : null;
+}
+
 export function savingsPeriod(result: SimulationResult, lifetimeYears: number): SavingsPeriod {
-  const startYear = result.start_year;
+  const startYear = resultStartYear(result);
+  if (startYear === null) {
+    // Graceful fallback: same wording without calendar years (never "NaN").
+    return {
+      startYear: null,
+      endYear: null,
+      range: `${lifetimeYears} år`,
+      avgLabel: "Gns. besparelse pr. år",
+      year1Label: "år 1",
+    };
+  }
   const endYear = startYear + lifetimeYears - 1;
   const range = `${startYear}–${endYear}`;
   return {
@@ -47,13 +64,14 @@ function reducedSpan(start: number, end: number): string {
  */
 export function elafgiftNote(result: SimulationResult): string | null {
   const rates = result.elafgift_dkk_kwh_by_year;
-  if (!rates || rates.length < 2) return null;
+  const start = resultStartYear(result);
+  if (start === null || !Array.isArray(rates) || rates.length < 2) return null;
+  if (!rates.every((r) => typeof r === "number" && Number.isFinite(r))) return null;
   const first = rates[0];
   const later = rates[rates.length - 1];
   if (!(later - first > 0.01)) return null;
   let reducedYears = 1;
   while (reducedYears < rates.length && Math.abs(rates[reducedYears] - first) < 1e-9) reducedYears++;
-  const start = result.start_year;
   const fromYear = start + reducedYears;
   const ore = (v: number) => num(v * 100, 1);
   return (

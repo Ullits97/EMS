@@ -30,3 +30,25 @@ describe("elafgiftNote", () => {
     expect(elafgiftNote(result([0.008, ...Array(14).fill(0.5)]))).toContain("nedsat i 2026 (0,8");
   });
 });
+
+describe("older results without the savings-clarity fields", () => {
+  const old = {} as unknown as SimulationResult;
+  it("labels without calendar years instead of NaN", () => {
+    const p = savingsPeriod(old, 15);
+    expect(p.startYear).toBeNull();
+    expect(p.range).toBe("15 år");
+    expect(p.avgLabel).toBe("Gns. besparelse pr. år");
+    expect(p.year1Label).toBe("år 1");
+    expect(JSON.stringify(p)).not.toContain("NaN");
+  });
+  it("treats a non-finite start year as absent", () => {
+    const p = savingsPeriod({ start_year: Number.NaN } as unknown as SimulationResult, 15);
+    expect(p.range).toBe("15 år");
+  });
+  it("has no elafgift note without start year or rates", () => {
+    expect(elafgiftNote(old)).toBeNull();
+    const noYear = { elafgift_dkk_kwh_by_year: reduced } as unknown as SimulationResult;
+    expect(elafgiftNote(noYear)).toBeNull();
+    expect(elafgiftNote({ start_year: 2026 } as unknown as SimulationResult)).toBeNull();
+  });
+});
