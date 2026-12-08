@@ -23,6 +23,12 @@ export const API_URL = process.env.E2E_API_URL as string;
 const SITE_ORIGIN = API_URL.replace("127.0.0.1", "localhost");
 export const HOST_URL = `${SITE_ORIGIN}/e2e-installer-site?tenant=${TENANT}`;
 
+/** Second test tenant: the plain one plus advanced (installer) mode. The key
+ * is a throwaway value set by e2e/serve.py. */
+export const INSTALLER_TENANT = "e2e-installer";
+export const INSTALLER_BRAND = "Installer Test Energi";
+export const INSTALLER_KEY = "e2e-installer-key-0123";
+
 /** Danish UI strings the specs look for. Kept here on purpose: a changed
  * label should fail loudly. */
 export const T = {
@@ -36,19 +42,26 @@ export const T = {
   leadSubmit: "Send mine oplysninger",
   leadThanks: `Tak! ${BRAND} kontakter dig snart.`,
   retry: "Prøv igen",
+  installerLink: "Installatør",
+  installerKey: "Installatørnøgle",
+  unlock: "Lås op",
+  tabOverview: "Overblik",
+  tabAdvanced: "Avanceret",
+  advCalculate: "Beregn",
+  advParamsTitle: "Parametre brugt",
 } as const;
 
 /** Opens the fake installer page with the widget embedded and waits for the
  * tenant catalog to load. Requests to anything but the test server are
  * blocked so tests never hang on the network. */
-export async function openWidget(page: Page): Promise<void> {
+export async function openWidget(page: Page, tenant = TENANT, brand = BRAND): Promise<void> {
   await page.route(/^https?:\/\//, (route) => {
     const url = route.request().url();
     if (url.startsWith(API_URL) || url.startsWith(SITE_ORIGIN)) return route.fallback();
     return route.abort();
   });
-  await page.goto(HOST_URL);
-  await expect(page.locator(".bc-subtitle")).toContainText(BRAND);
+  await page.goto(`${SITE_ORIGIN}/e2e-installer-site?tenant=${tenant}`);
+  await expect(page.locator(".bc-subtitle")).toContainText(brand);
   await expect(page.locator("#bc-postcode")).toBeVisible();
 }
 

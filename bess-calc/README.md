@@ -248,4 +248,7 @@ leads go to a throwaway SQLite DB, so `api/tenants/` and `data/leads.db` are
 never touched and no mail is sent. Tests assert structure and that the UI and
 the API agree, never exact amounts, so new reference data or tariffs don't
 break them. Rebuild the widget (`cd widget && npm run build`) first if you
-changed its source. CI: `.github/workflows/e2e.yml`.
+changed its source. A second tenant (`e2e/tenants/e2e-installer.yaml`, the
+plain one plus advanced mode with a throwaway key set by `serve.py`) covers
+the installer journey: key login → "Avanceret" tab → calculation. CI: the
+`e2e` job in `.github/workflows/bess-calc.yml`.

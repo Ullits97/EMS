@@ -69,6 +69,10 @@ def main() -> None:
 
     os.environ["BESSCALC_LEADS_DB"] = str(args.state_dir / "leads.db")
     os.environ.pop("SMTP_HOST", None)  # never send lead emails
+    # Installer mode for e2e-installer.yaml: throwaway token secret and key
+    # (the key must match INSTALLER_KEY in tests/fixtures.ts).
+    os.environ.setdefault("BESSCALC_INSTALLER_SECRET", "e2e-installer-secret-0123456789")
+    os.environ.setdefault("E2E_INSTALLER_KEY", "e2e-installer-key-0123")
     sys.path[:0] = [str(ROOT), str(ROOT / "engine" / "src")]
 
     import api.main
