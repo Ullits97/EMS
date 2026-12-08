@@ -6,10 +6,16 @@ React widget. See `SPEC.md` for the full spec; code and comments are English,
 end-user UI text is Danish.
 
 > **Data status:** the committed reference datasets under `data/reference/`
-> are **synthetic placeholders** (flagged in `meta.json` and warned about in
-> every result). Run the ingestion scripts below on a machine with network
-> access, and populate the `TODO verify` tariff/tax rates in
-> `engine/src/besscalc/config/`, before showing results to anyone.
+> are **real 2025 data** (`meta.json`: `"synthetic": false`, with source and
+> retrieval date per dataset): day-ahead spot prices for DK1/DK2 from Energi
+> Data Service (hourly until September, native 15-min from October 2025),
+> PVGIS PV profiles, and DataHub household consumption profiles
+> (`ingestion/fetch_consumption.py`). The **EV-charging block** added to the
+> `base_ev` / `base_ev_hp` profiles is **still synthetic** (no public data
+> isolates EV owners). Tariffs and taxes in `engine/src/besscalc/config/` are
+> verified against DataHub and law text with per-value provenance; see
+> `docs/rate-verification.md`. The synthetic generators remain as an offline
+> fallback; a result computed on synthetic data carries a warning.
 
 ## Quickstart
 
@@ -17,9 +23,10 @@ end-user UI text is Danish.
 # 1. Engine (Python 3.11+) — or `make install` for the pinned CI toolchain
 pip install -e engine[dev]
 
-# 2. Reference data (offline synthetic fallback; see "Real data" below)
-python ingestion/build_synthetic_reference.py
-python ingestion/build_consumption.py
+# 2. Reference data: real 2025 data is committed. To rebuild it see "Real
+#    data" below; offline synthetic fallback (overwrites the real data):
+#    python ingestion/build_synthetic_reference.py
+#    python ingestion/build_consumption.py
 
 # 3. Tests
 python -m pytest engine/tests api/tests
@@ -43,8 +50,12 @@ embeds the widget via the script-tag contract:
 ```bash
 python ingestion/fetch_spot.py --year 2025   # Energi Data Service -> spot_dk1/dk2.parquet
 python ingestion/fetch_pv.py                 # PVGIS -> pv_profiles.parquet
-python ingestion/build_consumption.py        # synthetic standard profiles (offline)
+python ingestion/fetch_consumption.py        # DataHub (Energi Data Service) -> consumption_profiles.parquet
 ```
+
+`fetch_consumption.py` builds the household profiles from DataHub's hourly
+consumption of detached and terraced houses; the EV-charging block is the
+seeded synthetic one from `build_consumption.py` (still the offline fallback).
 
 After replacing reference data, re-baseline the golden regression tests:
 `python engine/tests/update_goldens.py` and review the diff.
@@ -177,9 +188,13 @@ tenant's installer is emailed a summary. Config, all optional/env-based:
 
 ## Open items for the product owner (SPEC §14)
 
-- Populate real tariff rates (`tariffs.yaml`) and elafgift values (`taxes.yaml`) — all marked `TODO verify`.
-- Verify feed-in fees and prosumer sell-side tax treatment.
-- Replace synthetic reference data with a real reference year.
+- Tariff and tax rates are verified (`docs/rate-verification.md`); keep them
+  current when DSOs or Energinet publish new price lists (one DSO tariff is
+  applied to every lifetime year; Energinet is year-indexed, held flat after
+  2027).
+- Reference data is real 2025 data, except the synthetic EV-charging block in
+  the EV consumption profiles.
+- Supplier buy-back fees for exported PV are contract specific and not included.
 - Provide real tenant branding and priced battery products.
 - Legal review of the disclaimer wording before external use.
 
