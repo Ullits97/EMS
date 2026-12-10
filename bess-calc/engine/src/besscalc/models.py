@@ -8,10 +8,11 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_serializer
+from pydantic import BaseModel, Field, model_serializer, model_validator
 
 from . import ENGINE_VERSION
 from .advanced import AdvancedOverrides, AdvancedParam, omit_none_keys  # advanced-mode hook
+from .custom_load import SeriesInfo, SeriesKwh, check_series_request, custom_load_hooks  # eloverblik hook
 
 # Hard requirement (SPEC §10): fixed disclaimer, returned in every result.
 DISCLAIMER = (
@@ -77,6 +78,13 @@ class PVSpec(BaseModel):
 class ConsumptionSpec(BaseModel):
     annual_kwh: float = Field(gt=0, description="Annual household consumption [kWh]")
     profile: ConsumptionProfile = "base"
+    # --- eloverblik hook: own metered load instead of the profile (custom_load.py) ---
+    series_kwh: SeriesKwh | None = None
+    export_series_kwh: SeriesKwh | None = None
+    series_net_of_pv: bool | None = None
+    series_info: SeriesInfo | None = None
+    series_prepare, series_finish, omit_series_when_none = custom_load_hooks()
+    # --- end eloverblik hook ---
 
 
 class SiteSpec(BaseModel):
@@ -113,6 +121,7 @@ class SimulationRequest(BaseModel):
     # advanced-mode hook: installer overrides (advanced.py); omitted from output when None
     advanced: AdvancedOverrides | None = None
     omit_advanced_when_none = omit_none_keys("advanced")
+    series_check = model_validator(mode="after")(check_series_request)  # eloverblik hook
 
 
 class SavingsBreakdown(BaseModel):

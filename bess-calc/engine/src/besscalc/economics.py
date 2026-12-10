@@ -41,6 +41,7 @@ from .format_da import (
     spot_source_da,
 )
 from .pv_ownership import EXISTING_PV_ASSUMPTION_DA, pv_is_existing
+from .custom_load import echo_request, patch_assumptions  # eloverblik hook
 from .reuse import cached_lifetime, cached_optimal  # faster-sizing hook
 from .simulate import LifetimeRaw, YearRun, make_strategies, simulate_lifetime
 from .dispatch.optimal import LABEL_DA as OPTIMAL_LABEL_DA  # optimal-dispatch hook
@@ -429,8 +430,9 @@ def run_simulation(
     return SimulationResult(
         strategies=result_strategies,
         reference_year=raw.reference_year,
-        assumptions=build_assumptions(request, raw, aging) + extra_assumptions,
-        input_echo=request,
+        assumptions=patch_assumptions(request, build_assumptions(request, raw, aging))  # eloverblik hook
+        + extra_assumptions,
+        input_echo=echo_request(request),  # eloverblik hook: series values not echoed
         cost_without_pv_dkk_year1=raw.no_pv_years[0],
         pv_economics=_pv_economics(request, raw),
         package_economics=_package_economics(request, raw, b_headline, b_years),

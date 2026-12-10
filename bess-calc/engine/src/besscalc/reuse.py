@@ -45,6 +45,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from .custom_load import key_dump  # eloverblik hook
+
 if TYPE_CHECKING:
     from .simulate import LifetimeRaw
 
@@ -120,7 +122,7 @@ class YearReuse:
 
 def lifetime_key(request, token: tuple) -> str:
     """Canonical key from every request field that can affect simulate_lifetime."""
-    data = request.model_dump(mode="json")
+    data = key_dump(request)  # eloverblik hook: series digest instead of the values
     for section, fields in ECONOMIC_ONLY_FIELDS.items():
         part = data.get(section)
         if isinstance(part, dict):

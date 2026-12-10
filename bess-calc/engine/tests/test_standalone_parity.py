@@ -27,6 +27,7 @@ from pathlib import Path
 
 import pytest
 from golden_cases import GOLDEN_CASES
+from parity_cases import custom_series_cases, synthetic_export, synthetic_series
 from pydantic import ValidationError
 from test_energy_balance import random_request
 
@@ -142,6 +143,12 @@ def _parity_cases() -> dict[str, SimulationRequest]:
     cases["optimal_short_life"] = golden_b.model_copy(
         update={"battery": golden_b.battery.model_copy(update={"lifetime_years": 3})}
     )
+    # eloverblik: metered load series (gross, net with/without export, 15 min, leap year)
+    cases.update({f"custom_{k}": v for k, v in custom_series_cases().items()})
+    leap = synthetic_series(8784, seed=3)
+    cases["custom_leap_hourly_with_pv_considering"] = golden_b.model_copy(
+        update={"consumption": ConsumptionSpec(series_kwh=leap)}
+    )
     for i in range(N_RANDOM):
         rng = random.Random(SEED + i)
         request = random_request(rng)
@@ -250,6 +257,29 @@ INVALID = {
     "discount_one": (["scenario", "discount_rate"], 1.0),
     "tax_unknown": (["scenario", "tax_scenario"], "high"),
     "optimal_flag_not_bool": (["scenario", "optimal_dispatch"], "maybe"),
+    # eloverblik: custom load series
+    "series_wrong_length": (["consumption", "series_kwh"], [0.5] * 8000),
+    "series_too_long": (["consumption", "series_kwh"], [0.5] * 35137),
+    "series_negative": (["consumption", "series_kwh"], [0.5] * 8759 + [-0.1]),
+    "series_above_cap": (["consumption", "series_kwh"], [0.5] * 8759 + [100.5]),
+    "series_string_value": (["consumption", "series_kwh"], [0.5] * 8759 + ["0,5"]),
+    "series_bool_value": (["consumption", "series_kwh"], [0.5] * 8759 + [True]),
+    "series_all_zero": (["consumption", "series_kwh"], [0.0] * 8760),
+    "series_not_list": (["consumption", "series_kwh"], "0,5;0,6"),
+    "export_without_series": (["consumption", "export_series_kwh"], [0.1] * 8760),
+    "net_flag_without_series": (["consumption", "series_net_of_pv"], True),
+    "series_info_bad_digest": (["consumption", "series_info"], {"sha256": "x", "points": 1,
+                                                               "resolution_minutes": 60,
+                                                               "net_of_pv": False}),
+}
+
+# Mutations on a request that already carries a series (eloverblik).
+SERIES_VALID = {**VALID, "consumption": {"series_kwh": synthetic_series()}}
+SERIES_INVALID = {
+    "export_length_mismatch": {"export_series_kwh": [0.1] * 35040},
+    "export_with_net_false": {"export_series_kwh": synthetic_export(), "series_net_of_pv": False},
+    "annual_zero_with_series": {"annual_kwh": 0},
+    "net_flag_not_bool": {"series_net_of_pv": "ja"},
 }
 
 DEFAULTS_OMITTED = {
@@ -278,7 +308,35 @@ def test_js_validation_matches_pydantic(reference_dir, tmp_path):
         "fs.writeFileSync(out,JSON.stringify(reqs.map(r=>e.normalize(r))));"
     )
     payloads = {name: _mutate(path, value) for name, (path, value) in INVALID.items()}
+    for name, extra in SERIES_INVALID.items():
+        payloads[name] = {
+            **SERIES_VALID, "consumption": {**SERIES_VALID["consumption"], **extra}
+        }
+    payloads["net_without_pv"] = {
+        **SERIES_VALID,
+        "pv": None,
+        "consumption": {**SERIES_VALID["consumption"], "series_net_of_pv": True},
+    }
     payloads["defaults_omitted"] = DEFAULTS_OMITTED
+    # eloverblik: derived annual_kwh / series_info (incl. the SHA-256) as pydantic
+    payloads["series_net_export"] = {
+        **SERIES_VALID,
+        "consumption": {
+            "annual_kwh": 1234,
+            "series_kwh": synthetic_series(),
+            "export_series_kwh": synthetic_export(),
+        },
+    }
+    payloads["series_leap_quarter"] = {
+        **SERIES_VALID, "consumption": {"series_kwh": synthetic_series(35136)}
+    }
+    payloads["series_echo_only"] = {
+        **SERIES_VALID,
+        "consumption": SimulationRequest.model_validate(payloads["series_net_export"])
+        .model_dump(mode="json", exclude={"consumption": {"series_kwh", "export_series_kwh"}})[
+            "consumption"
+        ],
+    }
     inp, out = tmp_path / "in.json", tmp_path / "out.json"
     inp.write_text(json.dumps(list(payloads.values())), encoding="utf-8")
     subprocess.run(
@@ -286,15 +344,17 @@ def test_js_validation_matches_pydantic(reference_dir, tmp_path):
     )
     js = dict(zip(payloads, json.loads(out.read_text(encoding="utf-8")), strict=True))
 
+    valid = {"defaults_omitted", "series_net_export", "series_leap_quarter", "series_echo_only"}
     for name, payload in payloads.items():
-        if name in INVALID:
+        if name not in valid:
             with pytest.raises(ValidationError):
                 SimulationRequest.model_validate(payload)
             assert js[name]["errors"], f"JS accepted invalid request {name}"
-    assert js["defaults_omitted"]["errors"] == []
-    assert js["defaults_omitted"]["req"] == SimulationRequest.model_validate(
-        DEFAULTS_OMITTED
-    ).model_dump(mode="json")
+    for name in valid:
+        assert js[name]["errors"] == [], name
+        assert js[name]["req"] == SimulationRequest.model_validate(payloads[name]).model_dump(
+            mode="json"
+        ), name
 
 
 def test_py_fixed_matches_python_format():

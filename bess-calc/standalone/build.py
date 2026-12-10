@@ -40,7 +40,7 @@ from besscalc.simulate import _day_start_indices, make_strategies
 
 ORIENTATIONS = ("S", "SE_SW", "E_W")
 PROFILES = ("base", "base_ev", "base_hp", "base_ev_hp")
-STATIC_FILES = ("index.html", "engine.js", "shim.js")
+STATIC_FILES = ("index.html", "custom_load.js", "engine.js", "shim.js")
 WIDGET_BUNDLE = ROOT / "widget" / "dist" / "widget.js"
 
 

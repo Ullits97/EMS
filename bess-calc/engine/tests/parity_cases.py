@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -47,8 +48,67 @@ def _battery(**kw) -> BatterySpec:
     return BatterySpec(**base)
 
 
+def synthetic_series(points: int = 8760, seed: int = 7) -> list[float]:
+    """Deterministic metered-looking load [kWh/slot], 3 decimals like Eloverblik."""
+    per_day = points // 365 if points % 365 == 0 else points // 366
+    step_h = 24 / per_day
+    out = []
+    for i in range(points):
+        h = (i % per_day) * step_h
+        day = i // per_day
+        season = 1.0 + 0.3 * math.cos(2 * math.pi * (day - 15) / 365)
+        shape = 0.25 + 0.7 * math.exp(-0.5 * ((h - 18.5) / 1.8) ** 2) + 0.3 * math.exp(
+            -0.5 * ((h - 7.0) / 1.2) ** 2
+        )
+        noise = ((i * 7919 + seed * 104729) % 97) / 97 * 0.15
+        out.append(round((shape + noise) * season * step_h, 3))
+    return out
+
+
+def synthetic_export(points: int = 8760) -> list[float]:
+    """Midday surplus of a PV owner (summer-heavy) [kWh/slot]."""
+    per_day = points // 365 if points % 365 == 0 else points // 366
+    step_h = 24 / per_day
+    out = []
+    for i in range(points):
+        h = (i % per_day) * step_h
+        day = i // per_day
+        sun = max(0.0, math.sin(math.pi * (h - 6.0) / 13.0))
+        season = max(0.0, math.sin(math.pi * (day - 40) / 290))
+        out.append(round(3.5 * sun * season * step_h, 3))
+    return out
+
+
+def custom_series_cases() -> dict[str, SimulationRequest]:
+    """eloverblik: metered load instead of a profile (gross, net with and without export)."""
+    series = synthetic_series()
+    pv = PVSpec(kwp=6.0, orientation="S", ownership="existing")
+    site = SiteSpec(price_area="DK1", dso="n1")
+    return {
+        "x_custom_series_no_pv": SimulationRequest(
+            battery=_battery(),
+            pv=None,
+            consumption=ConsumptionSpec(series_kwh=series),
+            site=SiteSpec(price_area="DK2", dso="radius"),
+        ),
+        "x_custom_series_net_export": SimulationRequest(
+            battery=_battery(lifetime_years=12),
+            pv=pv,
+            consumption=ConsumptionSpec(series_kwh=series, export_series_kwh=synthetic_export()),
+            site=site,
+        ),
+        "x_custom_series_net_no_export_quarter": SimulationRequest(
+            battery=_battery(),
+            pv=pv,
+            consumption=ConsumptionSpec(series_kwh=synthetic_series(35040), series_net_of_pv=True),
+            site=site,
+        ),
+    }
+
+
 def _extra_cases() -> dict[str, SimulationRequest]:
     return {
+        **custom_series_cases(),
         "x_ew_hp_no_degradation": SimulationRequest(
             battery=_battery(
                 capacity_kwh=15.0,

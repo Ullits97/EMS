@@ -71,6 +71,10 @@
     return pairwiseSum(a, lo, n2) + pairwiseSum(a, lo + n2, len - n2);
   }
 
+  // eloverblik hook: custom metered load series (custom_load.js, loaded before this file)
+  const CustomLoad = typeof module !== "undefined" && module.exports
+    ? require("./custom_load.js") : root.BessCustomLoad;
+
   function createEngine(manifest, buffer) {
     const n = manifest.n;
     const cols = {};
@@ -369,7 +373,7 @@
     // simulate.LifetimeInputs: PV/load series and per-year prices (memoised per shift).
     function lifetimeInputs(req) {
       const spot = cols["spot_" + req.site.price_area];
-      const pv = new Float64Array(n);
+      let pv = new Float64Array(n);
       if (req.pv) {
         const prof = cols["pv_" + req.pv.orientation];
         for (let t = 0; t < n; t++) pv[t] = prof[t] * req.pv.kwp;
@@ -378,8 +382,9 @@
       // numpy's arr.sum() (pairwise): the load must match bit for bit, since
       // strategy C's discrete DP decisions amplify last-bit differences.
       const scale = req.consumption.annual_kwh / pairwiseSum(shares, 0, n);
-      const load = new Float64Array(n);
+      let load = new Float64Array(n);
       for (let t = 0; t < n; t++) load[t] = shares[t] * scale;
+      if (req.consumption.series_kwh) ({ pv, load } = CustomLoad.pvLoad(req, pv, n)); // eloverblik hook
 
       const scenario = req.scenario.tax_scenario;
       const y1 = buildPrices(spot, req.site, scenario, startYear);
@@ -934,9 +939,12 @@
       const c = need(r.consumption, ["body", "request", "consumption"]);
       const cp = ["body", "request", "consumption"];
       const consumption = {
-        annual_kwh: num(c, "annual_kwh", cp, (v) => v > 0),
+        // eloverblik hook: annual_kwh may be omitted with a series (derived from it)
+        annual_kwh: num(c.annual_kwh == null && c.series_kwh != null ? { annual_kwh: 1.0 } : c,
+          "annual_kwh", cp, (v) => v > 0),
         profile: oneOf(c, "profile", cp, ["base", "base_ev", "base_hp", "base_ev_hp"], "base"),
       };
+      CustomLoad.normalizeConsumption(c, cp, errors, consumption); // eloverblik hook
       const s = need(r.site, ["body", "request", "site"]);
       const sp = ["body", "request", "site"];
       const site = {
@@ -959,12 +967,15 @@
         }
         scenario.optimal_dispatch = sc.optimal_dispatch;
       }
-      return { errors, req: { battery, pv, consumption, site, scenario } };
+      const normalized = { battery, pv, consumption, site, scenario };
+      CustomLoad.checkRequest(normalized, errors); // eloverblik hook
+      return { errors, req: normalized };
     }
 
     // `options.optimal === false` skips strategy C even when it is wanted (the demo
     // shim renders A/B′ first and adds C in a second pass; see shim.js).
     function runSimulation(req, options) {
+      CustomLoad.requireSeries(req); // eloverblik hook
       const life = lifetimeInputs(req);
       const { years, noPvYears, aging } = simulateLifetime(req, life);
       const a = years.self_consumption, b = years.price_optimized;
@@ -993,10 +1004,10 @@
       const result = {
         strategies,
         reference_year: manifest.reference_year,
-        assumptions: assumptions(req, allAging).concat(extra),
+        assumptions: CustomLoad.patchAssumptions(req, assumptions(req, allAging), fmtNumber).concat(extra),
         disclaimer: manifest.disclaimer,
         engine_version: manifest.engine_version,
-        input_echo: req,
+        input_echo: CustomLoad.echoRequest(req), // eloverblik hook: series values not echoed
         cost_without_pv_dkk_year1: noPvYears[0],
         pv_economics: pvEconomics(req, years, noPvYears),
         package_economics: packageEconomics(req, noPvYears, bHeadline, b),
@@ -1013,6 +1024,7 @@
       catalog: () => manifest.tenant,
       engineVersion: manifest.engine_version,
       wantsOptimal: (req) => wantsOptimal(req)[0],      normalize,
+      compactRequest: CustomLoad.echoRequest, // eloverblik hook (shim: leads never keep series)
       runSimulation,
     };
   }

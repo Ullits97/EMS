@@ -23,6 +23,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from besscalc import ENGINE_VERSION
+from besscalc.custom_load import CustomLoadError  # eloverblik hook
 from besscalc.data import DataError
 from besscalc.economics import run_simulation
 from besscalc.models import BatterySpec, SimulationRequest, SimulationResult
@@ -122,6 +123,8 @@ def simulate(body: ApiSimulationRequest) -> SimulationResult:
         return cached_simulation(body.tenant_id, body.request, limited(run_simulation))
     except DataError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except CustomLoadError as exc:  # eloverblik hook
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/api/v1/tenants/{tenant_id}/leads")

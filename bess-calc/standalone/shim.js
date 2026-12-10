@@ -69,7 +69,8 @@
         try {
           return reply(200, engine.runSimulation(req));
         } catch (err) {
-          return reply(500, { detail: String(err && err.message) });
+          // eloverblik hook: unusable custom load series -> 422 like the API
+          return reply(err && err.status === 422 ? 422 : 500, { detail: String(err && err.message) });
         }
       }
 
@@ -101,7 +102,7 @@
           tenant_id: id,
           created_at: new Date().toISOString(),
           contact: clean,
-          request: req,
+          request: engine.compactRequest(req), // eloverblik hook: no series values kept
           result,
         };
         leads.push(lead);
