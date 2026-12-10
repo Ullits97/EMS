@@ -373,3 +373,26 @@ regenerated on purpose, see the commit message for the old/new table):
 - **Parity:** `standalone/engine.js` ports B′, aging and C bit for bit, with no extra tolerance for
   C. It sums the load scaling pairwise like numpy, writes the quantile out explicitly and reads the
   seeded PV forecast error from a data column that `build.py` exports (`pv_forecast_factor`).
+
+## Optional: own consumption from Eloverblik
+
+Off until the customer uses it: in Overblik, "Brug dit eget forbrug fra Eloverblik (valgfrit)"
+opens a short Danish guide and a file field (drag-drop or "Vælg fil") for the Eloverblik
+"Måledata" export (CSV, or Meterdata.xlsx). Details, format research and sources:
+[docs/eloverblik.md](docs/eloverblik.md).
+
+- **Browser-only parsing** (`widget/src/eloverblik/`): semicolon/decimal comma, Danish wall clock
+  incl. DST, hour or 15 min, gaps filled and reported, ≥ ~11 months required. The latest 12 months
+  are moved onto the reference year with matching weekdays; a summary (period, annual kWh, peak,
+  gaps, daily profile) is shown before calculating. PV owners: the production (export) point is
+  recognised; with "Ja, jeg har solceller" the gross load is reconstructed.
+- **API:** `consumption.series_kwh` (8760/35040 values; 8784/35136 accepted), optional
+  `export_series_kwh` and `series_net_of_pv`; `annual_kwh` and `series_info` (SHA-256,
+  resolution) are derived. The result echoes `series_info`, not the values; leads store only the
+  digest; cache keys use the digest. Without these fields nothing changes.
+- **Standalone demo:** same engine port (`standalone/custom_load.js`); the data never leaves the
+  browser.
+- Sample files (synthetic): `data/samples/eloverblik/`, regenerate with
+  `python ingestion/build_eloverblik_samples.py`.
+- Not done: the Eloverblik customer API (refresh token → access token → time series) is a design
+  note only (the host was not reachable here); the Avanceret tab does not take a series.
