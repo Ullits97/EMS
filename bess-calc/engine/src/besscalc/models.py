@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, model_serializer
 
 from . import ENGINE_VERSION
 from .advanced import AdvancedOverrides, AdvancedParam, omit_none_keys  # advanced-mode hook
+from .price_scenario_models import PriceScenarios  # price-scenarios hook
 
 # Hard requirement (SPEC §10): fixed disclaimer, returned in every result.
 DISCLAIMER = (
@@ -101,7 +102,12 @@ class ScenarioConfig(BaseModel):
         default=None,
         description="Compute the optimal strategy C: unset = only with PV, true/false = force",
     )
-    omit_optimal_when_none = omit_none_keys("optimal_dispatch")
+    # price-scenarios hook: low/middle/high volatility (price_scenarios.py).
+    # Opt-in: true = computed (plain requests); unset/false = not computed.
+    price_scenarios: bool | None = Field(
+        default=None, description="Also compute the low/middle/high price scenarios (opt-in)"
+    )
+    omit_optimal_when_none = omit_none_keys("optimal_dispatch", "price_scenarios")
 
 
 class SimulationRequest(BaseModel):
@@ -261,4 +267,8 @@ class SimulationResult(BaseModel):
     effective_input: SimulationRequest | None = None
     # optimal-dispatch hook: set only when strategy C was computed
     optimal_dispatch: OptimalDispatchInfo | None = None
-    omit_advanced_when_none = omit_none_keys("advanced_used", "effective_input", "optimal_dispatch")
+    # price-scenarios hook: set when the low/middle/high scenarios were computed
+    price_scenarios: PriceScenarios | None = None
+    omit_advanced_when_none = omit_none_keys(
+        "advanced_used", "effective_input", "optimal_dispatch", "price_scenarios"
+    )

@@ -1,0 +1,31 @@
+# Low / middle / high price scenarios (price_scenarios.py, docs/prisscenarier.md).
+# Each scenario scales every price's deviation from its local day's mean by
+# `volatility_factor` (the day's mean price, i.e. the level, is unchanged).
+# Middle = the reference year 2025 as is (must be 1.0).
+#
+# Factors from data/reference/price_volatility.json (ingestion/price_volatility.py,
+# Energi Data Service Elspotprices/DayAheadPrices 2021-2025, retrieved 2026-12-08),
+# mean daily spread "4 dearest minus 4 cheapest hours" relative to 2025:
+#   DK1: 2021 0.66, 2022 1.60 (energy crisis, excluded), 2023 0.81, 2024 0.85, 2025 1.00
+#   DK2: 2021 0.72, 2022 1.69 (energy crisis, excluded), 2023 0.82, 2024 0.86, 2025 1.00
+# low  0.8: the calmest post-crisis year (2023).
+# high 1.2: the 2023 -> 2025 rise (x1.22-1.23) continued once more; 2025 is
+#           already the most volatile non-crisis year, so this extrapolates.
+lifetime_sampling: true # exact first/last year of each tax regime, interpolated between
+note_da: >-
+  Besparelsen afhænger mest af, hvor meget elprisen svinger i løbet af døgnet.
+  Lav og høj viser besparelsen, hvis prisudsvingene bliver mindre eller større
+  end i referenceåret.
+scenarios:
+  - key: low
+    label_da: Lav
+    volatility_factor: 0.8
+    description_da: "Roligere priser: døgnets udsving 20 % mindre end i 2025 (som i 2023)."
+  - key: middle
+    label_da: Middel
+    volatility_factor: 1.0
+    description_da: "Prisudsving som i referenceåret 2025 (samme tal som ovenfor)."
+  - key: high
+    label_da: Høj
+    volatility_factor: 1.2
+    description_da: "Mere urolige priser: døgnets udsving 20 % større end i 2025."

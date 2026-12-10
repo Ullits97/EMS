@@ -46,6 +46,11 @@ from .simulate import LifetimeRaw, YearRun, make_strategies, simulate_lifetime
 from .dispatch.optimal import LABEL_DA as OPTIMAL_LABEL_DA  # optimal-dispatch hook
 from .dispatch.optimal import NAME as OPTIMAL_NAME
 from .optimal_lifetime import load_optimal_config, simulate_optimal_lifetime, wants_optimal
+from .price_scenarios import (  # price-scenarios hook
+    build_price_scenarios,
+    price_scenario_assumption,
+    wants_price_scenarios,
+)
 
 
 def _breakdown(run: YearRun) -> SavingsBreakdown:
@@ -426,6 +431,11 @@ def run_simulation(
             decision_hour=cfg.decision_hour,
             exact_years=opt.exact_years,
         )
+    # price-scenarios hook: low/middle/high volatility (price_scenarios.py)
+    price_scenarios = None
+    if wants_price_scenarios(request, options):
+        price_scenarios = build_price_scenarios(request, a_years, b_headline)
+        extra_assumptions = extra_assumptions + [price_scenario_assumption()]
     return SimulationResult(
         strategies=result_strategies,
         reference_year=raw.reference_year,
@@ -441,4 +451,5 @@ def run_simulation(
             for i in range(request.battery.lifetime_years)
         ],
         optimal_dispatch=optimal_info,
+        price_scenarios=price_scenarios,
     )

@@ -1,0 +1,168 @@
+{
+  "unit": "DKK/kWh excl. VAT",
+  "basis": "hourly (15-min averaged to hourly)",
+  "DK1": {
+    "2021": {
+      "mean": 0.6554759577367579,
+      "std": 0.48172976943145696,
+      "daily_max_min": 0.561811780230137,
+      "daily_top4_bottom4": 0.462086088139726,
+      "intraday_std": 0.16545320527049423,
+      "negative_share": 0.00993150684931507,
+      "values": 8760,
+      "coverage_local_time": {
+        "Elspotprices": "2021-01-01 00:00 .. 2021-12-31 23:00"
+      }
+    },
+    "2022": {
+      "mean": 1.6294347124334474,
+      "std": 1.0818018146627968,
+      "daily_max_min": 1.327982691038356,
+      "daily_top4_bottom4": 1.1146729477465753,
+      "intraday_std": 0.3948774001727946,
+      "negative_share": 0.0043378995433789955,
+      "values": 8760,
+      "coverage_local_time": {
+        "Elspotprices": "2022-01-01 00:00 .. 2022-12-31 23:00"
+      }
+    },
+    "2023": {
+      "mean": 0.6468600503377854,
+      "std": 0.3636119846711378,
+      "daily_max_min": 0.6912583520383562,
+      "daily_top4_bottom4": 0.5655901156869864,
+      "intraday_std": 0.20012161964806796,
+      "negative_share": 0.03207762557077626,
+      "values": 8760,
+      "coverage_local_time": {
+        "Elspotprices": "2023-01-01 00:00 .. 2023-12-31 23:00"
+      }
+    },
+    "2024": {
+      "mean": 0.5269280032679873,
+      "std": 0.37408797963988205,
+      "daily_max_min": 0.7445586628005466,
+      "daily_top4_bottom4": 0.593089113659836,
+      "intraday_std": 0.2102117091689324,
+      "negative_share": 0.04269125683060109,
+      "values": 8784,
+      "coverage_local_time": {
+        "Elspotprices": "2024-01-01 00:00 .. 2024-12-31 23:00"
+      }
+    },
+    "2025": {
+      "mean": 0.6053036748192067,
+      "std": 0.37666965334687613,
+      "daily_max_min": 0.8547890630191781,
+      "daily_top4_bottom4": 0.6966854576030821,
+      "intraday_std": 0.24893732483714698,
+      "negative_share": 0.05034246575342466,
+      "values": 8760,
+      "coverage_local_time": {
+        "Elspotprices": "2025-01-01 00:00 .. 2025-09-30 23:00",
+        "DayAheadPrices": "2025-10-01 00:00 .. 2025-12-31 23:45"
+      },
+      "q4_15min": {
+        "mean": 0.6304700045460616,
+        "std": 0.3406428031810125,
+        "daily_max_min": 0.7732068093369565,
+        "daily_top4_bottom4": 0.520279450322011,
+        "intraday_std": 0.18641442030396316,
+        "negative_share": 0.013580805794477138,
+        "values": 8836
+      },
+      "q4_hourly": {
+        "mean": 0.6304700045460616,
+        "std": 0.33002613937579217,
+        "daily_max_min": 0.6066364889782608,
+        "daily_top4_bottom4": 0.48451821634103254,
+        "intraday_std": 0.17355615245377728,
+        "negative_share": 0.013580805794477138,
+        "values": 2209
+      }
+    }
+  },
+  "DK2": {
+    "2021": {
+      "mean": 0.6537792511560503,
+      "std": 0.5039065112203831,
+      "daily_max_min": 0.6228490957342466,
+      "daily_top4_bottom4": 0.5214317803554794,
+      "intraday_std": 0.1876980787636144,
+      "negative_share": 0.0027397260273972603,
+      "values": 8760,
+      "coverage_local_time": {
+        "Elspotprices": "2021-01-01 00:00 .. 2021-12-31 23:00"
+      }
+    },
+    "2022": {
+      "mean": 1.5633376200937215,
+      "std": 1.1172794933572137,
+      "daily_max_min": 1.4447270200054796,
+      "daily_top4_bottom4": 1.216547275679452,
+      "intraday_std": 0.4341352230172328,
+      "negative_share": 0.0005707762557077625,
+      "values": 8760,
+      "coverage_local_time": {
+        "Elspotprices": "2022-01-01 00:00 .. 2022-12-31 23:00"
+      }
+    },
+    "2023": {
+      "mean": 0.6053612523059361,
+      "std": 0.3733269638134648,
+      "daily_max_min": 0.718933586369863,
+      "daily_top4_bottom4": 0.590715814410274,
+      "intraday_std": 0.20955491056866915,
+      "negative_share": 0.02636986301369863,
+      "values": 8760,
+      "coverage_local_time": {
+        "Elspotprices": "2023-01-01 00:00 .. 2023-12-31 23:00"
+      }
+    },
+    "2024": {
+      "mean": 0.5285594737292806,
+      "std": 0.3894042234054042,
+      "daily_max_min": 0.7759551626748634,
+      "daily_top4_bottom4": 0.6175530607657104,
+      "intraday_std": 0.2191625072176153,
+      "negative_share": 0.03130692167577413,
+      "values": 8784,
+      "coverage_local_time": {
+        "Elspotprices": "2024-01-01 00:00 .. 2024-12-31 23:00"
+      }
+    },
+    "2025": {
+      "mean": 0.6156950382030251,
+      "std": 0.3864865411310416,
+      "daily_max_min": 0.8911595761458904,
+      "daily_top4_bottom4": 0.7199490312928082,
+      "intraday_std": 0.25666819595440504,
+      "negative_share": 0.030251141552511414,
+      "values": 8760,
+      "coverage_local_time": {
+        "Elspotprices": "2025-01-01 00:00 .. 2025-09-30 23:00",
+        "DayAheadPrices": "2025-10-01 00:00 .. 2025-12-31 23:45"
+      },
+      "q4_15min": {
+        "mean": 0.6414881728214124,
+        "std": 0.36964276779305966,
+        "daily_max_min": 0.884551255,
+        "daily_top4_bottom4": 0.5922204575971467,
+        "intraday_std": 0.21346924366297806,
+        "negative_share": 0.006790402897238569,
+        "values": 8836
+      },
+      "q4_hourly": {
+        "mean": 0.6414881728214124,
+        "std": 0.3578830431756312,
+        "daily_max_min": 0.6851154151548913,
+        "daily_top4_bottom4": 0.5541051237459238,
+        "intraday_std": 0.1986090967466785,
+        "negative_share": 0.006790402897238569,
+        "values": 2209
+      }
+    }
+  },
+  "retrieved_at": "2026-12-08",
+  "url": "https://api.energidataservice.dk/dataset/{Elspotprices,DayAheadPrices}"
+}

@@ -57,7 +57,7 @@ DEFAULT_SIZE = 128
 ECONOMIC_ONLY_FIELDS = {
     "battery": ("name", "price_dkk_installed"),
     "pv": ("price_dkk_installed", "ownership"),
-    "scenario": ("realism_factor", "discount_rate", "optimal_dispatch"),
+    "scenario": ("realism_factor", "discount_rate", "optimal_dispatch", "price_scenarios"),
 }
 
 _enabled = True
