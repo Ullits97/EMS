@@ -5,6 +5,7 @@ import { InstallerArea, InstallerLink, useInstallerMode } from "./components/Ins
 import { ResultStep } from "./components/ResultStep";
 import type { OverviewDraft } from "./advanced/prefill"; // advanced-prefill hook
 import { mapPostcode } from "./postcode";
+import { usePriceScenarios } from "./priceScenarios"; // price-scenarios hook
 import type {
   BatterySpec,
   PVProduct,
@@ -134,6 +135,7 @@ export function App({ tenantId, apiBase }: Props) {
   const [phase, setPhase] = useState<Phase>({ step: "input" });
   const installer = useInstallerMode(apiBase, tenantId); // advanced-mode hook
   const [draft, setDraft] = useState<OverviewDraft | null>(null); // advanced-prefill hook
+  const scenarios = usePriceScenarios(client); // price-scenarios hook: fetched after first render
 
   useEffect(() => {
     client
@@ -147,6 +149,7 @@ export function App({ tenantId, apiBase }: Props) {
   async function onSubmit(values: InputValues): Promise<void> {
     if (!catalog) return;
     setPhase({ step: "loading" });
+    scenarios.reset(); // price-scenarios hook
     try {
       const batteries = batteryCandidates(values, catalog);
       const pvs = pvCandidates(values, catalog);
@@ -156,6 +159,7 @@ export function App({ tenantId, apiBase }: Props) {
         const { battery, pv } = combos[0];
         const result = await client.simulate(buildRequest(values, battery, pv.spec));
         setPhase({ step: "result", result, battery, alternatives: null, pvAlternatives: null });
+        scenarios.load(buildRequest(values, battery, pv.spec)); // price-scenarios hook
         return;
       }
 
@@ -191,6 +195,7 @@ export function App({ tenantId, apiBase }: Props) {
         alternatives,
         pvAlternatives,
       });
+      scenarios.load(buildRequest(values, best.battery, best.pv.spec)); // price-scenarios hook
     } catch (err) {
       setPhase({ step: "error", message: (err as Error).message });
     }
@@ -251,6 +256,7 @@ export function App({ tenantId, apiBase }: Props) {
           battery={phase.battery}
           alternatives={phase.alternatives}
           pvAlternatives={phase.pvAlternatives}
+          priceScenarios={scenarios.state}
           branding={catalog.branding}
           leadsEnabled={catalog.leads_enabled}
           onSubmitLead={async (contact) => {

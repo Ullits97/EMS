@@ -30,6 +30,8 @@ import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
 import { STRATEGY_ORDER, STRATEGY_SHORT, StrategyCards } from "./StrategyCards";
+import { PriceScenarioCards } from "./PriceScenarioCards"; // price-scenarios hook
+import { scenarioRangeText, type ScenarioState } from "../priceScenarios";
 
 interface Alternative {
   product: BatterySpec;
@@ -46,6 +48,7 @@ interface Props {
   battery: BatterySpec;
   alternatives: Alternative[] | null;
   pvAlternatives: PvAlternative[] | null;
+  priceScenarios?: ScenarioState; // price-scenarios hook
   branding: Branding;
   leadsEnabled: boolean;
   onSubmitLead: (contact: LeadContact) => Promise<void>;
@@ -103,6 +106,7 @@ export function ResultStep({
   battery,
   alternatives,
   pvAlternatives,
+  priceScenarios = { status: "idle" },
   branding,
   leadsEnabled,
   onSubmitLead,
@@ -129,6 +133,8 @@ export function ResultStep({
     };
   });
 
+  const scenarioRange =
+    priceScenarios.status === "done" ? scenarioRangeText(priceScenarios.data) : null;
   const syntheticWarning = hasSyntheticWarning(result.assumptions);
   const unverified = unverifiedNotes(result.assumptions);
   const echo = result.input_echo;
@@ -174,6 +180,14 @@ export function ResultStep({
         <div className="bc-stat">
           <span className="bc-stat-label">{period.avgLabel}, prisoptimeret styring</span>
           <span className="bc-stat-value">{avgSavingsText(strategyB)}</span>
+          {scenarioRange ? ( // price-scenarios hook
+            <span className="bc-stat-range">
+              ({scenarioRange}){" "}
+              <a className="bc-callout-link" href="#bc-prisscenarier">
+                afhænger af prisudsving
+              </a>
+            </span>
+          ) : null}
           <span className="bc-stat-sub">
             {period.year1Label}: {year1Interval(strategyB)}
           </span>
@@ -338,6 +352,20 @@ export function ResultStep({
             packageEconomics={result.package_economics}
             lifetimeYears={lifetime}
             avgLabel={period.avgLabel}
+          />
+        </>
+      ) : null}
+
+      {priceScenarios.status !== "idle" ? ( // price-scenarios hook
+        <>
+          <h3 className="bc-section-title" id="bc-prisscenarier">
+            Hvis elpriserne svinger mindre eller mere (prisscenarier)
+          </h3>
+          <PriceScenarioCards
+            state={priceScenarios}
+            lifetimeYears={lifetime}
+            avgLabel={period.avgLabel}
+            year1Label={period.year1Label}
           />
         </>
       ) : null}

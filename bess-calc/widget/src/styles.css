@@ -705,3 +705,31 @@
   cursor: pointer;
 }
 /* --- end existing-solar --- */
+
+/* price-scenarios hook: range under the headline + scenario cards */
+.bc-stat-range {
+  font-size: 13px;
+  color: var(--bc-text-2);
+}
+.bc-scenario-intro {
+  margin: 0 0 8px;
+}
+.bc-scenario-factor {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--bc-text-2);
+  margin-left: 6px;
+}
+.bc-scenario-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 1px dashed var(--bc-border);
+  border-radius: 10px;
+  min-width: 0;
+}
+.bc-scenario-card--main {
+  border: 2px solid var(--bc-primary);
+  padding: 11px;
+}

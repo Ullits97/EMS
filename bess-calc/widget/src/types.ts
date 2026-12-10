@@ -26,7 +26,8 @@ export interface SimulationRequest {
   consumption: { annual_kwh: number; profile: string };
   site: { price_area: "DK1" | "DK2"; dso: string };
   // optimal_dispatch: strategy C ("Optimal styring (beta)"); omitted = only with PV.
-  scenario: { tax_scenario: string; optimal_dispatch?: boolean };
+  // price_scenarios: opt-in low/middle/high price volatility (price-scenarios hook).
+  scenario: { tax_scenario: string; optimal_dispatch?: boolean; price_scenarios?: boolean };
 }
 
 export interface SavingsBreakdown {
@@ -114,6 +115,31 @@ export interface SimulationResult {
   elafgift_dkk_kwh_by_year?: number[];
   // Present only when strategy C was computed (strategies.optimal is then set).
   optimal_dispatch?: OptimalDispatchInfo;
+  // Present only when requested with scenario.price_scenarios (price-scenarios hook).
+  price_scenarios?: PriceScenarios;
+}
+
+// price-scenarios hook: savings under lower / current / higher price volatility.
+export interface ScenarioFigures {
+  year1_savings_dkk: number;
+  annual_savings_dkk_avg: number;
+  npv_dkk: number;
+  payback_years: number | null;
+}
+
+export interface PriceScenario {
+  key: "low" | "middle" | "high";
+  label_da: string;
+  volatility_factor: number;
+  description_da: string;
+  strategies: Record<string, ScenarioFigures>;
+}
+
+export interface PriceScenarios {
+  basis_strategy: string;
+  scenarios: PriceScenario[];
+  exact_years: number[];
+  note_da: string;
 }
 
 export interface Branding {
