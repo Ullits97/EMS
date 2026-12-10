@@ -48,7 +48,7 @@ function buildRequest(
   return {
     battery,
     pv,
-    consumption: { annual_kwh: values.annualKwh, profile: values.profile },
+    consumption: { annual_kwh: values.annualKwh, profile: values.profile, ...values.customLoad }, // eloverblik hook
     site: { price_area: site.price_area, dso: site.dso },
     scenario: sweep
       ? { tax_scenario: "low_2026_27", optimal_dispatch: false }

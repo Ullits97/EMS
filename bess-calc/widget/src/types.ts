@@ -23,10 +23,26 @@ export interface PVSpec {
 export interface SimulationRequest {
   battery: BatterySpec;
   pv: PVSpec | null;
-  consumption: { annual_kwh: number; profile: string };
+  consumption: {
+    annual_kwh: number;
+    profile: string;
+    // eloverblik hook: own metered series (sent), series_info (echoed instead of the values)
+    series_kwh?: number[];
+    export_series_kwh?: number[];
+    series_net_of_pv?: boolean;
+    series_info?: SeriesInfo;
+  };
   site: { price_area: "DK1" | "DK2"; dso: string };
   // optimal_dispatch: strategy C ("Optimal styring (beta)"); omitted = only with PV.
   scenario: { tax_scenario: string; optimal_dispatch?: boolean };
+}
+
+export interface SeriesInfo {
+  sha256: string;
+  points: number;
+  resolution_minutes: 15 | 60;
+  net_of_pv: boolean;
+  annual_export_kwh: number | null;
 }
 
 export interface SavingsBreakdown {

@@ -360,8 +360,10 @@ export function ResultStep({
           </dd>
           <dt>Forbrug</dt>
           <dd>
-            {echo.consumption.annual_kwh.toLocaleString("da-DK")} kWh/år (
-            {labelOf(PROFILE_LABELS, echo.consumption.profile)})
+            {Math.round(echo.consumption.annual_kwh).toLocaleString("da-DK")} kWh/år (
+            {echo.consumption.series_info /* eloverblik hook */
+              ? "dit eget forbrug fra Eloverblik"
+              : labelOf(PROFILE_LABELS, echo.consumption.profile)})
           </dd>
           <dt>Solceller</dt>
           <dd>
