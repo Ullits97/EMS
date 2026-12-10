@@ -67,6 +67,7 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
         **{f"cons_{p}": data.load_consumption_profile(p).to_numpy() for p in PROFILES},
         "hour": idx.hour.to_numpy().astype(float),
         "winter": np.isin(idx.month.to_numpy(), list(prices.WINTER_MONTHS)).astype(float),
+        "month": idx.month.to_numpy().astype(float),  # dso-years hook: per-sheet seasons
         # Strategy C's seeded PV forecast error, shipped as data so both engines
         # use the identical noise (no RNG port needed).
         "pv_forecast_factor": pv_forecast_factor(len(idx), optimal_cfg),
@@ -91,6 +92,7 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
             for dso in tariffs["dsos"]
         },
         "dso_names": {d: c.get("display_name", d) for d, c in tariffs["dsos"].items()},
+        "dso_years": _dso_years(tariffs["dsos"]),  # dso-years hook
         "tariff_meta": tariffs.get("meta", {}),
         "energinet_flat": {  # year-indexed like elafgift ("default" = other years)
             str(year): sum(prices._for_year(v, year) for v in tariffs["energinet"].values())
@@ -127,6 +129,28 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
     packed = {"encoding": "base64-float64le", "data": base64.b64encode(blob).decode("ascii")}
     (out / "reference-data.json").write_text(json.dumps(packed), encoding="utf-8")
     return manifest
+
+
+def _dso_years(dsos: dict) -> dict:
+    """Per DSO: published sheet years and each sheet's rates, winter months
+    and sell-side fees (dso_years.py)."""
+    from besscalc import dso_years
+
+    out = {}
+    for dso in dsos:
+        years = dso_years.published_years(dso)
+        out[dso] = {
+            "published": years,
+            "sheets": {
+                str(y): {
+                    **{s: r.tolist() for s, r in prices._band_rates_by_season(dso, None, y).items()},
+                    "winter_months": sorted(dso_years.winter_months(dso, y)),
+                    "feed_in_fees": prices.feed_in_fees(dso, y),
+                }
+                for y in years
+            },
+        }
+    return out
 
 
 def _energinet_years(cfg: dict) -> list:

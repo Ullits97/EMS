@@ -148,6 +148,29 @@ def test_simulate_optimal_dispatch_flag(pv, flag, expect_c, reason):
         assert result["input_echo"]["scenario"]["optimal_dispatch"] is flag
 
 
+def test_simulate_dso_tariff_rule():
+    """dso-years hook: per-year DSO tariffs, the old rule as an option, and
+    a distinct result per rule (the result cache keys on the full request)."""
+    import copy
+
+    default = client.post("/api/v1/simulate", json=VALID_BODY).json()
+    years = default["dso_tariff_years"]
+    assert years[0] == {"year": 2026, "tariff_year": 2026, "known": True}
+    assert years[1] == {"year": 2027, "tariff_year": 2027, "known": True}
+    assert all(not y["known"] and y["tariff_year"] == 2027 for y in years[2:])
+    assert "dso_tariff_rule" not in default["input_echo"]["scenario"]
+
+    body = copy.deepcopy(VALID_BODY)
+    body["request"]["scenario"]["dso_tariff_rule"] = "first_year_flat"
+    flat = client.post("/api/v1/simulate", json=body).json()
+    assert flat["input_echo"]["scenario"]["dso_tariff_rule"] == "first_year_flat"
+    assert all(y["tariff_year"] == 2026 for y in flat["dso_tariff_years"])
+    s_def = default["strategies"]["price_optimized"]
+    s_flat = flat["strategies"]["price_optimized"]
+    assert s_def["year1"] == s_flat["year1"]
+    assert s_def["lifetime"] != s_flat["lifetime"]
+
+
 def test_simulate_unknown_tenant_404():
     body = {**VALID_BODY, "tenant_id": "ghost"}
     assert client.post("/api/v1/simulate", json=body).status_code == 404
@@ -163,6 +186,7 @@ def test_simulate_unknown_tenant_404():
         lambda b: b["request"]["consumption"].update(profile="party"),
         lambda b: b["request"].pop("battery"),
         lambda b: b["request"]["scenario"].update(tax_scenario="fantasy"),
+        lambda b: b["request"]["scenario"].update(dso_tariff_rule="guess"),
     ],
 )
 def test_simulate_validation_422(mutate):

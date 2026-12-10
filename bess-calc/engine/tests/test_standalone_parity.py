@@ -142,6 +142,24 @@ def _parity_cases() -> dict[str, SimulationRequest]:
     cases["optimal_short_life"] = golden_b.model_copy(
         update={"battery": golden_b.battery.model_copy(update={"lifetime_years": 3})}
     )
+    # dso-years hook: the old rule (year-1 DSO tariff every year), a horizon that
+    # ends on the last published tariff year, and N1's 2027 season change with C.
+    cases["dso_first_year_flat"] = golden_b.model_copy(
+        update={"scenario": ScenarioConfig(dso_tariff_rule="first_year_flat")}
+    )
+    cases["dso_published_only"] = golden_a.model_copy(
+        update={
+            "battery": golden_a.battery.model_copy(update={"lifetime_years": 2}),
+            "scenario": ScenarioConfig(dso_tariff_rule="published_then_flat"),
+        }
+    )
+    cases["dso_n1_optimal_forced"] = golden_b.model_copy(
+        update={
+            "pv": None,
+            "battery": golden_b.battery.model_copy(update={"lifetime_years": 4}),
+            "scenario": ScenarioConfig(optimal_dispatch=True),
+        }
+    )
     for i in range(N_RANDOM):
         rng = random.Random(SEED + i)
         request = random_request(rng)

@@ -43,8 +43,12 @@ periods.
 
 ## How the values are applied
 
-- **DSO tariffs** are not year-indexed in the engine: the 2026 tariff in force
-  on the retrieval date is used for every lifetime year (real terms). For Radius
+- **DSO tariffs** are year-indexed since `claude/clean-dso-years` (2026 and the
+  published 2027 sheets, later years hold 2027 flat; N1's 2027 season change
+  is modelled). See [nettariffer.md](nettariffer.md). The text below describes
+  the state before that change. Before it, DSO tariffs were not year-indexed in
+  the engine: the 2026 tariff in force
+  on the retrieval date was used for every lifetime year (real terms). For Radius
   and Cerius the 2026 tariff started on 1/4 2026; January–March 2026 still had
   the 2025 tariff (Radius 0.0976/0.2929/0.8788, Cerius 0.106463/0.319389/0.958167
   winter). 2027 tariffs (published, not applied):

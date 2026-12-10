@@ -373,3 +373,22 @@ regenerated on purpose, see the commit message for the old/new table):
 - **Parity:** `standalone/engine.js` ports B′, aging and C bit for bit, with no extra tolerance for
   C. It sums the load scaling pairwise like numpy, writes the quantile out explicitly and reads the
   seeded PV forecast error from a data column that `build.py` exports (`pv_forecast_factor`).
+
+## Optional: DSO tariffs per year (nettariffer)
+
+On by default. The numbers change from year 2 on; goldens and parity references were regenerated
+on purpose (old/new in the commit message and `docs/nettariffer.md`).
+
+- **Config:** `config/tariffs.yaml`. A DSO's top-level `bands` / `feed_in_tariff_dkk_kwh` are its 2026
+  sheet (`meta.dso_base_year`). `by_year: {2027: {...}}` adds later published sheets, each with
+  source, validity, an optional `winter_months` and its own feed-in tariff. Published 2027 sheets
+  exist for Radius, N1 and Cerius. N1 moves summer to May–October from 2027.
+- **Rule for years without a sheet:** `scenario.dso_tariff_rule`. If unset or
+  `"published_then_flat"`, the latest published sheet is held flat in real terms (2028–2040 use 2027).
+  `"first_year_flat"` uses the year-1 tariff in every year and reproduces the old numbers exactly.
+- **Result:** an assumption line that names the known and assumed tariff years, and
+  `dso_tariff_years: [{year, tariff_year, known}]`.
+- **Engine:** `dso_years.py`. Years on a later sheet build that sheet's prices once, then shift
+  them by the flat elafgift/Energinet change, so plans and caches are shared as before. The
+  standalone demo mirrors this (`dso_years` in `reference.json`, `month` data column).
+- **Sources and open points:** `docs/nettariffer.md`.

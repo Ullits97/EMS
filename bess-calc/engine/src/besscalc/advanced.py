@@ -527,6 +527,7 @@ def resolve(request: "SimulationRequest") -> tuple["SimulationRequest", Advanced
         ),
         # optimal-dispatch hook: choosing "optimal" forces strategy C
         optimal_dispatch=True if eco.strategy == "optimal" else request.scenario.optimal_dispatch,
+        dso_tariff_rule=request.scenario.dso_tariff_rule,  # dso-years hook
     )
     tariff_rates = (
         {k: v for k, v in grid.tariff_rates_dkk_kwh.model_dump().items() if v is not None}
