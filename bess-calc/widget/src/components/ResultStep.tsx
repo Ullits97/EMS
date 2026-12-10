@@ -30,6 +30,7 @@ import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
 import { STRATEGY_ORDER, STRATEGY_SHORT, StrategyCards } from "./StrategyCards";
+import { ContractEcho, ContractNote } from "./ContractNote"; // electricity-contract hook
 
 interface Alternative {
   product: BatterySpec;
@@ -196,6 +197,7 @@ export function ResultStep({
       </div>
 
       {taxNote ? <p className="bc-note">{taxNote}</p> : null}
+      <ContractNote site={echo.site} /* electricity-contract hook */ />
 
       <h3 className="bc-section-title">Sådan hænger tallene sammen – {period.year1Label}</h3>
       <WorkedExample strategy={strategyB} year1Label={period.year1Label} />
@@ -378,6 +380,7 @@ export function ResultStep({
             {battery.name} — {num(battery.capacity_kwh)} kWh ·{" "}
             {battery.price_dkk_installed.toLocaleString("da-DK")} kr. installeret
           </dd>
+          <ContractEcho site={echo.site} /* electricity-contract hook */ />
           <dt>Afgiftsscenarie</dt>
           <dd>{labelOf(TAX_SCENARIO_LABELS, echo.scenario.tax_scenario)}</dd>
         </dl>

@@ -4,6 +4,7 @@ import { InputStep, type InputValues } from "./components/InputStep";
 import { InstallerArea, InstallerLink, useInstallerMode } from "./components/InstallerArea"; // advanced-mode hook
 import { ResultStep } from "./components/ResultStep";
 import type { OverviewDraft } from "./advanced/prefill"; // advanced-prefill hook
+import { contractSite } from "./contract"; // electricity-contract hook
 import { mapPostcode } from "./postcode";
 import type {
   BatterySpec,
@@ -49,7 +50,7 @@ function buildRequest(
     battery,
     pv,
     consumption: { annual_kwh: values.annualKwh, profile: values.profile },
-    site: { price_area: site.price_area, dso: site.dso },
+    site: { price_area: site.price_area, dso: site.dso, ...contractSite(values.contract, pv !== null) },
     scenario: sweep
       ? { tax_scenario: "low_2026_27", optimal_dispatch: false }
       : { tax_scenario: "low_2026_27" },

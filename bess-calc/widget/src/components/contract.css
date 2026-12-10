@@ -1,0 +1,29 @@
+/* "Din elaftale" (ContractFieldset, ContractNote). Scoped under .bc-root. */
+
+.bc-root .bc-contract .bc-hint {
+  margin: 6px 0 0;
+}
+
+.bc-root .bc-contract p + .bc-field {
+  margin-top: 14px;
+}
+
+.bc-root .bc-contract-sublabel {
+  margin-top: 10px;
+  font-weight: 500;
+}
+
+.bc-root .bc-contract-short {
+  max-width: 160px;
+}
+
+.bc-root .bc-contract-note {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  background: #fdf2df;
+  border-left: 3px solid var(--bc-warning);
+  border-radius: 6px;
+  color: #5c4108;
+}

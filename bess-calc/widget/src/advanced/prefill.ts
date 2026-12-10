@@ -2,6 +2,8 @@
 // Pure functions: the Overblik form reports a draft, this turns it into a seed
 // (values layered on the catalog defaults, plus a battery model to start from).
 
+import type { ContractDraft } from "../contract"; // electricity-contract hook
+import { seedFromDraft } from "./contractFields";
 import { mapPostcode } from "../postcode";
 import type { BatterySpec, PVProduct } from "../types";
 import {
@@ -27,6 +29,7 @@ export interface OverviewDraft {
   pvPriceText: string;
   batteryName: string; // "auto" or a catalog name
   batteryPriceText: string;
+  contract?: ContractDraft; // electricity-contract hook
 }
 
 export interface Seed {
@@ -111,6 +114,13 @@ export function makeSeed(
     parts.push(battery.name);
   } else {
     notes.push("Batterimodellen er ikke valgt i Overblik (anbefal størrelse) — vælg den her.");
+  }
+
+  // Electricity contract ("Din elaftale"), when stated.
+  const contract = seedFromDraft(draft.contract); // electricity-contract hook
+  if (Object.keys(contract).length > 0) {
+    Object.assign(values, contract);
+    parts.push("elaftale");
   }
 
   return { productName, values, summary: parts.join(" · "), notes };

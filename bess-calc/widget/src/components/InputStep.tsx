@@ -5,6 +5,8 @@ import { mapPostcode } from "../postcode";
 import type { BatterySpec, PVProduct } from "../types";
 import { InfoTooltip } from "./InfoTooltip";
 import { type PvChoice, PvOwnershipRadios } from "./PvOwnershipRadios";
+import { contractErrors, type ContractDraft, EMPTY_CONTRACT } from "../contract"; // electricity-contract hook
+import { ContractFieldset } from "./ContractFieldset";
 
 export interface InputValues {
   postcode: number;
@@ -18,6 +20,7 @@ export interface InputValues {
   pvOwnership?: "existing" | "considering"; // existing-solar hook
   batteryName: string; // product name or "auto"
   batteryPriceDkk?: number; // override; only meaningful when batteryName !== "auto"
+  contract?: ContractDraft; // electricity-contract hook: "Din elaftale" (optional)
 }
 
 interface Props {
@@ -52,6 +55,7 @@ export function InputStep({ products, pvProducts, onSubmit, onDraft }: Props) {
   const [pvName, setPvName] = useState(pvProducts.length > 0 ? "auto" : "");
   const [batteryName, setBatteryName] = useState("auto");
   const [batteryPrice, setBatteryPrice] = useState("");
+  const [contract, setContract] = useState<ContractDraft>(EMPTY_CONTRACT); // electricity-contract hook
 
   const postcode = parseInt(postcodeText, 10);
   const site = Number.isFinite(postcode) ? mapPostcode(postcode) : null;
@@ -67,7 +71,8 @@ export function InputStep({ products, pvProducts, onSubmit, onDraft }: Props) {
     annualKwh < 100000 &&
     (!hasPv || !catalogPv || pvName === "auto" || !pvPrice || parseFloat(pvPrice) > 0) &&
     (!hasPv || catalogPv || (kwp > 0 && kwp <= 50)) &&
-    (batteryName === "auto" || !batteryPrice || parseFloat(batteryPrice) > 0);
+    (batteryName === "auto" || !batteryPrice || parseFloat(batteryPrice) > 0) &&
+    Object.keys(contractErrors(contract, hasPv)).length === 0; // electricity-contract hook
 
   // advanced-prefill hook: the installer's Avanceret tab starts from these inputs.
   useEffect(() => {
@@ -82,8 +87,9 @@ export function InputStep({ products, pvProducts, onSubmit, onDraft }: Props) {
       pvPriceText: pvPrice,
       batteryName,
       batteryPriceText: batteryPrice,
+      contract, // electricity-contract hook
     });
-  }, [onDraft, postcodeText, annualKwh, preset.profile, pvChoice, pvKwp, pvOrientation, hasPv, catalogPv, pvName, pvPrice, batteryName, batteryPrice]);
+  }, [onDraft, postcodeText, annualKwh, preset.profile, pvChoice, pvKwp, pvOrientation, hasPv, catalogPv, pvName, pvPrice, batteryName, batteryPrice, contract]);
 
   function selectBattery(name: string): void {
     setBatteryName(name);
@@ -115,6 +121,7 @@ export function InputStep({ products, pvProducts, onSubmit, onDraft }: Props) {
       pvOwnership: hasPv ? pvChoice : undefined,
       batteryName,
       batteryPriceDkk: batteryPriceValue,
+      contract, // electricity-contract hook
     });
   }
 
@@ -366,6 +373,8 @@ export function InputStep({ products, pvProducts, onSubmit, onDraft }: Props) {
           </div>
         ) : null}
       </fieldset>
+
+      <ContractFieldset value={contract} onChange={setContract} hasPv={hasPv} /* electricity-contract hook */ />
 
       <button className="bc-button" type="submit" disabled={!valid}>
         Beregn besparelse

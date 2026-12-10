@@ -1,5 +1,7 @@
 // Mirrors the engine's pydantic models (engine/src/besscalc/models.py).
 
+import type { SiteContract } from "./contract";
+
 export interface BatterySpec {
   name: string;
   capacity_kwh: number;
@@ -24,7 +26,7 @@ export interface SimulationRequest {
   battery: BatterySpec;
   pv: PVSpec | null;
   consumption: { annual_kwh: number; profile: string };
-  site: { price_area: "DK1" | "DK2"; dso: string };
+  site: { price_area: "DK1" | "DK2"; dso: string } & SiteContract; // contract: ./contract.ts
   // optimal_dispatch: strategy C ("Optimal styring (beta)"); omitted = only with PV.
   scenario: { tax_scenario: string; optimal_dispatch?: boolean };
 }
