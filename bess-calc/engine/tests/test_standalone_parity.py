@@ -142,6 +142,25 @@ def _parity_cases() -> dict[str, SimulationRequest]:
     cases["optimal_short_life"] = golden_b.model_copy(
         update={"battery": golden_b.battery.model_copy(update={"lifetime_years": 3})}
     )
+    # Electricity contract (contract.py): fixed price (B′ quantile + assumption
+    # lines), supplier sell fee, fixed sell price, subscription (echo only).
+    def _site(base: SimulationRequest, **terms) -> SimulationRequest:
+        site = SiteSpec(price_area=base.site.price_area, dso=base.site.dso, **terms)
+        return base.model_copy(update={"site": site})
+
+    cases["contract_fixed_b"] = _site(
+        priced_b, contract="fixed", fixed_price_dkk_kwh=0.9, subscription_dkk_month=29.5
+    )
+    cases["contract_fixed_no_pv_optimal"] = _site(
+        golden_a, contract="fixed", fixed_price_dkk_kwh=1.1
+    ).model_copy(update={"scenario": ScenarioConfig(optimal_dispatch=True)})
+    cases["contract_sell_fee_b"] = _site(
+        golden_b, supplier_markup_dkk_kwh=0.085, sell_fee_dkk_kwh=0.025
+    )
+    cases["contract_sell_fixed_fixed_b"] = _site(
+        golden_b, contract="fixed", fixed_price_dkk_kwh=0.75, sell_price_fixed_dkk_kwh=0.3
+    )
+    cases["contract_subscription_only_a"] = _site(golden_a, subscription_dkk_month=0.0)
     for i in range(N_RANDOM):
         rng = random.Random(SEED + i)
         request = random_request(rng)
@@ -246,6 +265,12 @@ INVALID = {
     "site_unknown_dso": (["site", "dso"], "trefor"),
     "site_bad_area": (["site", "price_area"], "SE3"),
     "markup_negative": (["site", "supplier_markup_dkk_kwh"], -0.01),
+    "contract_unknown": (["site", "contract"], "variable"),
+    "contract_fixed_without_price": (["site", "contract"], "fixed"),
+    "fixed_price_with_spot": (["site", "fixed_price_dkk_kwh"], 0.9),
+    "sell_fee_negative": (["site", "sell_fee_dkk_kwh"], -0.01),
+    "sell_fixed_too_high": (["site", "sell_price_fixed_dkk_kwh"], 6),
+    "subscription_too_high": (["site", "subscription_dkk_month"], 5000),
     "realism_zero": (["scenario", "realism_factor"], 0),
     "discount_one": (["scenario", "discount_rate"], 1.0),
     "tax_unknown": (["scenario", "tax_scenario"], "high"),
@@ -266,6 +291,19 @@ DEFAULTS_OMITTED = {
     "site": {"price_area": "DK1", "dso": "n1"},
 }
 
+CONTRACT_ECHO = {
+    **DEFAULTS_OMITTED,
+    "site": {
+        "subscription_dkk_month": 39,
+        "sell_fee_dkk_kwh": 0.02,
+        "fixed_price_dkk_kwh": 0.8,
+        "contract": "fixed",
+        "price_area": "DK2",
+        "dso": "radius",
+    },
+}
+SELL_BOTH = {"sell_fee_dkk_kwh": 0.02, "sell_price_fixed_dkk_kwh": 0.3}
+
 
 def test_js_validation_matches_pydantic(reference_dir, tmp_path):
     script = (
@@ -279,6 +317,8 @@ def test_js_validation_matches_pydantic(reference_dir, tmp_path):
     )
     payloads = {name: _mutate(path, value) for name, (path, value) in INVALID.items()}
     payloads["defaults_omitted"] = DEFAULTS_OMITTED
+    payloads["contract_echo"] = CONTRACT_ECHO
+    payloads["sell_fee_and_fixed"] = _mutate(["site"], {**VALID["site"], **SELL_BOTH})
     inp, out = tmp_path / "in.json", tmp_path / "out.json"
     inp.write_text(json.dumps(list(payloads.values())), encoding="utf-8")
     subprocess.run(
@@ -295,6 +335,14 @@ def test_js_validation_matches_pydantic(reference_dir, tmp_path):
     assert js["defaults_omitted"]["req"] == SimulationRequest.model_validate(
         DEFAULTS_OMITTED
     ).model_dump(mode="json")
+    # Contract fields are echoed (in model field order) only when set.
+    assert js["contract_echo"]["errors"] == []
+    assert js["contract_echo"]["req"] == SimulationRequest.model_validate(
+        CONTRACT_ECHO
+    ).model_dump(mode="json")
+    with pytest.raises(ValidationError):
+        SimulationRequest.model_validate(payloads["sell_fee_and_fixed"])
+    assert js["sell_fee_and_fixed"]["errors"]
 
 
 def test_py_fixed_matches_python_format():

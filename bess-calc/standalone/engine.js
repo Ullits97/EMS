@@ -102,12 +102,15 @@
       const fee = manifest.feed_in_fees[site.dso]; // Energinet + the DSO's feed-in tariff
       const buy = new Float64Array(n), sell = new Float64Array(n);
       const spotC = new Float64Array(n), ttc = new Float64Array(n);
+      const fixed = site.contract === "fixed"; // electricity-contract hook (contract.py)
       for (let t = 0; t < n; t++) {
         const dso = winter[t] ? rates.winter[hour[t]] : rates.summer[hour[t]];
-        spotC[t] = (spot[t] + site.supplier_markup_dkk_kwh) * vat;
+        spotC[t] = (fixed ? site.fixed_price_dkk_kwh : spot[t] + site.supplier_markup_dkk_kwh) * vat;
         ttc[t] = (dso + gridFlat) * vat;
         buy[t] = spotC[t] + ttc[t];
-        sell[t] = spot[t] - fee;
+        sell[t] = site.sell_price_fixed_dkk_kwh != null ? site.sell_price_fixed_dkk_kwh - fee
+          : site.sell_fee_dkk_kwh != null ? spot[t] - (fee + site.sell_fee_dkk_kwh)
+            : spot[t] - fee;
       }
       return { buy, sell, spotC, ttc };
     }
@@ -170,9 +173,10 @@
 
     // dispatch/price_optimized.py (strategy B′): same float64 operations in the same
     // order as the vectorised Python planner, one day (row block) at a time.
-    function makePriceOptimized(spec) {
+    function makePriceOptimized(spec, site) {
       const cfg = defaults.strategy_b || {};
-      const nq = cfg.no_charge_quantile ?? 0.75;
+      // electricity-contract hook: fixed price -> contract.FIXED_PRICE_NO_CHARGE_QUANTILE
+      const nq = site && site.contract === "fixed" ? 1.0 : (cfg.no_charge_quantile ?? 0.75);
       const k = pyRound((cfg.lookahead_hours ?? 12) / 0.25);
       const rte = spec.roundtrip_efficiency;
       const eff = Math.sqrt(rte);
@@ -412,7 +416,7 @@
     }
 
     function simulateLifetime(req, life) {
-      const planB = makePriceOptimized(req.battery);
+      const planB = makePriceOptimized(req.battery, req.site);
       const planA = planSelfConsumption();
       const plansB = new Map(); // B′ is re-planned per price level (profitability gate)
       const names = ["self_consumption", "price_optimized"];
@@ -830,6 +834,55 @@
       ];
     }
 
+    // contract.py contract_assumptions: the customer's elaftale, when stated.
+    function contractAssumptions(out, site) {
+      const sub = site.subscription_dkk_month;
+      const sellFixed = site.sell_price_fixed_dkk_kwh, sellFee = site.sell_fee_dkk_kwh;
+      if (site.contract === "spot" && sub == null && sellFixed == null && sellFee == null) return;
+      const ore = (dkk) => fmtNumber(dkk * 100, 1);
+      const pct = fmtNumber((vat - 1) * 100);
+      const replace = (prefix, lines) => {
+        const i = out.findIndex((l) => l.startsWith(prefix));
+        if (i < 0) out.push(...lines);
+        else out.splice(i, 1, ...lines);
+      };
+      let elaftale;
+      if (site.contract === "fixed") {
+        const price = site.fixed_price_dkk_kwh;
+        elaftale = [
+          `Elaftale: fastpris ${ore(price)} øre/kWh ekskl. moms (${ore(price * vat)} øre ` +
+            `inkl. ${pct} % moms) for selve elen; nettarif, Energinets tariffer og elafgift ` +
+            "kommer oveni som for alle andre.",
+          "Fastpris: elprisen er den samme hver time, så batteriet kan ikke tjene på at " +
+            "flytte forbrug fra dyre til billige spottimer (prisarbitrage giver ingen gevinst). " +
+            "Besparelsen kommer kun fra at bruge egen solstrøm og fra nettariffens billige og " +
+            "dyre timer (spidslast kl. 17–21).",
+        ];
+      } else {
+        const m = site.supplier_markup_dkk_kwh;
+        elaftale = [
+          `Elaftale: timepris (spotpris + ${ore(m)} øre/kWh leverandørtillæg ekskl. ` +
+            `moms, ${ore(m * vat)} øre inkl. ${pct} % moms).`,
+        ];
+      }
+      if (sub != null) {
+        elaftale.push(
+          `Abonnement hos elselskabet (${fmtNumber(sub)} kr./md.) ` +
+            "er ikke medregnet: det betales både med og uden batteri og ændrer ikke besparelsen.",
+        );
+      }
+      replace("Elaftale:", elaftale);
+      let sold;
+      if (sellFixed != null) sold = `en fast pris på ${ore(sellFixed)} øre/kWh`;
+      else if (sellFee != null) sold = `spot minus ${ore(sellFee)} øre/kWh i gebyr til elhandleren`;
+      else return;
+      replace("Salg afregnes", [
+        `Salg afregnes som ${sold}, minus Energinets og netselskabets indfødningstarif; ` +
+          "ingen elafgift eller moms på salg for private under momsgrænsen (50.000 kr./år). " +
+          manifest.sell_side_note_da,
+      ]);
+    }
+
     function assumptions(req, aging) {
       const meta = manifest.meta, tm = manifest.tariff_meta, labels = manifest.labels_da;
       const source = meta.synthetic ? "syntetiske testdata" : spotSourceDa(meta);
@@ -866,6 +919,7 @@
           manifest.sell_side_note_da,
         `Nutidsværdi (NPV) beregnet med ${fmtPercent(req.scenario.discount_rate * 100, 1)} diskonteringsrente.`,
       );
+      contractAssumptions(out, req.site); // electricity-contract hook
       if (pvIsExisting(req)) {
         out.push(manifest.existing_pv_assumption_da);
       } else if (req.pv && req.pv.price_dkk_installed) {
@@ -943,8 +997,22 @@
         price_area: oneOf(s, "price_area", sp, ["DK1", "DK2"]),
         dso: oneOf(s, "dso", sp, ["n1", "radius", "cerius"]),
         supplier_markup_dkk_kwh: num(s, "supplier_markup_dkk_kwh", sp, (v) => v >= 0, 0.04),
-        contract: oneOf(s, "contract", sp, ["spot"], "spot"),
+        contract: oneOf(s, "contract", sp, ["spot", "fixed"], "spot"),
       };
+      // electricity-contract hook (SiteSpec / contract.py): optional, echoed only when set.
+      for (const [key, max] of [["fixed_price_dkk_kwh", 5], ["sell_fee_dkk_kwh", 1],
+        ["sell_price_fixed_dkk_kwh", 5], ["subscription_dkk_month", 2000]]) {
+        if (s[key] != null) site[key] = num(s, key, sp, (v) => v >= 0 && v <= max);
+      }
+      if (site.contract === "fixed" && site.fixed_price_dkk_kwh == null) {
+        errors.push({ loc: sp, msg: "Value error, contract 'fixed' requires fixed_price_dkk_kwh" });
+      }
+      if (site.contract !== "fixed" && site.fixed_price_dkk_kwh != null) {
+        errors.push({ loc: sp, msg: "Value error, fixed_price_dkk_kwh is only allowed with contract 'fixed'" });
+      }
+      if (site.sell_fee_dkk_kwh != null && site.sell_price_fixed_dkk_kwh != null) {
+        errors.push({ loc: sp, msg: "Value error, give either sell_fee_dkk_kwh or sell_price_fixed_dkk_kwh, not both" });
+      }
       const sc = r.scenario && typeof r.scenario === "object" ? r.scenario : {};
       const scp = ["body", "request", "scenario"];
       const scenario = {

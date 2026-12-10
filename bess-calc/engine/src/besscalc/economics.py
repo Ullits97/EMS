@@ -19,6 +19,7 @@ import logging
 from .data import load_reference_meta, load_tariffs, load_taxes
 from .degradation import EOL_SOH, SOH_FLOOR, AgingPath, end_of_life_year
 from .engine_options import EngineOptions  # advanced-mode hook
+from .contract import contract_assumptions  # electricity-contract hook
 from .prices import elafgift_for_year, vat_factor
 from .models import (
     DegradationSummary,
@@ -357,6 +358,9 @@ def build_assumptions(
         f"Nutidsværdi (NPV) beregnet med {fmt_percent(request.scenario.discount_rate * 100, 1)} "
         "diskonteringsrente.",
     ]
+    assumptions = contract_assumptions(  # electricity-contract hook (contract.py)
+        assumptions, request.site, vat_factor(), taxes.get("sell_side_note_da", "")
+    )
     if pv_is_existing(request):  # existing-solar hook
         assumptions.append(EXISTING_PV_ASSUMPTION_DA)
     elif request.pv and request.pv.price_dkk_installed:

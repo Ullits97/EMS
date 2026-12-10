@@ -377,6 +377,7 @@ def pv_tilt_factor(tilt_deg: float | None) -> float:
 
 def resolve(request: "SimulationRequest") -> tuple["SimulationRequest", AdvancedContext]:
     """Build the effective base request + advanced context."""
+    from .contract import contract_fields  # electricity-contract hook
     from .models import BatterySpec, ConsumptionSpec, PVSpec, ScenarioConfig, SiteSpec
 
     adv = request.advanced or AdvancedOverrides()
@@ -514,6 +515,7 @@ def resolve(request: "SimulationRequest") -> tuple["SimulationRequest", Advanced
             if grid.supplier_markup_dkk_kwh is not None
             else request.site.supplier_markup_dkk_kwh
         ),
+        **contract_fields(request.site),  # electricity-contract hook: keep the customer's contract
     )
     scenario = ScenarioConfig(
         tax_scenario=grid.tax_scenario or request.scenario.tax_scenario,
