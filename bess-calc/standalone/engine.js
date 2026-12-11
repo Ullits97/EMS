@@ -264,7 +264,7 @@
 
     // Year booking shared by A/B′ (runYear) and C (settleYear): one call per slot,
     // in slot order, exactly like the Python reference loop / account_year.
-    function yearBook(bat, prices) {
+    function yearBook(bat, prices, rec) {
       const { buy, sell, spotC, ttc } = prices;
       const eff = bat.eff;
       const lossC = 1 - eff, lossD = 1 / eff - 1;
@@ -294,6 +294,7 @@
           }
           const err = p + imp - lo - exp - stepLoss - (c * eff - d / eff);
           if (err > tol || err < -tol) throw new EnergyBalanceError(`Energy balance violated at step ${t}`);
+          if (rec) rec(t, cPv, cG, d, bat.soc); // operation-chart hook (year1Timeseries)
         }
         acc.imp += imp; acc.exp += exp;
       };
@@ -312,10 +313,10 @@
       return acc;
     }
 
-    function runYear(pv, load, prices, plan, bat, baseline) {
+    function runYear(pv, load, prices, plan, bat, baseline, rec) {
       const { pvOk, gridOk, disOk, budgets, reserve, target } = plan;
       const eff = bat.eff, powerStep = bat.powerStep, socMin = bat.socMin;
-      const book = yearBook(bat, prices);
+      const book = yearBook(bat, prices, rec);
       let dayI = -1, nextDayAt = 0, gridBudget = 0;
       for (let t = 0; t < n; t++) {
         if (t === nextDayAt) {
@@ -575,10 +576,10 @@
     }
 
     // settle_year: execute the target policy against actual PV/load with the Battery.
-    function settleYear(pv, load, prices, tg, bat, baseline) {
+    function settleYear(pv, load, prices, tg, bat, baseline, rec) {
       const P = bat.powerStep, Pd = bat.powerStep, eff = bat.eff, hi = eff * P;
       const buy = prices.buy;
-      const book = yearBook(bat, prices);
+      const book = yearBook(bat, prices, rec);
       for (let t = 0; t < n; t++) {
         const p = pv[t], lo = load[t];
         const diff = p - lo;
@@ -1009,11 +1010,132 @@
       return result;
     }
 
+    // ---- timeseries.py: year-1 operation series ("Drift over året") ------------------
+    // Same payload as the Python engine (delta-encoded integers; see timeseries.py).
+    // Year 1 is dispatched once per request here (the browser keeps no trace store);
+    // the last payload is memoised so switching views never recomputes.
+    const E_UNIT = 0.001, P_UNIT = 0.0001;
+    const SERIES = ["charge_pv_kwh", "charge_grid_kwh", "discharge_kwh", "import_kwh", "export_kwh", "soc_kwh"];
+    function rint(x) { // numpy.rint: round half to even
+      const r = Math.round(x);
+      return Math.abs(x % 1) === 0.5 ? 2 * Math.round(x / 2) : r;
+    }
+    function quantize(arr, unit) {
+      const q = new Float64Array(n);
+      for (let t = 0; t < n; t++) q[t] = rint(arr[t] / unit);
+      return q;
+    }
+    function deltas(q) {
+      const out = new Array(n);
+      let prev = 0;
+      for (let t = 0; t < n; t++) { out[t] = q[t] - prev; prev = q[t]; }
+      return out;
+    }
+    const round3 = (x) => Math.round(x * 1000) / 1000;
+    let tsMemo = null;
+    function year1Timeseries(req, only) {
+      const memoKey = JSON.stringify([req, only || null]);
+      if (tsMemo && tsMemo.key === memoKey) return tsMemo.payload;
+      const life = lifetimeInputs(req);
+      const shared = life.year(0);
+      const names = ["self_consumption", "price_optimized"];
+      if (wantsOptimal(req)[0]) names.push("optimal");
+      const wanted = names.filter((name) => !only || only.includes(name));
+      const pvQ = quantize(life.pv, E_UNIT), loadQ = quantize(life.load, E_UNIT);
+      const strategies = {};
+      let batInfo = life.battery(1);
+      for (const name of wanted) {
+        const bat = life.battery(1);
+        batInfo = bat;
+        const cPv = new Float64Array(n), cG = new Float64Array(n), d = new Float64Array(n);
+        const soc = new Float64Array(n), act = new Uint8Array(n);
+        const rec = (t, a, b, c, s) => { cPv[t] = a; cG[t] = b; d[t] = c; soc[t] = s; act[t] = 1; };
+        if (name === "optimal") {
+          const pvFc = req.pv ? pvForecast(life.pv) : life.pv;
+          const tg = rollingTargets(shared.prices.buy, shared.prices.sell, pvFc, loadForecast(life.load), bat, 0);
+          settleYear(life.pv, life.load, shared.prices, tg, bat, shared.base, rec);
+        } else {
+          const plan = name === "self_consumption"
+            ? planSelfConsumption()
+            : makePriceOptimized(req.battery)(shared.prices.buy, life.pv, life.load);
+          runYear(life.pv, life.load, shared.prices, plan, bat, shared.base, rec);
+        }
+        let last = bat.socMin;
+        const charge = new Float64Array(n), imp = new Float64Array(n), exp = new Float64Array(n);
+        const losses = new Float64Array(n);
+        const q = {};
+        for (const key of SERIES) q[key] = new Float64Array(n);
+        for (let t = 0; t < n; t++) {
+          if (act[t]) last = soc[t]; else soc[t] = last;
+          const diff = life.pv[t] - life.load[t];
+          const pvs = diff > 0 ? diff : 0, res = diff > 0 ? 0 : -diff;
+          charge[t] = cPv[t] + cG[t];
+          imp[t] = res + cG[t] - d[t];
+          exp[t] = pvs - cPv[t];
+          losses[t] = charge[t] * (1 - bat.eff) + d[t] * (1 / bat.eff - 1);
+          // Balanced quantization (timeseries.quantize_balanced).
+          const pvsQ = Math.max(pvQ[t] - loadQ[t], 0), resQ = Math.max(loadQ[t] - pvQ[t], 0);
+          const cpvQ = Math.min(rint(cPv[t] / E_UNIT), pvsQ), cgQ = rint(cG[t] / E_UNIT);
+          const dQ = Math.min(rint(d[t] / E_UNIT), resQ);
+          q.charge_pv_kwh[t] = cpvQ; q.charge_grid_kwh[t] = cgQ; q.discharge_kwh[t] = dQ;
+          q.import_kwh[t] = resQ + cgQ - dQ; q.export_kwh[t] = pvsQ - cpvQ;
+          q.soc_kwh[t] = rint(soc[t] / E_UNIT);
+        }
+        const dis = pairwiseSum(d, 0, n);
+        const series = {};
+        for (const key of SERIES) series[key] = deltas(q[key]);
+        strategies[name] = {
+          label_da: manifest.strategy_labels[name],
+          summary: {
+            charge_kwh: round3(pairwiseSum(charge, 0, n)),
+            charge_pv_kwh: round3(pairwiseSum(cPv, 0, n)),
+            charge_grid_kwh: round3(pairwiseSum(cG, 0, n)),
+            discharge_kwh: round3(dis),
+            import_kwh: round3(pairwiseSum(imp, 0, n)),
+            export_kwh: round3(pairwiseSum(exp, 0, n)),
+            losses_kwh: round3(pairwiseSum(losses, 0, n)),
+            equivalent_full_cycles: Math.round(cycles(dis, bat) * 100) / 100,
+            soc_end_kwh: round3(soc[n - 1]),
+          },
+          series,
+        };
+      }
+      const r6 = (x) => Math.round(x * 1e6) / 1e6;
+      const payload = {
+        format: 1,
+        encoding: "delta-int",
+        units: { energy_kwh: E_UNIT, price_dkk_kwh: P_UNIT },
+        start: manifest.start,
+        timezone: manifest.timezone,
+        step_minutes: 15,
+        n,
+        day_starts: dayStarts.slice(),
+        reference_year: manifest.reference_year,
+        year: startYear,
+        battery: {
+          capacity_kwh: r6(batInfo.socMax), soc_min_kwh: r6(batInfo.socMin), soc_max_kwh: r6(batInfo.socMax),
+          charge_power_kw: r6(batInfo.powerStep * 4), discharge_power_kw: r6(batInfo.powerStep * 4),
+          roundtrip_efficiency: r6(batInfo.eff * batInfo.eff),
+        },
+        totals: { pv_kwh: round3(pairwiseSum(life.pv, 0, n)), load_kwh: round3(pairwiseSum(life.load, 0, n)) },
+        series: {
+          pv_kwh: deltas(pvQ),
+          load_kwh: deltas(loadQ),
+          buy_dkk_kwh: deltas(quantize(shared.prices.buy, P_UNIT)),
+          sell_dkk_kwh: deltas(quantize(shared.prices.sell, P_UNIT)),
+        },
+        strategies,
+      };
+      tsMemo = { key: memoKey, payload };
+      return payload;
+    }
+
     return {
       catalog: () => manifest.tenant,
       engineVersion: manifest.engine_version,
       wantsOptimal: (req) => wantsOptimal(req)[0],      normalize,
       runSimulation,
+      year1Timeseries,
     };
   }
 

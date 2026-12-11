@@ -366,6 +366,7 @@ def settle_year(
     battery: Battery,
     tolerance_kwh: float,
     baseline_cost_dkk: float,
+    on_trace=None,  # operation-chart hook: called with the year's DispatchTrace
 ):
     """Execute the target policy against actual PV/load and book the year.
 
@@ -454,6 +455,8 @@ def settle_year(
         stored_grid_end=battery.stored_grid,
     )
     ctx = SimpleNamespace(n=n, pvs=pvs, res=res)  # the fields account_year reads
+    if on_trace is not None:  # operation-chart hook
+        on_trace(dispatched)
     return account_year(
         pv, load, prices, ctx, dispatched, battery, tolerance_kwh, baseline_cost_dkk
     )

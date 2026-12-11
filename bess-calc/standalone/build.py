@@ -86,6 +86,8 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
         "columns": list(cols),
         "reference_year": int(idx[0].year),
         "day_starts": [int(s) for s in _day_start_indices(idx)],
+        "start": idx[0].isoformat(),  # operation-chart hook: series start + zone
+        "timezone": str(idx.tz),
         "dso_rates": {
             dso: {season: r.tolist() for season, r in prices._band_rates_by_season(dso).items()}
             for dso in tariffs["dsos"]

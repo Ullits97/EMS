@@ -56,6 +56,7 @@ from .engine_options import (  # advanced-mode hook
 from .models import ConsumptionSpec, PVSpec, SimulationRequest, SiteSpec
 from .prices import PriceSet, build_prices, elafgift_for_year, energinet_flat, vat_factor
 from .reuse import YearReuse, clear_lifetime_cache  # faster-sizing hook
+from .timeseries_store import remember_year1  # operation-chart hook
 
 
 class EnergyBalanceError(RuntimeError):
@@ -913,6 +914,8 @@ def simulate_lifetime(
                     clipped = year_reuse.clipped(ctx, battery)  # faster-sizing hook
                     trace_by_key[trace_key] = (dispatch_year(ctx, battery, clipped), battery)
                 trace, battery = trace_by_key[trace_key]
+                if year_offset == 0:  # operation-chart hook: keep year 1 (timeseries_store.py)
+                    remember_year1(life, strategy.name, trace)
                 run = year_reuse.account(  # faster-sizing hook: idle years share one result
                     trace, (strategy.name, delta, plan_id), lambda: account_year(
                         life.pv, life.load, prices, ctx, trace, battery, life.tolerance,
