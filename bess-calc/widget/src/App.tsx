@@ -257,6 +257,7 @@ export function App({ tenantId, apiBase }: Props) {
             await client.submitLead(contact, phase.result.input_echo, phase.result);
           }}
           onBack={() => setPhase({ step: "input" })}
+          loadTimeseries={(req) => client.timeseries(req)} /* operation-chart hook */
         />
       ) : null}
       <InstallerLink installer={installer} /* advanced-mode hook */ />

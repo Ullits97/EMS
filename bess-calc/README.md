@@ -373,3 +373,31 @@ regenerated on purpose, see the commit message for the old/new table):
 - **Parity:** `standalone/engine.js` ports B′, aging and C bit for bit, with no extra tolerance for
   C. It sums the load scaling pairwise like numpy, writes the quantile out explicitly and reads the
   seeded PV forecast error from a data column that `build.py` exports (`pv_forecast_factor`).
+
+## Optional: Drift over året (operation chart)
+
+A collapsed "Drift over året" section on the result page shows how the battery runs through
+year 1, kvarter for kvarter. Nothing is fetched until a visitor opens it, so the main result is as
+fast as before; `/api/v1/simulate` is unchanged.
+
+- **API:** `POST /api/v1/simulate/timeseries`, same body as `/simulate` plus an optional
+  `strategies` filter. For each computed strategy (A, B′, C) it returns the 15-min series of year 1:
+  PV, load, charge from PV and from the grid, discharge, stored energy (SoC), grid import/export and
+  the buy/sell price. Series are integers (Wh, 0.01 øre) sent as first value + step differences
+  (`encoding: "delta-int"`), with start timestamp, step, local day starts and per-strategy totals.
+  Size: about 1.9 MB JSON and 0.3 MB gzip for three strategies (gzip is used when accepted).
+  Per step `pv + import + discharge == load + export + charge_pv + charge_grid` holds exactly in the
+  returned integers; the SoC moves by `charge·η − discharge/η` (η = √roundtrip; the difference is
+  the battery loss). Requests with an `advanced` block need the installer token, as for `/simulate`.
+- **No re-simulation:** the lifetime run hands year 1's dispatch traces to
+  `besscalc/timeseries_store.py` (`BESSCALC_TIMESERIES_STORE_SIZE`, default 8 requests); on a miss
+  only year 1 is dispatched again from the cached plans. Encoded, gzipped bodies are kept in an LRU
+  (`BESSCALC_TIMESERIES_CACHE_SIZE`, default 8). Served from the store it takes about 20 ms to build
+  plus 0.1 s to encode; a cold miss with C about 0.5 s.
+- **Widget** (`widget/src/operation/`, canvas, no new dependency): a carpet plot of the year (day ×
+  time of day) for ladetilstand, op-/afladning, køb fra nettet or elpris; a time chart with zoom
+  år → måned → uge → døgn (days / hours / 15-min steps), pan and keyboard control, stacked flows
+  around zero with SoC and price in their own panels on the same time axis; monthly bars and a
+  table; a text summary; CSV export of the shown strategy (semicolon, decimal comma, client-side).
+- **Standalone demo:** `standalone/engine.js` has `year1Timeseries` and the shim answers the same
+  route; `engine/tests/test_timeseries_parity.py` checks it against Python.

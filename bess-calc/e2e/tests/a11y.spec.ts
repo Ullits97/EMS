@@ -53,7 +53,8 @@ test("accessibility and layout of input, result and lead screens", async ({ page
   // to focus that region to scroll it (WCAG 2.1.1).
   // (battery sizes, PV sizes, no system vs. PV vs. PV + battery; the control
   // strategies are compared in cards, not a table).
-  const regions = page.locator(".bc-table-wrap");
+  // ("Drift over året" has its own monthly table, see operation-chart.spec.ts.)
+  const regions = page.locator(".bc-table-wrap:not(.bc-op .bc-table-wrap)");
   await expect(regions).toHaveCount(3);
   for (const region of await regions.all()) {
     await expect(region).toHaveAttribute("tabindex", "0");

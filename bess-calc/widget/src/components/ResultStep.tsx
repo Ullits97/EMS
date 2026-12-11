@@ -30,6 +30,7 @@ import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
 import { STRATEGY_ORDER, STRATEGY_SHORT, StrategyCards } from "./StrategyCards";
+import { OperationSection, type LoadTimeseries } from "../operation/OperationSection"; // operation-chart hook
 
 interface Alternative {
   product: BatterySpec;
@@ -50,6 +51,7 @@ interface Props {
   leadsEnabled: boolean;
   onSubmitLead: (contact: LeadContact) => Promise<void>;
   onBack: () => void;
+  loadTimeseries?: LoadTimeseries; // operation-chart hook: "Drift over året" when set
 }
 
 // Validated categorical palette (dataviz reference slots 1-3); the widget
@@ -107,6 +109,7 @@ export function ResultStep({
   leadsEnabled,
   onSubmitLead,
   onBack,
+  loadTimeseries,
 }: Props) {
   const strategyB = result.strategies.price_optimized;
   const lifetime = battery.lifetime_years;
@@ -350,6 +353,10 @@ export function ResultStep({
         year1Label={period.year1Label}
         hasPv={echo.pv != null}
       />
+
+      {loadTimeseries ? ( // operation-chart hook
+        <OperationSection request={echo} load={loadTimeseries} yearLabel={period.year1Label} />
+      ) : null}
 
       <details className="bc-details">
         <summary>Dine indtastninger</summary>
