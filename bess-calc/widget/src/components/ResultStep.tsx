@@ -30,6 +30,7 @@ import { PackageEconomicsCard } from "./PackageEconomicsCard";
 import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
 import { STRATEGY_ORDER, STRATEGY_SHORT, StrategyCards } from "./StrategyCards";
+import { AncillaryCard } from "./AncillaryCard"; // ancillary hook
 
 interface Alternative {
   product: BatterySpec;
@@ -338,6 +339,20 @@ export function ResultStep({
             packageEconomics={result.package_economics}
             lifetimeYears={lifetime}
             avgLabel={period.avgLabel}
+          />
+        </>
+      ) : null}
+
+      {result.ancillary ? ( // ancillary hook: systemydelser, separate from the savings above
+        <>
+          <h3 className="bc-section-title">Systemydelser via aggregator</h3>
+          <AncillaryCard
+            ancillary={result.ancillary}
+            strategyKey="price_optimized"
+            strategyLabel={strategyB.label_da}
+            lifetimeYears={lifetime}
+            avgRange={period.range}
+            year1Label={period.year1Label}
           />
         </>
       ) : null}

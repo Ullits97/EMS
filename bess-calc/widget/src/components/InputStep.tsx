@@ -5,6 +5,7 @@ import { mapPostcode } from "../postcode";
 import type { BatterySpec, PVProduct } from "../types";
 import { InfoTooltip } from "./InfoTooltip";
 import { type PvChoice, PvOwnershipRadios } from "./PvOwnershipRadios";
+import { AncillaryToggle } from "./AncillaryToggle"; // ancillary hook
 
 export interface InputValues {
   postcode: number;
@@ -18,6 +19,7 @@ export interface InputValues {
   pvOwnership?: "existing" | "considering"; // existing-solar hook
   batteryName: string; // product name or "auto"
   batteryPriceDkk?: number; // override; only meaningful when batteryName !== "auto"
+  ancillary?: boolean; // ancillary hook: "Systemydelser via aggregator"
 }
 
 interface Props {
@@ -52,6 +54,7 @@ export function InputStep({ products, pvProducts, onSubmit, onDraft }: Props) {
   const [pvName, setPvName] = useState(pvProducts.length > 0 ? "auto" : "");
   const [batteryName, setBatteryName] = useState("auto");
   const [batteryPrice, setBatteryPrice] = useState("");
+  const [ancillary, setAncillary] = useState(false); // ancillary hook
 
   const postcode = parseInt(postcodeText, 10);
   const site = Number.isFinite(postcode) ? mapPostcode(postcode) : null;
@@ -115,6 +118,7 @@ export function InputStep({ products, pvProducts, onSubmit, onDraft }: Props) {
       pvOwnership: hasPv ? pvChoice : undefined,
       batteryName,
       batteryPriceDkk: batteryPriceValue,
+      ...(ancillary ? { ancillary: true } : {}), // ancillary hook
     });
   }
 
@@ -365,6 +369,8 @@ export function InputStep({ products, pvProducts, onSubmit, onDraft }: Props) {
             />
           </div>
         ) : null}
+
+        <AncillaryToggle checked={ancillary} onChange={setAncillary} priceArea={site?.price_area ?? null} />
       </fieldset>
 
       <button className="bc-button" type="submit" disabled={!valid}>

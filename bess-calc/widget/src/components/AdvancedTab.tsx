@@ -35,6 +35,8 @@ import { ParamsUsedTable } from "./ParamsUsedTable";
 import { QuoteBreakdown } from "./QuoteBreakdown";
 import { DEFAULT_QUOTE_TEXT, QuoteBuilder, quoteFromText, quoteToText, type QuoteText } from "./QuoteBuilder";
 import { ResultStep } from "./ResultStep";
+import { AncillarySection } from "./AncillarySection"; // ancillary hook
+import { ANCILLARY_FORM_DEFAULT, type PriceArea, ancillaryFormErrors, ancillaryFromForm } from "../ancillary";
 
 interface Props {
   catalog: TenantCatalog;
@@ -73,6 +75,8 @@ export function AdvancedTab({ catalog, installer, draft = null, active = true }:
   const [phase, setPhase] = useState<Phase>({ step: "form" });
   const [customerView, setCustomerView] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [anc, setAnc] = useState(ANCILLARY_FORM_DEFAULT); // ancillary hook
+  const ancArea: PriceArea = values["grid.price_area"] === "DK2" ? "DK2" : "DK1"; // ancillary hook
   const fileRef = useRef<HTMLInputElement>(null);
 
   const { quote, errors: quoteErrors } = quoteFromText(quoteText);
@@ -101,7 +105,8 @@ export function AdvancedTab({ catalog, installer, draft = null, active = true }:
   const errors = Object.fromEntries(
     Object.entries(validateAll(values)).filter(([id]) => !isDisabled(id)),
   );
-  const errorCount = Object.keys(errors).length + Object.keys(quoteErrors).length;
+  const errorCount = Object.keys(errors).length + Object.keys(quoteErrors).length
+    + Object.keys(ancillaryFormErrors(anc, ancArea)).length; // ancillary hook
 
   function setValue(id: string, v: FieldValue): void {
     if (id === POSTCODE_ID) {
@@ -173,6 +178,7 @@ export function AdvancedTab({ catalog, installer, draft = null, active = true }:
       const result = await simulateAdvanced(installer.apiBase, installer.tenantId, installer.token, {
         ...buildBaseRequest(product, defaults, values),
         advanced: buildOverrides(values, defaults, prices),
+        ...(anc.enabled ? { ancillary: ancillaryFromForm(anc, ancArea)! } : {}), // ancillary hook
       });
       setPhase({ step: "result", result });
     } catch (err) {
@@ -463,6 +469,8 @@ export function AdvancedTab({ catalog, installer, draft = null, active = true }:
           </details>
         );
       })}
+
+      <AncillarySection form={anc} onChange={setAnc} priceArea={ancArea} /* ancillary hook */ />
 
       <details className="bc-adv-section" id={`bc-adv-${QUOTE_SECTION}`}>
         <summary>
