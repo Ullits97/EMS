@@ -1,0 +1,150 @@
+# Ancillary services ("systemydelser") via an aggregator (ancillary.py).
+# Opt-in: only used when a request carries an `ancillary` block.
+# Sources and reasoning for every value: docs/systemydelser.md (retrieved 2026-12-08).
+
+data_file: ancillary_prices.parquet # data/reference, built by ingestion/fetch_ancillary.py
+meta_file: ancillary_meta.json # yearly averages -> year-1 price scale
+
+# Share of the capacity payment the aggregator keeps. Danish comparison/vendor
+# pages quote 18-25 % (energiklar.dk), 20-30 % (power2all.dk) and a 70/30
+# owner/aggregator split (1komma5.com); no official figure exists.
+default_aggregator_share: 0.25
+# Reserved kW when the request leaves it out: this share of the battery power,
+# capped by the market's power and energy (LER) requirements.
+default_power_share: 0.5
+
+# ASSUMPTION (not a forecast): capacity prices in year 1 (2026) follow the 2025
+# hourly profile scaled to the 2026 level to date, then fall by `annual_decline`
+# per year towards `floor_share` of the 2026 level (saturation as more
+# batteries enter; FCR-D prices fell ~90 % 2024-2026).
+future_prices:
+  annual_decline: 0.20
+  floor_share: 0.50
+
+# Per market. power_*_factor: kW the household dispatch must leave free per kW
+# sold (LER units: sold capacity + NEM margin); energy_*_hours: energy per kW
+# sold that must be stored (up) or kept free (down), bus side; activation_*:
+# expected activated share of the reserved power (Energinet "load factor"
+# 2025). Unavailable markets are rejected with `reason_da`.
+markets:
+  fcr_dk1:
+    label_da: FCR (DK1, Vestdanmark)
+    price_area: DK1
+    available: true
+    direction: symmetric
+    price_column: fcr_dk1
+    min_bid_mw: 1.0
+    power_up_factor: 1.25 # LER: +25 % NEM power each way (prequalification doc, table 36)
+    power_down_factor: 1.25
+    energy_up_hours: 0.5 # 30 min each way (table 36)
+    energy_down_hours: 0.5
+    activation_up: 0.022 # load factor 2025, deadband +-10 mHz (product overview)
+    activation_down: 0.020
+  fcr_d_up_dk2:
+    label_da: FCR-D op (DK2, Østdanmark)
+    price_area: DK2
+    available: true
+    direction: up
+    price_column: fcr_d_up_dk2
+    min_bid_mw: 0.1
+    power_up_factor: 1.0 # table 42: C up, 0.2 C down for NEM
+    power_down_factor: 0.2
+    energy_up_hours: 0.3333333333333333 # 20 min (table 42)
+    energy_down_hours: 0.0
+    activation_up: 0.0029 # load factor 2025
+    activation_down: 0.0
+  fcr_d_down_dk2:
+    label_da: FCR-D ned (DK2, Østdanmark)
+    price_area: DK2
+    available: true
+    direction: down
+    price_column: fcr_d_down_dk2
+    min_bid_mw: 0.1
+    power_up_factor: 0.2
+    power_down_factor: 1.0
+    energy_up_hours: 0.0
+    energy_down_hours: 0.3333333333333333
+    activation_up: 0.0
+    activation_down: 0.0029
+  fcr_n_dk2:
+    label_da: FCR-N (DK2, Østdanmark)
+    price_area: DK2
+    available: false
+    reason_da: >-
+      Ingen fundet aggregator tilbyder FCR-N for enkelte hjemmebatterier i Danmark, og produktet
+      kræver 1,34 gange effekten og 1 times energi i begge retninger samt ca. 12 % aktivering.
+    direction: symmetric
+    price_column: fcr_n_dk2
+    min_bid_mw: 0.1
+    power_up_factor: 1.34
+    power_down_factor: 1.34
+    energy_up_hours: 1.0
+    energy_down_hours: 1.0
+    activation_up: 0.114
+    activation_down: 0.1226
+  afrr_dk1:
+    label_da: aFRR (DK1)
+    price_area: DK1
+    available: false
+    reason_da: >-
+      Ikke for private: mindste bud 1 MW, styresignal fra Energinet hvert 4. sekund, og en
+      almindelig aggregator må kun levere energifattige ydelser; rollen som uafhængig aggregator
+      er først på vej. Ingen aggregator fundet, der tager hjemmebatterier med.
+    direction: up
+    price_column: afrr_up_dk1
+    min_bid_mw: 1.0
+    power_up_factor: 2.0
+    power_down_factor: 1.0
+    energy_up_hours: 4.0
+    energy_down_hours: 0.0
+    activation_up: 0.0
+    activation_down: 0.0
+  afrr_dk2:
+    label_da: aFRR (DK2)
+    price_area: DK2
+    available: false
+    reason_da: >-
+      Ikke for private: mindste bud 1 MW, styresignal fra Energinet hvert 4. sekund, og en
+      almindelig aggregator må kun levere energifattige ydelser; rollen som uafhængig aggregator
+      er først på vej. Ingen aggregator fundet, der tager hjemmebatterier med.
+    direction: up
+    price_column: afrr_up_dk2
+    min_bid_mw: 1.0
+    power_up_factor: 2.0
+    power_down_factor: 1.0
+    energy_up_hours: 4.0
+    energy_down_hours: 0.0
+    activation_up: 0.0
+    activation_down: 0.0
+  mfrr_dk1:
+    label_da: mFRR (DK1)
+    price_area: DK1
+    available: false
+    reason_da: >-
+      Ikke for private: mindste bud 1 MW, kræver op til 8 timers energi (LER) og balanceansvar;
+      ingen aggregator fundet, der tager hjemmebatterier med.
+    direction: up
+    price_column: mfrr_up_dk1
+    min_bid_mw: 1.0
+    power_up_factor: 1.0
+    power_down_factor: 0.0
+    energy_up_hours: 8.0
+    energy_down_hours: 0.0
+    activation_up: 0.0
+    activation_down: 0.0
+  mfrr_dk2:
+    label_da: mFRR (DK2)
+    price_area: DK2
+    available: false
+    reason_da: >-
+      Ikke for private: mindste bud 1 MW, kræver op til 8 timers energi (LER) og balanceansvar;
+      ingen aggregator fundet, der tager hjemmebatterier med.
+    direction: up
+    price_column: mfrr_up_dk2
+    min_bid_mw: 1.0
+    power_up_factor: 1.0
+    power_down_factor: 0.0
+    energy_up_hours: 8.0
+    energy_down_hours: 0.0
+    activation_up: 0.0
+    activation_down: 0.0

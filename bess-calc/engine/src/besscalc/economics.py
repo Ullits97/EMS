@@ -369,16 +369,24 @@ def build_assumptions(
 
 
 def run_simulation(
-    request: SimulationRequest, options: EngineOptions | None = None
+    request: SimulationRequest,
+    options: EngineOptions | None = None,
+    *,
+    ancillary_core: bool = False,
 ) -> SimulationResult:
     """Full pipeline: simulate lifetime, apply realism scaling, build result.
 
     `options`: internal advanced-mode knobs (engine_options.py), set only by
-    advanced.run_advanced_simulation for the resolved request."""
+    advanced.run_advanced_simulation for the resolved request.
+    `ancillary_core`: internal, set by ancillary_sim for the reserved run."""
     if request.advanced is not None:  # advanced-mode hook (advanced.py)
         from .advanced import run_advanced_simulation
 
         return run_advanced_simulation(request)
+    if request.ancillary is not None and not ancillary_core:  # ancillary hook (ancillary_sim.py)
+        from .ancillary_sim import run_ancillary_simulation
+
+        return run_ancillary_simulation(request, options)
     raw = cached_lifetime(request, options, simulate_lifetime)  # faster-sizing hook
     realism = request.scenario.realism_factor
     strategies = {s.name: s for s in make_strategies()}

@@ -8,10 +8,11 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_serializer
+from pydantic import BaseModel, Field, model_serializer, model_validator
 
 from . import ENGINE_VERSION
 from .advanced import AdvancedOverrides, AdvancedParam, omit_none_keys  # advanced-mode hook
+from .ancillary import AncillaryResult, AncillarySpec, check_ancillary  # ancillary hook
 
 # Hard requirement (SPEC §10): fixed disclaimer, returned in every result.
 DISCLAIMER = (
@@ -112,7 +113,10 @@ class SimulationRequest(BaseModel):
     scenario: ScenarioConfig = ScenarioConfig()
     # advanced-mode hook: installer overrides (advanced.py); omitted from output when None
     advanced: AdvancedOverrides | None = None
-    omit_advanced_when_none = omit_none_keys("advanced")
+    # ancillary hook: systemydelser via an aggregator (ancillary.py); omitted when None
+    ancillary: AncillarySpec | None = None
+    check_ancillary_hook = model_validator(mode="wrap")(check_ancillary)
+    omit_advanced_when_none = omit_none_keys("advanced", "ancillary")
 
 
 class SavingsBreakdown(BaseModel):
@@ -261,4 +265,7 @@ class SimulationResult(BaseModel):
     effective_input: SimulationRequest | None = None
     # optimal-dispatch hook: set only when strategy C was computed
     optimal_dispatch: OptimalDispatchInfo | None = None
-    omit_advanced_when_none = omit_none_keys("advanced_used", "effective_input", "optimal_dispatch")
+    ancillary: AncillaryResult | None = None  # ancillary hook: set only with request.ancillary
+    omit_advanced_when_none = omit_none_keys(
+        "advanced_used", "effective_input", "optimal_dispatch", "ancillary"
+    )
