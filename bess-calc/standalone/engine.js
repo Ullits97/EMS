@@ -361,7 +361,8 @@
       for (let i = 1; i < soh.length; i++) if (soh[i] <= EOL_SOH + 1e-12) return i;
       return null;
     }
-    function cycles(dischargeKwh, bat) {
+    function cycles(dischargeKwh, bat, extra) {
+      if (extra) dischargeKwh += extra; // ancillary: activated energy adds wear
       const usable = bat.socMax - bat.socMin;
       return usable <= 0 ? 0 : Math.max(dischargeKwh / bat.eff, 0) / usable;
     }
@@ -408,6 +409,7 @@
         calendarRate: req.battery.calendar_degradation_pct_yr / 100,
         cycleLife: req.battery.cycle_life,
         battery: (soh) => new Battery(req.battery, soh),
+        anc: req.ancillary ? ancPlan(req) : null, // ancillary: reservation (ancillary_sim.py)
       };
     }
 
@@ -438,8 +440,10 @@
               }
             }
             const bat = life.battery(soh);
-            const run = runYear(life.pv, life.load, shared.prices, plan, bat, shared.base);
-            entry = { run, efc: cycles(run.discharge, bat) };
+            const run = life.anc
+              ? runYearReserved(life.pv, life.load, shared.prices, plan, bat, shared.base, life.anc)
+              : runYear(life.pv, life.load, shared.prices, plan, bat, shared.base);
+            entry = { run, efc: cycles(run.discharge, bat, life.anc && life.anc.extraDischarge) };
             runs.set(key, entry);
           }
           years[name].push({ ...entry.run });
@@ -494,7 +498,7 @@
 
     // Rolling-horizon DP (MPC): one backward pass per daily problem; the targets of
     // problem r are executed until problem r+1 starts (rolling_targets/solve_batched).
-    function rollingTargets(buy, sell, pvFc, loadFc, bat, extraDays) {
+    function rollingTargets(buy, sell, pvFc, loadFc, bat, extraDays, lim) {
       const nd = dayStarts.length;
       const decisions = decisionPoints();
       const dayEnds = dayBounds.slice(1);
@@ -515,10 +519,11 @@
       const invDE = 1 / dE;
       const y = new Float64Array(K);
       for (let k = 0; k < K; k++) y[k] = socMin + dE * k;
-      const eta = bat.eff, P = bat.powerStep, Pd = bat.powerStep, hi = eta * P;
+      const eta = bat.eff;
+      let P = bat.powerStep, Pd = bat.powerStep, hi = eta * P;
       const wear = OPT.wear_cost_dkk_kwh, q = OPT.terminal_value_quantile;
       const yDis = new Float64Array(n), yPv = new Float64Array(n), yGrid = new Float64Array(n);
-      let V = new Float64Array(K), Vn = new Float64Array(K);
+      let V = new Float64Array(K), Vn = new Float64Array(K), Vp = new Float64Array(K);
       const interp = (pos) => {
         let u = (pos - socMin) * invDE;
         if (u < 0) u = 0; else if (u > K - 1) u = K - 1;
@@ -535,6 +540,16 @@
         for (let k = 0; k < K; k++) V[k] = -tv * (y[k] - socMin);
         for (let t = e - 1; t >= a; t--) {
           const b = buy[t], rr = res[t], su = sur[t];
+          if (lim) { // ancillary: per-step caps, penalised SoC window after the step
+            P = lim.charge[t]; Pd = lim.discharge[t]; hi = eta * P;
+            const wl = lim.lo[t], wh = lim.hi[t];
+            for (let k = 0; k < K; k++) {
+              let pen = Math.max(wl - y[k], 0);
+              pen += Math.max(y[k] - wh, 0);
+              Vp[k] = V[k] + WINDOW_PENALTY * pen;
+            }
+            const t2 = V; V = Vp; Vp = t2;
+          }
           const sl = Math.min(sell[t], b);
           const sigG = b / eta, sigPv = sl / eta, sigD = (b - wear) * eta;
           // Targets: argmin of sigma*y + V(y); ties -> least activity.
@@ -575,8 +590,9 @@
     }
 
     // settle_year: execute the target policy against actual PV/load with the Battery.
-    function settleYear(pv, load, prices, tg, bat, baseline) {
-      const P = bat.powerStep, Pd = bat.powerStep, eff = bat.eff, hi = eff * P;
+    function settleYear(pv, load, prices, tg, bat, baseline, lim) {
+      const eff = bat.eff;
+      let P = bat.powerStep, Pd = bat.powerStep, hi = eff * P;
       const buy = prices.buy;
       const book = yearBook(bat, prices);
       for (let t = 0; t < n; t++) {
@@ -584,13 +600,20 @@
         const diff = p - lo;
         const pvs = diff > 0 ? diff : 0, res = diff > 0 ? 0 : -diff;
         const s = bat.soc;
-        let dd = tg.yDis[t] - s;
+        let yD = tg.yDis[t], yP = tg.yPv[t], yG = tg.yGrid[t];
+        if (lim) { // ancillary: targets inside the reserved window, per-step caps
+          P = lim.charge[t]; Pd = lim.discharge[t]; hi = eff * P;
+          yD = Math.max(yD, lim.lo[t]);
+          yP = Math.min(yP, lim.hi[t]);
+          yG = Math.min(Math.max(yG, lim.lo[t]), lim.hi[t]);
+        }
+        let dd = yD - s;
         const low = -Math.min(Pd, res) / eff;
         dd = dd > 0 ? 0 : Math.max(dd, low);
         const a2 = eff * Math.min(pvs, P);
-        let dp = tg.yPv[t] - s;
+        let dp = yP - s;
         dp = dp < 0 ? 0 : Math.min(dp, a2);
-        let dg = tg.yGrid[t] - s;
+        let dg = yG - s;
         dg = (dg < a2 ? a2 : Math.min(dg, hi)) - a2;
         let dc = dp + dg;
         if (dd < -EPS && dc > EPS) {
@@ -600,11 +623,11 @@
         if (dc > EPS) {
           const want = dc / eff;
           const wantPv = Math.min(pvs, want);
-          if (wantPv > 0) cPv = bat.charge(wantPv, true);
+          if (wantPv > 0) cPv = bat.charge(wantPv, true, P);
           const wantG = want - wantPv;
           if (wantG > EPS) cG = bat.charge(wantG, false, P - cPv);
         } else if (dd < -EPS && res > 0) {
-          [d, frac] = bat.discharge(Math.min(-dd * eff, res));
+          [d, frac] = bat.discharge(Math.min(-dd * eff, res, Pd));
         }
         if (d > res + tol) throw new EnergyBalanceError("Battery export to the grid");
         book.step(t, p, lo, pvs, res, cPv, cG, d, frac);
@@ -639,8 +662,9 @@
       const solve = (k, soh) => {
         const shared = life.year(k);
         const bat = life.battery(soh);
-        const tg = rollingTargets(shared.prices.buy, shared.prices.sell, pvFc, loadFc, bat, 0);
-        return settleYear(life.pv, life.load, shared.prices, tg, bat, shared.base);
+        const lim = life.anc ? ancLimits(life.anc, bat) : null;
+        const tg = rollingTargets(shared.prices.buy, shared.prices.sell, pvFc, loadFc, bat, 0, lim);
+        return settleYear(life.pv, life.load, shared.prices, tg, bat, shared.base, lim);
       };
       const years = req.battery.lifetime_years;
       const exact = exactYears(life, years);
@@ -667,9 +691,350 @@
           for (const key of KEYS) run[key] = a[key] + w * (b[key] - a[key]);
         }
         out.push(run);
-        agingAdvance(aging, cycles(run.discharge, life.battery(soh)), life.calendarRate, life.cycleLife);
+        agingAdvance(aging, cycles(run.discharge, life.battery(soh), life.anc && life.anc.extraDischarge),
+          life.calendarRate, life.cycleLife);
       }
       return { years: out, exactYears: exact.map((k) => k + 1), aging };
+    }
+
+
+    // ---- ancillary.py + ancillary_sim.py (systemydelser via an aggregator) ------------
+    const ANC = manifest.ancillary;
+    const WINDOW_PENALTY = 100.0;
+    const floorTenth = (v) => Math.floor(v * 10 + 1e-9) / 10;
+    function ancMaxKw(m, chargeKw, dischargeKw, usable, eff) {
+      const limits = [];
+      if (m.power_up_factor > 0) limits.push(dischargeKw / m.power_up_factor);
+      if (m.power_down_factor > 0) limits.push(chargeKw / m.power_down_factor);
+      const perKw = m.energy_up_hours / eff + m.energy_down_hours * eff;
+      if (perKw > 0) limits.push(usable / perKw);
+      return limits.length ? Math.min(...limits) : 0;
+    }
+
+    function ancPlan(req) {
+      const spec = req.ancillary, bat = req.battery;
+      const m = ANC.markets[spec.market];
+      const eff = Math.sqrt(bat.roundtrip_efficiency);
+      const cap = ancMaxKw(m, bat.power_kw, bat.power_kw, bat.capacity_kwh * bat.depth_of_discharge, eff);
+      let c, source;
+      if (spec.reserved_kw === null) {
+        c = floorTenth(Math.min(Math.min(bat.power_kw, bat.power_kw) * ANC.default_power_share, cap));
+        source = "default";
+      } else if (spec.reserved_kw > cap + 1e-9) {
+        c = floorTenth(cap);
+        source = "clamped";
+      } else {
+        c = spec.reserved_kw;
+        source = "requested";
+      }
+      const mask = new Uint8Array(n);
+      let count = 0;
+      for (let t = 0; t < n; t++) {
+        const h = hour[t], wd = cols.weekday[t];
+        const inHours = spec.start_hour < spec.end_hour
+          ? h >= spec.start_hour && h < spec.end_hour
+          : h >= spec.start_hour || h < spec.end_hour;
+        const inDays = spec.days === "weekdays" ? wd < 5 : spec.days === "weekends" ? wd >= 5 : true;
+        if (inHours && inDays) { mask[t] = 1; count += 1; }
+      }
+      const wmask = new Uint8Array(n);
+      for (let t = 0; t < n; t++) wmask[t] = mask[t] || (t + 1 < n && mask[t + 1]) ? 1 : 0;
+      const up = c * m.activation_up * 0.25, down = c * m.activation_down * 0.25;
+      return {
+        spec, market: m, eff, mask, wmask, count, limits: new Map(),
+        res: {
+          reservedKw: c, source, powerUp: c * m.power_up_factor, powerDown: c * m.power_down_factor,
+          energyUp: c * m.energy_up_hours, energyDown: c * m.energy_down_hours,
+        },
+        activationUp: up, activationDown: down,
+        extraDischarge: up * count + (down * count) * bat.roundtrip_efficiency,
+      };
+    }
+
+    function ancLimits(plan, bat) {
+      const key = [bat.socMin, bat.socMax, bat.powerStep].join("|");
+      let lim = plan.limits.get(key);
+      if (lim) return lim;
+      const r = plan.res, eff = bat.eff, usable = bat.socMax - bat.socMin;
+      const floor = Math.min(r.energyUp / eff, usable);
+      const margin = Math.min(r.energyDown * eff, usable - floor);
+      const ps = bat.powerStep;
+      const cRes = Math.max(ps - r.powerDown * 0.25, 0), dRes = Math.max(ps - r.powerUp * 0.25, 0);
+      lim = {
+        charge: new Float64Array(n), discharge: new Float64Array(n),
+        lo: new Float64Array(n), hi: new Float64Array(n),
+      };
+      for (let t = 0; t < n; t++) {
+        lim.charge[t] = plan.mask[t] ? cRes : ps;
+        lim.discharge[t] = plan.mask[t] ? dRes : ps;
+        lim.lo[t] = plan.wmask[t] ? bat.socMin + floor : bat.socMin;
+        lim.hi[t] = plan.wmask[t] ? bat.socMax - margin : bat.socMax;
+      }
+      plan.limits.set(key, lim);
+      return lim;
+    }
+
+    // ReservationPlan.dispatch: A/B′ rules with per-slot caps and SoC window.
+    function runYearReserved(pv, load, prices, plan, bat, baseline, anc) {
+      const lim = ancLimits(anc, bat);
+      const { pvOk, gridOk, disOk, budgets, reserve, target } = plan;
+      const eff = bat.eff, socMin = bat.socMin;
+      const book = yearBook(bat, prices);
+      let soc = bat.soc, spv = bat.storedPv, sgr = bat.storedGrid;
+      let dayI = -1, nextDayAt = 0, gb = 0;
+      for (let t = 0; t < n; t++) {
+        if (t === nextDayAt) {
+          dayI += 1;
+          gb = budgets[dayI];
+          nextDayAt = dayI + 1 < dayStarts.length ? dayStarts[dayI + 1] : n + 1;
+        }
+        const lo = load[t], p = pv[t];
+        const diff = p - lo;
+        let pvs, res;
+        if (diff > 0) { pvs = diff; res = 0; } else { pvs = 0; res = -diff; }
+        const wl = lim.lo[t], wh = lim.hi[t], ps = lim.charge[t];
+        let cPv = 0, cG = 0, d = 0, pvFrac = 0;
+        if (pvs > 0 && pvOk[t]) {
+          let drawn = Math.min(pvs, ps);
+          const headroom = (wh - soc) / eff;
+          if (headroom < drawn) drawn = headroom;
+          if (drawn > 0) { const stored = drawn * eff; soc += stored; spv += stored; cPv = drawn; }
+        }
+        let want = 0;
+        if (gb > 0 && gridOk[t]) {
+          want = (target[t] - (soc - socMin)) / eff;
+          if (gb < want) want = gb;
+        }
+        const need = (wl - soc) / eff; // top up to the reservoir floor
+        if (need > want) want = need;
+        if (want > 0) {
+          const drawn = Math.min(want, ps - cPv, (wh - soc) / eff);
+          if (drawn > 0) {
+            const stored = drawn * eff;
+            soc += stored; sgr += stored; cG = drawn;
+            if (gb > 0) { gb -= drawn; if (gb < 0) gb = 0; }
+          }
+        }
+        if (!(cPv > 0 || cG > 0) && res > 0 && disOk[t]) {
+          const usable = soc - socMin;
+          let keep = wl - socMin;
+          if (reserve[t] > keep) keep = reserve[t];
+          let delivered = Math.min(res, lim.discharge[t]);
+          const spare = (usable - keep) * eff;
+          if (spare < delivered) delivered = spare;
+          if (delivered > 0) {
+            const drawn = delivered / eff;
+            const frac = spv / usable;
+            soc -= drawn;
+            spv -= drawn * frac;
+            sgr -= drawn * (1 - frac);
+            if (spv < 0) spv = 0;
+            if (sgr < 0) sgr = 0;
+            d = delivered; pvFrac = frac;
+          }
+        }
+        bat.soc = soc; bat.storedPv = spv; bat.storedGrid = sgr;
+        book.step(t, p, lo, pvs, res, cPv, cG, d, pvFrac);
+      }
+      return book.finish(baseline);
+    }
+
+    function ancActivationCost(anc, life, prices) {
+      if (anc.count === 0) return 0;
+      let meterSum = 0, buySum = 0;
+      for (let t = 0; t < n; t++) {
+        if (!anc.mask[t]) continue;
+        meterSum += (life.load[t] - life.pv[t]) > 0 ? prices.buy[t] : prices.sell[t];
+        buySum += prices.buy[t];
+      }
+      const avgBuy = buySum / anc.count;
+      const up = anc.activationUp * anc.count, down = anc.activationDown * anc.count;
+      const eff = anc.eff;
+      const drift = up / eff - down * eff;
+      const driftCost = drift > 0 ? drift / eff * avgBuy : drift * eff * avgBuy;
+      return (anc.activationDown - anc.activationUp) * meterSum + driftCost;
+    }
+
+    const ANC_DATASETS = {
+      fcr_dk1: "FcrDK1", fcr_d_up_dk2: "FcrNdDK2", fcr_d_down_dk2: "FcrNdDK2", fcr_n_dk2: "FcrNdDK2",
+    };
+    function ancHoursDa(spec) {
+      const pad = (h) => String(h).padStart(2, "0");
+      const hours = spec.start_hour === 0 && spec.end_hour === 24
+        ? "hele døgnet" : `kl. ${pad(spec.start_hour)}–${pad(spec.end_hour % 24)}`;
+      const days = { all: "alle dage", weekdays: "på hverdage", weekends: "i weekenden" }[spec.days];
+      return `${hours} ${days}`;
+    }
+    function ancAssumptions(anc, block, bat) {
+      const r = anc.res, m = anc.market, spec = anc.spec;
+      const fee = spec.fixed_fee_dkk_yr > 0
+        ? ` og tager et fast gebyr på ${fmtNumber(spec.fixed_fee_dkk_yr)} kr./år` : "";
+      const lines = [
+        `Systemydelser: ${m.label_da} via en aggregator, der samler mange batterier og byder ` +
+          `dem ind hos Energinet (mindste bud ${fmtNumber(m.min_bid_mw, 1)} MW — en husstand ` +
+          `kan ikke byde selv). ${fmtNumber(r.reservedKw, 1)} kW reserveret ` +
+          `${ancHoursDa(spec)} (${fmtNumber(block.reserved_hours_per_year)} timer/år); ` +
+          `aggregatoren beholder ${fmtPercent(spec.aggregator_share * 100)} af betalingen${fee}.`,
+        "Systemydelser — reservation: i de reserverede timer må husstandens styring kun lade med " +
+          `${fmtNumber(Math.max(bat.power_kw - r.powerDown, 0), 1)} kW og aflade med ` +
+          `${fmtNumber(Math.max(bat.power_kw - r.powerUp, 0), 1)} kW, og batteriet holder ` +
+          `${fmtNumber(r.energyUp, 1)} kWh klar til op-regulering og ` +
+          `${fmtNumber(r.energyDown, 1)} kWh fri plads til ned-regulering (Energinets ` +
+          "krav til effekt og energi, inkl. LER-tillæg). Falder batteriet under det, lades der " +
+          "op fra nettet. Hovedtallene er uden systemydelser; afsnittet om systemydelser sammenligner " +
+          "hver styring med og uden reservationen.",
+        "Systemydelser — pris: historiske timepriser for kapacitet i " +
+          `${ANC.reference_year} (Energi Data Service, ` +
+          `${ANC_DATASETS[m.price_column] || m.price_column}), gennemsnit ` +
+          `${fmtNumber(block.capacity_price_avg_dkk_mw_h)} kr./MW/time i de reserverede timer, ` +
+          `skaleret med ${fmtNumber(block.year1_price_scale, 2)} til prisniveauet i 2026. ` +
+          `Antagelse, ikke en prognose: prisen falder derefter ${fmtPercent(ANC.annual_decline * 100)} ` +
+          `om året mod ${fmtPercent(ANC.floor_share * 100)} af 2026-niveauet, fordi flere batterier ` +
+          "byder ind; priserne er allerede faldet kraftigt siden 2024.",
+        "Systemydelser — aktiveret energi: forventet " +
+          `${fmtPercent(m.activation_up * 100, 2)} op og ${fmtPercent(m.activation_down * 100, 2)} ` +
+          "ned af den reserverede effekt (Energinets belastningsfaktor 2025), ca. " +
+          `${fmtNumber(block.activation_kwh_up_per_year)} kWh op og ` +
+          `${fmtNumber(block.activation_kwh_down_per_year)} kWh ned om året. Energien går ` +
+          "gennem husstandens måler og er værdisat til husstandens egne priser inkl. afgifter " +
+          "(forsigtigt skøn); tab og ekstra slid på batteriet er medregnet.",
+        "Systemydelser — skat og aftale: indtægten kan være skattepligtig, og skat er ikke " +
+          "fratrukket. Vilkår (andel, gebyr, binding) varierer mellem aggregatorer; tjek aftalen.",
+      ];
+      if (r.source === "clamped") {
+        lines.push(
+          `Systemydelser: ønsket ${fmtNumber(spec.reserved_kw || 0, 1)} kW er begrænset til ` +
+            `${fmtNumber(r.reservedKw, 1)} kW (batteriets effekt og energi).`,
+        );
+      }
+      return lines;
+    }
+
+    // run_ancillary_simulation: base (no reservation) vs. core (reserved) + the block.
+    function runAncillary(req, options) {
+      const plain = { ...req };
+      delete plain.ancillary;
+      const base = runCore(plain, options);
+      const core = runCore(req, options);
+      const life = core.life, anc = life.anc, spec = anc.spec, r = anc.res, m = anc.market;
+      const result = base.result; // headline: the battery alone
+      const deg = (st, key) => (st.degradation ? st.degradation[key] : null);
+      const horizon = req.battery.lifetime_years, rate = req.scenario.discount_rate;
+      const priceCol = cols["anc_" + m.price_column];
+      const mw = r.reservedKw / 1000;
+      let grossRef = 0, priceSum = 0;
+      for (let t = 0; t < n; t++) {
+        if (!anc.mask[t]) continue;
+        grossRef += priceCol[t] * (mw * 0.25);
+        priceSum += priceCol[t];
+      }
+      const avg = ANC.yearly_average[m.price_column] || {};
+      const ref = avg[String(manifest.reference_year)], cur = avg[String(startYear)];
+      const scale = !ref || cur === undefined || cur === null || ref <= 0 ? 1.0 : cur / ref;
+      const factors = [];
+      let g = 1.0;
+      for (let k = 0; k < horizon; k++) {
+        factors.push(scale * (ANC.floor_share + (1 - ANC.floor_share) * g));
+        g = g * (1 - ANC.annual_decline);
+      }
+      const revenue = factors.map((f) => grossRef * f * (1 - spec.aggregator_share) - spec.fixed_fee_dkk_yr);
+      const activation = [];
+      for (let k = 0; k < horizon; k++) activation.push(ancActivationCost(anc, life, life.year(k).prices));
+      const net = revenue.map((v, k) => v - activation[k]);
+      const netAvg = sum(net) / horizon;
+      let ancNpv = 0;
+      net.forEach((v, k) => { ancNpv += v / Math.pow(1 + rate, k + 1); });
+      const effects = {};
+      for (const [name, withS] of Object.entries(core.result.strategies)) {
+        const without = base.result.strategies[name];
+        if (without === undefined) continue;
+        const w1 = without.year1.savings_total_dkk, r1 = withS.year1.savings_total_dkk;
+        const wa = without.lifetime.savings_total_dkk / horizon;
+        const ra = withS.lifetime.savings_total_dkk / horizon;
+        const totalAvg = ra + netAvg;
+        effects[name] = {
+          savings_without_dkk_year1: w1,
+          savings_with_dkk_year1: r1,
+          lost_value_dkk_year1: w1 - r1,
+          savings_without_dkk_avg: wa,
+          savings_with_dkk_avg: ra,
+          lost_value_dkk_avg: wa - ra,
+          net_gain_dkk_year1: net[0] - (w1 - r1),
+          net_gain_dkk_avg: netAvg - (wa - ra),
+          total_with_ancillary_dkk_avg: totalAvg,
+          payback_years_with_ancillary: payback(req.battery.price_dkk_installed, totalAvg, horizon),
+          npv_dkk_with_ancillary: withS.npv_dkk + ancNpv,
+          equivalent_full_cycles_avg_without: deg(without, "equivalent_full_cycles_avg"),
+          equivalent_full_cycles_avg_with: deg(withS, "equivalent_full_cycles_avg"),
+          soh_end_of_life_pct_without: deg(without, "soh_end_of_life_pct"),
+          soh_end_of_life_pct_with: deg(withS, "soh_end_of_life_pct"),
+        };
+      }
+      const block = {
+        market: spec.market,
+        label_da: m.label_da,
+        direction: m.direction,
+        reserved_kw: r.reservedKw,
+        reserved_kw_source: r.source,
+        power_up_kw: r.powerUp,
+        power_down_kw: r.powerDown,
+        reservoir_up_kwh: r.energyUp,
+        reservoir_down_kwh: r.energyDown,
+        reserved_hours_per_year: anc.count * 0.25,
+        min_bid_mw: m.min_bid_mw,
+        aggregator_share: spec.aggregator_share,
+        fixed_fee_dkk_yr: spec.fixed_fee_dkk_yr,
+        capacity_price_avg_dkk_mw_h: anc.count ? priceSum / anc.count : 0,
+        year1_price_scale: scale,
+        price_factor_by_year: factors,
+        revenue_gross_dkk_year1: grossRef * factors[0],
+        revenue_net_dkk_year1: revenue[0],
+        revenue_net_dkk_avg: sum(revenue) / horizon,
+        revenue_net_dkk_by_year: revenue,
+        activation_kwh_up_per_year: anc.activationUp * anc.count,
+        activation_kwh_down_per_year: anc.activationDown * anc.count,
+        activation_cost_dkk_year1: activation[0],
+        activation_cost_dkk_avg: sum(activation) / horizon,
+        ancillary_net_dkk_year1: net[0],
+        ancillary_net_dkk_avg: netAvg,
+        strategies: effects,
+      };
+      result.assumptions = result.assumptions.concat(ancAssumptions(anc, block, req.battery));
+      result.input_echo = req;
+      result.ancillary = block;
+      return result;
+    }
+
+    // check_ancillary (request-level validation of AncillarySpec).
+    function ancValidate(req, errors) {
+      const spec = req.ancillary;
+      const loc = ["body", "request", "ancillary"];
+      const m = ANC.markets[spec.market];
+      if (m === undefined) return;
+      const err = (msg) => errors.push({ loc, msg });
+      if (!m.available) {
+        err(`Value error, ancillary.market: ${spec.market} is not available to households (${m.reason_da})`);
+        return;
+      }
+      if (m.price_area !== req.site.price_area) {
+        err(`Value error, ancillary.market: ${spec.market} is only offered in ${m.price_area}`);
+        return;
+      }
+      if (spec.start_hour === spec.end_hour) {
+        err("Value error, ancillary: start_hour and end_hour give an empty window");
+        return;
+      }
+      const b = req.battery;
+      const eff = Math.sqrt(b.roundtrip_efficiency);
+      const cap = ancMaxKw(m, b.power_kw, b.power_kw, b.capacity_kwh * b.depth_of_discharge, eff);
+      if (spec.reserved_kw !== null && spec.reserved_kw > cap + 1e-9) {
+        err(`Value error, ancillary.reserved_kw: at most ${floorTenth(cap).toFixed(1)} kW for this battery`);
+        return;
+      }
+      const dflt = floorTenth(Math.min(b.power_kw * ANC.default_power_share, cap));
+      if ((spec.reserved_kw !== null ? spec.reserved_kw : dflt) < 0.1) {
+        err("Value error, ancillary: the battery is too small to reserve at least 0.1 kW");
+      }
     }
 
     // ---- economics.py ----------------------------------------------------------------
@@ -959,12 +1324,42 @@
         }
         scenario.optimal_dispatch = sc.optimal_dispatch;
       }
-      return { errors, req: { battery, pv, consumption, site, scenario } };
+      const out = { battery, pv, consumption, site, scenario };
+      // Optional ancillary block (AncillarySpec, extra keys forbidden); omitted when unset.
+      if (r.ancillary != null) {
+        const a = r.ancillary, ap = ["body", "request", "ancillary"];
+        if (typeof a !== "object") {
+          errors.push({ loc: ap, msg: "Input should be a valid dictionary" });
+        } else {
+          const allowed = ["market", "reserved_kw", "aggregator_share", "fixed_fee_dkk_yr",
+            "start_hour", "end_hour", "days"];
+          for (const key of Object.keys(a)) {
+            if (!allowed.includes(key)) errors.push({ loc: [...ap, key], msg: "Extra inputs are not permitted" });
+          }
+          const isInt = (v) => Number.isInteger(v);
+          out.ancillary = {
+            market: oneOf(a, "market", ap, Object.keys(ANC.markets)),
+            reserved_kw: a.reserved_kw == null ? null : num(a, "reserved_kw", ap, (v) => v > 0 && v <= 50),
+            aggregator_share: num(a, "aggregator_share", ap, (v) => v >= 0 && v < 1, 0.25),
+            fixed_fee_dkk_yr: num(a, "fixed_fee_dkk_yr", ap, (v) => v >= 0 && v <= 20000, 0),
+            start_hour: num(a, "start_hour", ap, (v) => isInt(v) && v >= 0 && v <= 23, 0),
+            end_hour: num(a, "end_hour", ap, (v) => isInt(v) && v >= 1 && v <= 24, 24),
+            days: oneOf(a, "days", ap, ["all", "weekdays", "weekends"], "all"),
+          };
+          if (!errors.length) ancValidate(out, errors);
+        }
+      }
+      return { errors, req: out };
     }
 
     // `options.optimal === false` skips strategy C even when it is wanted (the demo
     // shim renders A/B′ first and adds C in a second pass; see shim.js).
     function runSimulation(req, options) {
+      if (req.ancillary) return runAncillary(req, options);
+      return runCore(req, options).result;
+    }
+
+    function runCore(req, options) {
       const life = lifetimeInputs(req);
       const { years, noPvYears, aging } = simulateLifetime(req, life);
       const a = years.self_consumption, b = years.price_optimized;
@@ -1006,7 +1401,7 @@
           elafgiftForYear(req.scenario.tax_scenario, startYear + i)),
       };
       if (optimalInfo !== null) result.optimal_dispatch = optimalInfo;
-      return result;
+      return { result, life };
     }
 
     return {

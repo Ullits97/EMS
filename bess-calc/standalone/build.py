@@ -38,6 +38,9 @@ from besscalc.optimal_lifetime import load_optimal_config
 from besscalc.pv_ownership import EXISTING_PV_ASSUMPTION_DA
 from besscalc.simulate import _day_start_indices, make_strategies
 
+from besscalc.ancillary import load_ancillary_config  # ancillary hook
+from besscalc.ancillary_sim import load_ancillary_meta, load_capacity_prices
+
 ORIENTATIONS = ("S", "SE_SW", "E_W")
 PROFILES = ("base", "base_ev", "base_hp", "base_ev_hp")
 STATIC_FILES = ("index.html", "engine.js", "shim.js")
@@ -70,6 +73,7 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
         # Strategy C's seeded PV forecast error, shipped as data so both engines
         # use the identical noise (no RNG port needed).
         "pv_forecast_factor": pv_forecast_factor(len(idx), optimal_cfg),
+        **_ancillary_columns(idx),  # ancillary hook
     }
     n = len(idx)
     for name, values in cols.items():
@@ -120,6 +124,7 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
         "optimal_config": dataclasses.asdict(optimal_cfg),
         "meta": data.load_reference_meta(),
         "tenant": _tenant_catalog(tenant_id),
+        "ancillary": _ancillary_manifest(),  # ancillary hook
     }
     (out / "reference.json").write_text(
         json.dumps(manifest, ensure_ascii=False, default=str), encoding="utf-8"
@@ -127,6 +132,34 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
     packed = {"encoding": "base64-float64le", "data": base64.b64encode(blob).decode("ascii")}
     (out / "reference-data.json").write_text(json.dumps(packed), encoding="utf-8")
     return manifest
+
+
+def _ancillary_columns(idx) -> dict:
+    """Weekday + capacity prices of the markets open to households (ancillary.py)."""
+    cfg = load_ancillary_config()
+    cols = {"weekday": np.asarray(idx.weekday, dtype=float)}
+    for market in cfg.markets.values():
+        if market.available:
+            cols[f"anc_{market.price_column}"] = load_capacity_prices(market.price_column)
+    return cols
+
+
+def _ancillary_manifest() -> dict:
+    cfg = load_ancillary_config()
+    meta = load_ancillary_meta()
+    averages = meta.get("yearly_average_dkk_mw_h", {})
+    return {
+        "default_power_share": cfg.default_power_share,
+        "annual_decline": cfg.annual_decline,
+        "floor_share": cfg.floor_share,
+        "markets": {key: dataclasses.asdict(m) for key, m in cfg.markets.items()},
+        "reference_year": meta.get("reference_year", ""),
+        "yearly_average": {
+            m.price_column: averages.get(m.price_column, {})
+            for m in cfg.markets.values()
+            if m.available
+        },
+    }
 
 
 def _energinet_years(cfg: dict) -> list:
