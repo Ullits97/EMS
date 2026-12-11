@@ -16,6 +16,8 @@ from api import installer  # noqa: E402
 from api import timeseries as ts_api  # noqa: E402
 from api.main import app  # noqa: E402
 from api.simcache import get_cache  # noqa: E402
+from besscalc import timeseries_store  # noqa: E402
+from besscalc.reuse import clear_lifetime_cache  # noqa: E402
 
 client = TestClient(app)
 PATH = "/api/v1/simulate/timeseries"
@@ -143,7 +145,12 @@ def test_advanced_requires_installer_token(monkeypatch):
 
 
 def test_simulate_then_timeseries_reuses_traces(monkeypatch):
+    # Cold caches: earlier tests may have served this physics from the
+    # lifetime cache (then /simulate runs no dispatch and stores no trace,
+    # and the endpoint falls back to dispatching year 1 itself).
     get_cache().clear()
+    clear_lifetime_cache()
+    timeseries_store.clear()
     assert client.post("/api/v1/simulate", json=BODY).status_code == 200
 
     def boom(*a, **kw):

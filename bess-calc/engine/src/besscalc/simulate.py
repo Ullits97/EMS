@@ -46,6 +46,7 @@ from .components.consumption import consumption_series
 from .components.pv import pv_generation
 from .data import STEP_HOURS, data_dir, load_defaults, load_spot
 from .degradation import AgingPath, equivalent_full_cycles
+from .timeseries_store import remember_year1  # operation-chart hook
 from .dispatch import DispatchStrategy, PriceOptimizedStrategy, SelfConsumptionStrategy
 from .engine_options import (  # advanced-mode hook
     NO_OPTIONS,
@@ -56,7 +57,6 @@ from .engine_options import (  # advanced-mode hook
 from .models import ConsumptionSpec, PVSpec, SimulationRequest, SiteSpec
 from .prices import PriceSet, build_prices, elafgift_for_year, energinet_flat, vat_factor
 from .reuse import YearReuse, clear_lifetime_cache  # faster-sizing hook
-from .timeseries_store import remember_year1  # operation-chart hook
 
 
 class EnergyBalanceError(RuntimeError):
