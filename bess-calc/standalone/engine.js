@@ -686,9 +686,9 @@
       return [Boolean(flag), "requested"];
     }
 
-    function exactYears(life, years) {
+    function exactYears(life, years, sampling = OPT.lifetime_sampling) {
       const out = [];
-      if (!OPT.lifetime_sampling) { for (let k = 0; k < years; k++) out.push(k); return out; }
+      if (!sampling) { for (let k = 0; k < years; k++) out.push(k); return out; }
       const keys = Array.from({ length: years }, (_, k) => life.regimeKey(k));
       let k = 0;
       while (k < years) {
@@ -738,6 +738,155 @@
         agingAdvance(aging, cycles(run.discharge, life.battery(soh)), life.calendarRate, life.cycleLife);
       }
       return { years: out, exactYears: exact.map((k) => k + 1), aging };
+    }
+
+    // ---- price_scenarios.py (low / middle / high intraday volatility) ------------------
+    const PS = manifest.price_scenarios;
+    function scaleIntraday(spot, factor) {
+      const out = new Float64Array(n);
+      for (let i = 0; i < dayStarts.length; i++) {
+        const lo = dayBounds[i], hi = dayBounds[i + 1];
+        let s = 0;
+        for (let t = lo; t < hi; t++) s += spot[t];
+        const mean = s / (hi - lo);
+        for (let t = lo; t < hi; t++) out[t] = mean + factor * (spot[t] - mean);
+      }
+      return out;
+    }
+    function sampledLifetime(years, exact, solve, cyclesOf, life) {
+      const aging = agingStart();
+      const solved = new Map();
+      const out = [];
+      for (let k = 0; k < years; k++) {
+        const soh = aging.soh[aging.soh.length - 1];
+        let run;
+        if (exact.includes(k)) {
+          if (!solved.has(k)) solved.set(k, solve(k, soh));
+          run = solved.get(k);
+        } else {
+          const lo = Math.max(...exact.filter((e) => e < k));
+          const hi = Math.min(...exact.filter((e) => e > k));
+          if (!solved.has(hi)) {
+            const projected = { soh: aging.soh.slice(), efc: aging.efc.slice(), calendarLoss: 0, cycleLoss: 0 };
+            for (let j = k; j < hi; j++) agingAdvance(projected, aging.efc[lo], life.calendarRate, life.cycleLife);
+            solved.set(hi, solve(hi, projected.soh[projected.soh.length - 1]));
+          }
+          const a = solved.get(lo), b = solved.get(hi), w = (k - lo) / (hi - lo);
+          run = { baseline: a.baseline + w * (b.baseline - a.baseline) };
+          for (const key of KEYS) run[key] = a[key] + w * (b[key] - a[key]);
+        }
+        out.push(run);
+        agingAdvance(aging, cyclesOf(run, soh), life.calendarRate, life.cycleLife);
+      }
+      return out;
+    }
+    // Strategies A and B′ over the lifetime on the volatility-scaled reference prices.
+    function simulateScenario(req, life, factor, exact) {
+      const vatF = vat;
+      const scaled = scaleIntraday(cols["spot_" + req.site.price_area], factor);
+      const tax = req.scenario.tax_scenario;
+      const y1 = buildPrices(scaled, req.site, tax, startYear);
+      const byDelta = new Map();
+      // dso-years: a later DSO tariff sheet is built for the sheet's year and
+      // shifted by the flat elafgift/Energinet change since then (as lifetimeInputs).
+      const dso = req.site.dso, rule = req.scenario.dso_tariff_rule;
+      const dsoY1 = dsoSheetYear(dso, startYear, rule);
+      const flat = (y) => elafgiftForYear(tax, y) + energinetForYear(y);
+      const sheetBase = new Map();
+      const yearOf = (k) => {
+        const sheet = dsoSheetYear(dso, startYear + k, rule);
+        let delta, key, base = y1;
+        if (sheet !== dsoY1) {
+          delta = (flat(startYear + k) - flat(sheet)) * vatF;
+          key = "dso|" + sheet + "|" + delta;
+          base = sheetBase.get(sheet);
+          if (base === undefined) {
+            base = buildPrices(scaled, req.site, tax, sheet, sheet);
+            sheetBase.set(sheet, base);
+          }
+        } else {
+          delta = key = life.regimeKey(k) * vatF;
+        }
+        let shared = byDelta.get(key);
+        if (shared === undefined) {
+          const y1 = base;
+          const prices = delta === 0 ? y1 : {
+            buy: y1.buy.map((v) => v + delta), sell: y1.sell, spotC: y1.spotC,
+            ttc: y1.ttc.map((v) => v + delta),
+          };
+          shared = { prices, base: baselineCost(life.pv, life.load, prices), planB: null };
+          byDelta.set(key, shared);
+        }
+        return shared;
+      };
+      const planA = planSelfConsumption();
+      const planB = makePriceOptimized(req.battery, req.site); // contract: fixed-price quantile
+      const cyclesOf = (run, soh) => cycles(run.discharge, life.battery(soh));
+      const years = req.battery.lifetime_years;
+      const a = sampledLifetime(years, exact, (k, soh) => {
+        const sh = yearOf(k);
+        return runYear(life.pv, life.load, sh.prices, planA, life.battery(soh), sh.base);
+      }, cyclesOf, life);
+      const b = sampledLifetime(years, exact, (k, soh) => {
+        const sh = yearOf(k);
+        if (sh.planB === null) sh.planB = planB(sh.prices.buy, life.pv, life.load);
+        return runYear(life.pv, life.load, sh.prices, sh.planB, life.battery(soh), sh.base);
+      }, cyclesOf, life);
+      return { a, b };
+    }
+    function scenarioFigures(years, req) {
+      const price = req.battery.price_dkk_installed, horizon = req.battery.lifetime_years;
+      const avg = total(aggregate(years)) / horizon;
+      return {
+        year1_savings_dkk: total(years[0]),
+        annual_savings_dkk_avg: avg,
+        npv_dkk: npv(price, years.map(total), req.scenario.discount_rate),
+        payback_years: payback(price, avg, horizon),
+      };
+    }
+    // scenario_exact_years: C's exact years plus the midpoint of every gap > MAX_GAP.
+    function scenarioExactYears(life, years) {
+      const exact = exactYears(life, years, PS.lifetime_sampling);
+      const out = exact.slice();
+      for (let i = 0; i + 1 < exact.length; i++) {
+        const lo = exact[i], hi = exact[i + 1];
+        if (hi - lo > PS.max_gap && !out.includes(Math.floor((lo + hi) / 2))) out.push(Math.floor((lo + hi) / 2));
+      }
+      return out.sort((a, b) => a - b);
+    }
+    function priceScenarios(req, life, aYears, bHeadline) {
+      const exact = scenarioExactYears(life, req.battery.lifetime_years);
+      const scenarios = PS.scenarios.map((sc) => {
+        let a = aYears, b = bHeadline;
+        if (sc.key !== "middle") {
+          const run = simulateScenario(req, life, sc.volatility_factor, exact);
+          a = run.a;
+          b = run.b.map((y, i) => blend(y, a[i], req.scenario.realism_factor));
+        }
+        return {
+          key: sc.key, label_da: sc.label_da, volatility_factor: sc.volatility_factor,
+          description_da: sc.description_da,
+          strategies: {
+            self_consumption: scenarioFigures(a, req),
+            price_optimized: scenarioFigures(b, req),
+          },
+        };
+      });
+      return {
+        basis_strategy: "price_optimized",
+        scenarios,
+        exact_years: exact.map((k) => k + 1),
+        note_da: PS.note_da,
+      };
+    }
+    function priceScenarioAssumption() {
+      const [low, , high] = PS.scenarios;
+      return "Prisscenarier (lav/middel/høj): middel er referenceårets priser. Lav og høj ganger " +
+        "hver kvarters afvigelse fra døgnets gennemsnitspris med " +
+        `${fmtNumber(low.volatility_factor, 2)} og ${fmtNumber(high.volatility_factor, 2)} ` +
+        "(døgnets gennemsnitspris er uændret). Faktorerne bygger på prisudsvingene i " +
+        "2021–2025; det er forudsætninger, ikke prognoser. Optimal styring (beta) " +
+        "indgår ikke i scenarierne.";
     }
 
     // ---- economics.py ----------------------------------------------------------------
@@ -1146,6 +1295,12 @@
         scenario.dso_tariff_rule = oneOf(sc, "dso_tariff_rule", scp,
           ["published_then_flat", "first_year_flat"]);
       }
+      if (sc.price_scenarios != null) { // price-scenarios hook: opt-in flag, echoed when set
+        if (typeof sc.price_scenarios !== "boolean") {
+          errors.push({ loc: [...scp, "price_scenarios"], msg: "Input should be a valid boolean" });
+        }
+        scenario.price_scenarios = sc.price_scenarios;
+      }
       const normalized = { battery, pv, consumption, site, scenario };
       CustomLoad.checkRequest(normalized, errors); // eloverblik hook
       return { errors, req: normalized };
@@ -1190,10 +1345,36 @@
 
     // `options.optimal === false` skips strategy C even when it is wanted (the demo
     // shim renders A/B′ first and adds C in a second pass; see shim.js).
+    // reuse.py's lifetime cache, one entry: the widget's follow-up request for the
+    // price scenarios repeats the same physics, so A/B′ (and C) are not re-simulated.
+    let lastRun = null;
+    function physicsKey(req) {
+      const { name, price_dkk_installed, ...battery } = req.battery;
+      const pv = req.pv && { kwp: req.pv.kwp, orientation: req.pv.orientation, tilt_deg: req.pv.tilt_deg };
+      // Every scenario field except the economic-only ones (reuse.ECONOMIC_ONLY_FIELDS),
+      // so e.g. dso_tariff_rule is part of the key.
+      const { realism_factor, discount_rate, optimal_dispatch, price_scenarios, ...scenario } =
+        req.scenario;
+      return JSON.stringify([battery, pv, req.consumption, req.site, scenario]);
+    }
+    function cachedRun(req) {
+      const key = physicsKey(req);
+      if (lastRun === null || lastRun.key !== key) {
+        const life = lifetimeInputs(req);
+        lastRun = { key, life, sim: simulateLifetime(req, life), opt: null };
+      }
+      return lastRun;
+    }
+
     function runSimulation(req, options) {
       CustomLoad.requireSeries(req); // eloverblik hook
-      const life = lifetimeInputs(req);
-      const { years, noPvYears, aging } = simulateLifetime(req, life);
+      const run = cachedRun(req);
+      const life = run.life;
+      const { years: cachedYears, noPvYears, aging } = run.sim;
+      const years = {
+        self_consumption: cachedYears.self_consumption.map((y) => ({ ...y })),
+        price_optimized: cachedYears.price_optimized.map((y) => ({ ...y })),
+      };
       const a = years.self_consumption, b = years.price_optimized;
       const bHeadline = b.map((y, i) => blend(y, a[i], req.scenario.realism_factor));
       const strategies = {
@@ -1204,7 +1385,8 @@
       let extra = [], optimalInfo = null, optimalYear1 = null;
       const [want, reason] = wantsOptimal(req);
       if (want && !(options && options.optimal === false)) {
-        const opt = simulateOptimalLifetime(req, life);
+        if (run.opt === null) run.opt = simulateOptimalLifetime(req, life);
+        const opt = run.opt;
         optimalYear1 = opt.years[0]; // co2 hook
         const cHeadline = opt.years.map((y, i) => blend(y, a[i], OPT.realism_factor));
         strategies.optimal = economics("optimal", cHeadline, opt.years, req, opt.aging);
@@ -1239,6 +1421,10 @@
       if (strategies.optimal) co2Runs.optimal = optimalYear1;
       const co2 = co2Summary(req, life, co2Runs);
       if (co2 !== null) result.co2 = co2;
+      if (req.scenario.price_scenarios === true) { // price-scenarios hook (opt-in)
+        result.price_scenarios = priceScenarios(req, life, a, bHeadline);
+        result.assumptions.push(priceScenarioAssumption());
+      }
       return result;
     }
 

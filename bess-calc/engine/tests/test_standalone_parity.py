@@ -193,6 +193,34 @@ def _parity_cases() -> dict[str, SimulationRequest]:
     cases["custom_leap_hourly_with_pv_considering"] = golden_b.model_copy(
         update={"consumption": ConsumptionSpec(series_kwh=leap)}
     )
+    # Price scenarios (opt-in): low/high re-run A and B′ on volatility-scaled prices,
+    # sampled (4 exact years) over 15 years and exact over a short lifetime.
+    def _with_scenarios(request: SimulationRequest) -> SimulationRequest:
+        return request.model_copy(
+            update={"scenario": request.scenario.model_copy(update={"price_scenarios": True})}
+        )
+
+    cases["price_scenarios_golden_a"] = _with_scenarios(golden_a)
+    cases["price_scenarios_golden_b_priced_pv"] = _with_scenarios(_with_pv_price(golden_b, 54000.0))
+    cases["price_scenarios_short_life_post_2027"] = _with_scenarios(
+        golden_b.model_copy(
+            update={
+                "battery": golden_b.battery.model_copy(update={"lifetime_years": 3}),
+                "scenario": ScenarioConfig(tax_scenario="normalized_post_2027"),
+            }
+        )
+    )
+    # integration: price scenarios with the other opt-in inputs (contract terms,
+    # metered series, old DSO rule).
+    cases["price_scenarios_contract_fixed"] = _with_scenarios(
+        _site(golden_b, contract="fixed", fixed_price_dkk_kwh=0.9, sell_fee_dkk_kwh=0.02)
+    )
+    cases["price_scenarios_custom_series"] = _with_scenarios(
+        golden_b.model_copy(update={"consumption": ConsumptionSpec(series_kwh=synthetic_series())})
+    )
+    cases["price_scenarios_dso_first_year_flat"] = golden_b.model_copy(
+        update={"scenario": ScenarioConfig(dso_tariff_rule="first_year_flat", price_scenarios=True)}
+    )
     for i in range(N_RANDOM):
         rng = random.Random(SEED + i)
         request = random_request(rng)
@@ -208,6 +236,8 @@ def _parity_cases() -> dict[str, SimulationRequest]:
                 )
             }
         )
+        if i % 2 == 1:  # no extra rng draws: the random requests stay as before
+            request = _with_scenarios(request)
         cases[f"random_{i}"] = request
     return cases
 
@@ -307,6 +337,7 @@ INVALID = {
     "discount_one": (["scenario", "discount_rate"], 1.0),
     "tax_unknown": (["scenario", "tax_scenario"], "high"),
     "optimal_flag_not_bool": (["scenario", "optimal_dispatch"], "maybe"),
+    "price_scenarios_not_bool": (["scenario", "price_scenarios"], "maybe"),
     # eloverblik: custom load series
     "series_wrong_length": (["consumption", "series_kwh"], [0.5] * 8000),
     "series_too_long": (["consumption", "series_kwh"], [0.5] * 35137),

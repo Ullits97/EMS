@@ -51,6 +51,11 @@ from .dispatch.optimal import LABEL_DA as OPTIMAL_LABEL_DA  # optimal-dispatch h
 from .dispatch.optimal import NAME as OPTIMAL_NAME
 from .optimal_lifetime import load_optimal_config, simulate_optimal_lifetime, wants_optimal
 from .co2 import co2_summary  # co2 hook
+from .price_scenarios import (  # price-scenarios hook
+    build_price_scenarios,
+    price_scenario_assumption,
+    wants_price_scenarios,
+)
 
 
 def _breakdown(run: YearRun) -> SavingsBreakdown:
@@ -440,6 +445,11 @@ def run_simulation(
             decision_hour=cfg.decision_hour,
             exact_years=opt.exact_years,
         )
+    # price-scenarios hook: low/middle/high volatility (price_scenarios.py)
+    price_scenarios = None
+    if wants_price_scenarios(request, options):
+        price_scenarios = build_price_scenarios(request, a_years, b_headline)
+        extra_assumptions = extra_assumptions + [price_scenario_assumption()]
     return SimulationResult(
         strategies=result_strategies,
         reference_year=raw.reference_year,
@@ -461,4 +471,5 @@ def run_simulation(
             request.scenario.dso_tariff_rule,
         ),
         co2=co2_summary(request, options, co2_runs),  # co2 hook
+        price_scenarios=price_scenarios,  # price-scenarios hook
     )

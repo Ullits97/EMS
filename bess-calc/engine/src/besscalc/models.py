@@ -15,6 +15,7 @@ from .advanced import AdvancedOverrides, AdvancedParam, omit_none_keys  # advanc
 from .contract import CONTRACT_FIELDS, ContractType, validate_contract  # electricity-contract hook
 from .co2 import Co2Summary  # co2 hook
 from .custom_load import SeriesInfo, SeriesKwh, check_series_request, custom_load_hooks  # eloverblik hook
+from .price_scenario_models import PriceScenarios  # price-scenarios hook
 
 # Hard requirement (SPEC §10): fixed disclaimer, returned in every result.
 DISCLAIMER = (
@@ -138,7 +139,12 @@ class ScenarioConfig(BaseModel):
         description="DSO tariff years: published sheets, then the last one held flat "
         "(default), or the year-1 tariff for every year",
     )
-    omit_optimal_when_none = omit_none_keys("optimal_dispatch", "dso_tariff_rule")
+    # price-scenarios hook: low/middle/high volatility (price_scenarios.py).
+    # Opt-in: true = computed (plain requests); unset/false = not computed.
+    price_scenarios: bool | None = Field(
+        default=None, description="Also compute the low/middle/high price scenarios (opt-in)"
+    )
+    omit_optimal_when_none = omit_none_keys("optimal_dispatch", "dso_tariff_rule", "price_scenarios")
 
 
 class SimulationRequest(BaseModel):
@@ -311,6 +317,9 @@ class SimulationResult(BaseModel):
     dso_tariff_years: list[DsoTariffYear] | None = None
     # co2 hook (co2.py): year-1 CO2 effect; omitted when no intensity data is bundled
     co2: Co2Summary | None = None
+    # price-scenarios hook: set when the low/middle/high scenarios were computed
+    price_scenarios: PriceScenarios | None = None
     omit_advanced_when_none = omit_none_keys(
-        "advanced_used", "effective_input", "optimal_dispatch", "dso_tariff_years", "co2"
+        "advanced_used", "effective_input", "optimal_dispatch", "dso_tariff_years", "co2",
+        "price_scenarios",
     )
