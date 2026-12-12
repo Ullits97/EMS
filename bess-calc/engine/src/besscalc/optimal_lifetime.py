@@ -79,15 +79,11 @@ def _interp_run(a: YearRun, b: YearRun, w: float) -> YearRun:
     return YearRun(**{f: getattr(a, f) + w * (getattr(b, f) - getattr(a, f)) for f in _YEAR_FIELDS})
 
 
-def _regime_key(life: LifetimeInputs, k: int) -> float:
-    """Flat elafgift/Energinet shift of year k (escalation is ignored: an
-    escalated stretch is interpolated between its exact ends)."""
-    from .prices import elafgift_for_year, energinet_flat
-
-    year = life.start_year + k
-    return (elafgift_for_year(life.tax_scenario, year) - life.elafgift_y1) + (
-        energinet_flat(year) - life.energinet_y1
-    )
+def _regime_key(life: LifetimeInputs, k: int) -> object:
+    """Flat elafgift/Energinet shift of year k, plus its DSO tariff sheet when
+    that differs from year 1's (escalation is ignored: an escalated stretch
+    is interpolated between its exact ends)."""
+    return life.regime_key(k)  # dso-years hook
 
 
 def exact_years(life: LifetimeInputs, years: int, sampling: bool) -> list[int]:

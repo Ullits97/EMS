@@ -83,6 +83,14 @@ def _extra_cases() -> dict[str, SimulationRequest]:
             site=SiteSpec(price_area="DK1", dso="n1"),
             scenario=ScenarioConfig(),
         ),
+        # dso-years hook: the old rule (year-1 DSO tariff in every year).
+        "x_n1_dso_first_year_flat": SimulationRequest(
+            battery=_battery(lifetime_years=6),
+            pv=PVSpec(kwp=6.0, orientation="S"),
+            consumption=ConsumptionSpec(annual_kwh=5000.0, profile="base"),
+            site=SiteSpec(price_area="DK1", dso="n1"),
+            scenario=ScenarioConfig(dso_tariff_rule="first_year_flat"),
+        ),
     }
 
 

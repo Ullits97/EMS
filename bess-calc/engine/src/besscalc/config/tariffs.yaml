@@ -11,12 +11,18 @@
 #
 # Season convention: winter = Oct-Mar, summer = Apr-Sep (Danish DSO standard).
 # Hours are local time (Europe/Copenhagen), half-open ranges "HH-HH".
-# The engine applies ONE DSO tariff to every lifetime year (real terms): the
-# 2026 tariff in force on the retrieval date is used.
+# DSO tariffs are year-indexed (dso_years.py, docs/nettariffer.md): the
+# top-level `bands` / `feed_in_tariff_dkk_kwh` of a DSO are its 2026 sheet
+# (meta.dso_base_year); `by_year` adds later published sheets. A year without
+# its own sheet uses the latest earlier sheet, held flat in real terms
+# (scenario option `dso_tariff_rule`, default "published_then_flat";
+# "first_year_flat" applies the year-1 sheet to every year, the old rule).
+# A sheet may set `winter_months` (default Oct-Mar, prices.WINTER_MONTHS).
 
 meta:
   version_date: "2026-04-01" # Radius/Cerius 2026 tariff from 1/4 2026; N1 from 1/1 2026
   verified: true
+  dso_base_year: 2026 # calendar year of each DSO's top-level sheet
 
 energinet:
   # Flat adders applied to all consumption, DKK/kWh ex VAT. Year-indexed like
@@ -95,6 +101,30 @@ dsos:
       - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.106175 }
       - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.159262 }
       - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.414082 }
+    by_year:
+      2027:
+        source: >-
+          Radius "Oversigt over tariffer og abonnementer pr. 1. januar 2027",
+          https://radiuselnet.dk/wp-content/uploads/Oversigt-over-tariffer-og-abonnementer-pr.-1.-januar-2027_Radius.pdf
+          (C: 11,59/34,78/104,34 winter, 11,59/17,39/45,21 summer øre/kWh;
+          indfødning 0,43 øre); DataHub GLN 5790000705689 DT_C_01 / DT_C_I
+          valid from 2027-01-01 (retrieved 2026-12-08)
+        valid_from: "2027-01-01"
+        valid_to: "2027-12-31"
+        verified: true
+        note: >-
+          Increase announced 28/10 2026 (radiuselnet.dk "Høj elpris er årsag
+          til tarifstigning"; cause: grid-loss costs). DataHub rows so far run
+          1/1-6/6 2027; the price sheet applies until changed, so Oct-Dec 2027
+          uses its winter rates.
+        feed_in_tariff_dkk_kwh: 0.004307
+        bands:
+          - { season: winter, name: low, hours: "00-06", rate_dkk_kwh: 0.115933 }
+          - { season: winter, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.3478 }
+          - { season: winter, name: peak, hours: "17-21", rate_dkk_kwh: 1.043399 }
+          - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.115933 }
+          - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.1739 }
+          - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.452139 }
   n1:
     display_name: "N1"
     source: >-
@@ -121,6 +151,32 @@ dsos:
       - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.087854 }
       - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.131782 }
       - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.342632 }
+    by_year:
+      2027:
+        source: >-
+          Energi Data Service DatahubPricelist, GLN 5790001089030 (N1 A/S -
+          131), ChargeTypeCode CD "Nettarif C" and "C INDF" "Nettarif
+          indfødning C", rows valid from 2027-01-01 (retrieved 2026-12-08)
+        valid_from: "2027-01-01"
+        valid_to: "2027-12-31"
+        verified: true
+        note: >-
+          Season change: the DataHub rows keep the winter rates through April
+          (1/4-1/5 2027), apply the summer rates 1/5-31/10 2027 and winter
+          again from 1/11 2027; N1 A/S - 344 (GLN 5790000611003) also has
+          winter rates in April 2027. N1 A/S - 016 (GLN 5790002502699) still
+          shows summer from 1/4 2027 (not used). Time bands unchanged; the
+          hour-shifted Price1-24 rows around DST are read as an encoding
+          artefact.
+        winter_months: [11, 12, 1, 2, 3, 4] # summer = May-Oct from 2027
+        feed_in_tariff_dkk_kwh: 0.017757
+        bands:
+          - { season: winter, name: low, hours: "00-06", rate_dkk_kwh: 0.098327 }
+          - { season: winter, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.29498 }
+          - { season: winter, name: peak, hours: "17-21", rate_dkk_kwh: 0.884941 }
+          - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.098327 }
+          - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.14749 }
+          - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.383474 }
   cerius:
     display_name: "Cerius"
     source: >-
@@ -146,3 +202,27 @@ dsos:
       - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.115336 }
       - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.173004 }
       - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.449811 }
+    by_year:
+      2027:
+        source: >-
+          Cerius "Oversigt over tariffer og abonnementer pr. 1. januar 2027",
+          https://cerius.dk/wp-content/uploads/sites/3/Oversigt-over-tariffer-og-abonnementer-pr.-1.-januar-2027_Cerius.pdf
+          (C: 12,33/37,00/110,99 winter, 12,33/18,50/48,09 summer øre/kWh;
+          indfødning 0,98 øre); DataHub GLN 5790000705184 30TR_C_ET / 30_C_I
+          valid from 2027-01-01 (retrieved 2026-12-08)
+        valid_from: "2027-01-01"
+        valid_to: "2027-12-31"
+        verified: true
+        note: >-
+          Increase from 1/1 2027 announced on cerius.dk ("Vi justerer vores
+          priser"; cause: grid-loss costs). DataHub rows so far run 1/1-6/6
+          2027; the price sheet applies until changed, so Oct-Dec 2027 uses
+          its winter rates.
+        feed_in_tariff_dkk_kwh: 0.009838
+        bands:
+          - { season: winter, name: low, hours: "00-06", rate_dkk_kwh: 0.123319 }
+          - { season: winter, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.369957 }
+          - { season: winter, name: peak, hours: "17-21", rate_dkk_kwh: 1.109871 }
+          - { season: summer, name: low, hours: "00-06", rate_dkk_kwh: 0.123319 }
+          - { season: summer, name: high, hours: "06-17,21-24", rate_dkk_kwh: 0.184978 }
+          - { season: summer, name: peak, hours: "17-21", rate_dkk_kwh: 0.480944 }

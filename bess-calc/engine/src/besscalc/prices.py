@@ -17,6 +17,9 @@ import numpy as np
 import pandas as pd
 
 from .data import DataError, load_defaults, load_taxes, load_tariffs
+from .dso_years import sheet as dso_sheet  # dso-years hook
+from .dso_years import sheet_year as dso_sheet_year
+from .dso_years import winter_months as dso_winter_months
 from .models import SiteSpec, TaxScenario
 
 WINTER_MONTHS = frozenset({10, 11, 12, 1, 2, 3})
@@ -35,16 +38,19 @@ def _parse_hours(spec: str) -> set[int]:
 
 
 def _band_rates_by_season(
-    dso: str, overrides: dict[str, float] | None = None
+    dso: str, overrides: dict[str, float] | None = None, sheet_year: int | None = None
 ) -> dict[str, np.ndarray]:
     """Per-season array of 24 hourly rates (DKK/kWh ex VAT) for a DSO.
 
-    `overrides` (advanced mode) replaces band rates by "<season>_<band>"."""
+    `overrides` (advanced mode) replaces band rates by "<season>_<band>".
+    `sheet_year` picks a published tariff year (dso_years.py; None = base)."""
     cfg = load_tariffs()
     try:
         bands = cfg["dsos"][dso]["bands"]
     except KeyError as exc:
         raise DataError(f"DSO {dso!r} not found in tariffs.yaml") from exc
+    if sheet_year is not None:  # dso-years hook
+        bands = dso_sheet(dso, sheet_year)["bands"]
 
     rates = {"winter": np.full(24, np.nan), "summer": np.full(24, np.nan)}
     for band in bands:
@@ -65,16 +71,21 @@ def _band_rates_by_season(
 
 
 def dso_tariff_series(
-    index: pd.DatetimeIndex, dso: str, overrides: dict[str, float] | None = None
+    index: pd.DatetimeIndex,
+    dso: str,
+    overrides: dict[str, float] | None = None,
+    sheet_year: int | None = None,
 ) -> np.ndarray:
     """DSO time-of-use tariff (DKK/kWh ex VAT) resolved per 15-min timestamp.
 
     Uses local (Europe/Copenhagen) hour and month, so DST transitions and
-    season boundaries resolve naturally.
+    season boundaries resolve naturally. `sheet_year`: published tariff year
+    (dso_years.py; None = base sheet).
     """
-    rates = _band_rates_by_season(dso, overrides)
+    rates = _band_rates_by_season(dso, overrides, sheet_year)
     hours = index.hour.to_numpy()
-    winter = np.isin(index.month.to_numpy(), list(WINTER_MONTHS))
+    months = WINTER_MONTHS if sheet_year is None else dso_winter_months(dso, sheet_year)
+    winter = np.isin(index.month.to_numpy(), list(months))
     return np.where(winter, rates["winter"][hours], rates["summer"][hours])
 
 
@@ -109,12 +120,14 @@ def elafgift_for_year(scenario: TaxScenario, year: int) -> float:
     return _for_year(timeline, year)
 
 
-def feed_in_fees(dso: str | None = None) -> float:
+def feed_in_fees(dso: str | None = None, sheet_year: int | None = None) -> float:
     """Sell-side fees [DKK/kWh]: Energinet production tariff plus, given a
-    DSO, its feed-in tariff (`feed_in_tariff_dkk_kwh` in tariffs.yaml)."""
+    DSO, its feed-in tariff (`feed_in_tariff_dkk_kwh` in tariffs.yaml) of
+    published tariff year `sheet_year` (None = base sheet)."""
     fees = _config_value(load_taxes()["feed_in_fees_dkk_kwh"])
     if dso is not None:
-        fees += _config_value(load_tariffs()["dsos"][dso].get("feed_in_tariff_dkk_kwh", 0.0))
+        cfg = load_tariffs()["dsos"][dso] if sheet_year is None else dso_sheet(dso, sheet_year)
+        fees += _config_value(cfg.get("feed_in_tariff_dkk_kwh", 0.0))
     return fees
 
 
@@ -142,20 +155,25 @@ def build_prices(
     export_allowed: bool = True,
     spot_factor: float = 1.0,
     tariff_factor: float = 1.0,
+    dso_year: int | None = None,
 ) -> PriceSet:
     """Construct the SPEC §6.6 price arrays for one simulation year.
 
     The keyword arguments are advanced-mode knobs (engine_options.py): DSO
     band-rate overrides, unpaid export, and spot / tariff escalation factors
     (DSO tariff and Energinet scale with `tariff_factor`; elafgift and the
-    supplier markup do not). Their defaults give the regular prices."""
+    supplier markup do not). Their defaults give the regular prices.
+    `dso_year`: the DSO tariff sheet's year (dso_years.py); None = the sheet
+    that applies to `year` under the default rule."""
     index = spot.index
     spot_arr = spot.to_numpy(dtype=float)
     if spot_factor != 1.0:  # advanced-mode hook
         spot_arr = spot_arr * spot_factor
     vat = vat_factor()
 
-    dso = dso_tariff_series(index, site.dso, tariff_rates)
+    if dso_year is None:  # dso-years hook
+        dso_year = dso_sheet_year(site.dso, year)
+    dso = dso_tariff_series(index, site.dso, tariff_rates, dso_year)
     energinet = energinet_flat(year)
     if tariff_factor != 1.0:  # advanced-mode hook
         dso = dso * tariff_factor
@@ -165,7 +183,7 @@ def build_prices(
     spot_component = (spot_arr + site.supplier_markup_dkk_kwh) * vat
     tariff_tax_component = (dso + grid_flat) * vat
     buy = spot_component + tariff_tax_component
-    sell = spot_arr - feed_in_fees(site.dso)
+    sell = spot_arr - feed_in_fees(site.dso, dso_year)
     if not export_allowed:  # advanced-mode hook: surplus is not paid for
         sell = np.zeros_like(spot_arr)
     return PriceSet(

@@ -96,10 +96,34 @@
       return Object.prototype.hasOwnProperty.call(tl, String(year)) ? tl[String(year)] : tl["default"];
     }
 
-    function buildPrices(spot, site, scenario, year) {
-      const rates = manifest.dso_rates[site.dso];
+    // dso_years.py: published DSO tariff sheets per calendar year.
+    function dsoSheetYear(dso, year, rule) {
+      if (rule === "first_year_flat") year = startYear;
+      const pub = manifest.dso_years[dso].published;
+      let out = pub[0];
+      for (const y of pub) if (y <= year) out = y;
+      return out;
+    }
+    const winterBySheet = new Map();
+    function sheetWinter(dso, sheetYear) {
+      const key = dso + "|" + sheetYear;
+      let w = winterBySheet.get(key);
+      if (w === undefined) {
+        const months = new Set(manifest.dso_years[dso].sheets[String(sheetYear)].winter_months);
+        const month = cols.month;
+        w = new Uint8Array(n);
+        for (let t = 0; t < n; t++) w[t] = months.has(month[t]) ? 1 : 0;
+        winterBySheet.set(key, w);
+      }
+      return w;
+    }
+
+    function buildPrices(spot, site, scenario, year, dsoYear) {
+      const sheetYear = dsoYear === undefined ? dsoSheetYear(site.dso, year) : dsoYear;
+      const rates = manifest.dso_years[site.dso].sheets[String(sheetYear)];
+      const winter = sheetWinter(site.dso, sheetYear);
       const gridFlat = energinetForYear(year) + elafgiftForYear(scenario, year);
-      const fee = manifest.feed_in_fees[site.dso]; // Energinet + the DSO's feed-in tariff
+      const fee = rates.feed_in_fees; // Energinet + the DSO's feed-in tariff
       const buy = new Float64Array(n), sell = new Float64Array(n);
       const spotC = new Float64Array(n), ttc = new Float64Array(n);
       for (let t = 0; t < n; t++) {
@@ -387,7 +411,34 @@
       const energinetY1 = energinetForYear(startYear);
       const zeros = new Float64Array(n);
       const byDelta = new Map();
+      // dso-years hook: years on another DSO sheet are that sheet's year built
+      // in full, shifted by the flat elafgift/Energinet change since then.
+      const dso = req.site.dso, rule = req.scenario.dso_tariff_rule;
+      const dsoY1 = dsoSheetYear(dso, startYear, rule);
+      const flat = (y) => elafgiftForYear(scenario, y) + energinetForYear(y);
+      const sheetBase = new Map();
+      function dsoYear(simYear, sheet) {
+        const shift = (flat(simYear) - flat(sheet)) * vat;
+        const key = "dso|" + sheet + "|" + shift;
+        let shared = byDelta.get(key);
+        if (shared === undefined) {
+          let base = sheetBase.get(sheet);
+          if (base === undefined) {
+            base = buildPrices(spot, req.site, scenario, sheet, sheet);
+            sheetBase.set(sheet, base);
+          }
+          const prices = shift === 0 ? base : {
+            buy: base.buy.map((v) => v + shift), sell: base.sell, spotC: base.spotC,
+            ttc: base.ttc.map((v) => v + shift),
+          };
+          shared = { delta: key, prices, noPv: baselineCost(zeros, load, prices), base: baselineCost(pv, load, prices) };
+          byDelta.set(key, shared);
+        }
+        return shared;
+      }
       function year(off) {
+        const sheet = dsoSheetYear(dso, startYear + off, rule);
+        if (sheet !== dsoY1) return dsoYear(startYear + off, sheet);
         const delta = ((elafgiftForYear(scenario, startYear + off) - elafY1)
           + (energinetForYear(startYear + off) - energinetY1)) * vat;
         let shared = byDelta.get(delta);
@@ -401,8 +452,12 @@
         }
         return shared;
       }
-      const regimeKey = (off) => (elafgiftForYear(scenario, startYear + off) - elafY1)
-        + (energinetForYear(startYear + off) - energinetY1);
+      const regimeKey = (off) => {
+        const f = (elafgiftForYear(scenario, startYear + off) - elafY1)
+          + (energinetForYear(startYear + off) - energinetY1);
+        const sheet = dsoSheetYear(dso, startYear + off, rule);
+        return sheet === dsoY1 ? f : sheet + "|" + f;
+      };
       return {
         pv, load, year, regimeKey,
         calendarRate: req.battery.calendar_degradation_pct_yr / 100,
@@ -830,6 +885,53 @@
       ];
     }
 
+    // dso_years.year_table / assumption_da
+    function dsoYearTable(req) {
+      const rule = req.scenario.dso_tariff_rule;
+      return Array.from({ length: req.battery.lifetime_years }, (_, i) => {
+        const y = startYear + i, sheet = dsoSheetYear(req.site.dso, y, rule);
+        return { year: y, tariff_year: sheet, known: sheet === y };
+      });
+    }
+    const MONTHS_DA = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august",
+      "september", "oktober", "november", "december"];
+    const joinDa = (xs) => (xs.length === 1 ? xs[0] : xs.slice(0, -1).join(", ") + " og " + xs[xs.length - 1]);
+    function summerDa(months) {
+      const summer = [];
+      for (let m = 1; m <= 12; m++) if (!months.includes(m)) summer.push(m);
+      if (!summer.length) return "ingen sommerperiode";
+      return `${MONTHS_DA[summer[0] - 1]}–${MONTHS_DA[summer[summer.length - 1] - 1]}`;
+    }
+    function dsoAssumptionDa(req) {
+      const dso = req.site.dso, name = manifest.dso_names[dso];
+      const info = manifest.dso_years[dso];
+      const end = startYear + req.battery.lifetime_years - 1;
+      const table = dsoYearTable(req);
+      if (req.scenario.dso_tariff_rule === "first_year_flat") {
+        const later = info.published.filter((y) => y > startYear && y <= end).map(String);
+        let text = `Nettarif (${name}): ${table[0].tariff_year}-tariffen bruges i alle år (valgt regel)`;
+        if (later.length) text += `; offentliggjorte tariffer for ${joinDa(later)} er ikke medregnet`;
+        return text + ".";
+      }
+      const known = table.filter((r) => r.known).map((r) => String(r.year));
+      const assumed = table.filter((r) => !r.known);
+      let text = `Nettarif (${name}): offentliggjorte tariffer for ${joinDa(known)}`;
+      if (assumed.length) {
+        text += `; fra ${assumed[0].year} er ${assumed[0].tariff_year}-tariffen fastholdt i faste ` +
+          "priser (antagelse – senere tariffer er ikke offentliggjort)";
+      }
+      text += ".";
+      const pub = info.published.filter((y) => y <= end);
+      const wm = (y) => info.sheets[String(y)].winter_months;
+      for (let i = 1; i < pub.length; i++) {
+        const prev = wm(pub[i - 1]), cur = wm(pub[i]);
+        if (pub[i] > startYear && prev.join(",") !== cur.join(",")) {
+          text += ` Fra ${pub[i]} gælder sommertariffen i ${summerDa(cur)} (før ${summerDa(prev)}).`;
+        }
+      }
+      return text;
+    }
+
     function assumptions(req, aging) {
       const meta = manifest.meta, tm = manifest.tariff_meta, labels = manifest.labels_da;
       const source = meta.synthetic ? "syntetiske testdata" : spotSourceDa(meta);
@@ -843,6 +945,7 @@
       out.push(
         `Netselskab: ${manifest.dso_names[req.site.dso]}, tarifversion ${tm.version_date || "ukendt"}` +
           (tm.verified ? "." : " (satser ikke verificeret)."),
+        dsoAssumptionDa(req),
         `Afgiftsscenarie: ${labelDa(labels.tax_scenario, req.scenario.tax_scenario)} ` +
           `(årsindekseret elafgift); moms ${fmtPercent((vat - 1) * 100)} på hele købsprisen.`,
         `Elaftale: spotpris + ${fmtNumber(req.site.supplier_markup_dkk_kwh * 100, 1)} øre/kWh leverandørtillæg.`,
@@ -959,6 +1062,10 @@
         }
         scenario.optimal_dispatch = sc.optimal_dispatch;
       }
+      if (sc.dso_tariff_rule != null) { // dso-years hook; unset is not echoed back
+        scenario.dso_tariff_rule = oneOf(sc, "dso_tariff_rule", scp,
+          ["published_then_flat", "first_year_flat"]);
+      }
       return { errors, req: { battery, pv, consumption, site, scenario } };
     }
 
@@ -1006,6 +1113,7 @@
           elafgiftForYear(req.scenario.tax_scenario, startYear + i)),
       };
       if (optimalInfo !== null) result.optimal_dispatch = optimalInfo;
+      result.dso_tariff_years = dsoYearTable(req);
       return result;
     }
 

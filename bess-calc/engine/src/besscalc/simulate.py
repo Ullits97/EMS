@@ -54,6 +54,7 @@ from .engine_options import (  # advanced-mode hook
     composed_load_series,
 )
 from .models import ConsumptionSpec, PVSpec, SimulationRequest, SiteSpec
+from .dso_years import sheet_year as dso_sheet_year  # dso-years hook
 from .prices import PriceSet, build_prices, elafgift_for_year, energinet_flat, vat_factor
 from .reuse import YearReuse, clear_lifetime_cache  # faster-sizing hook
 
@@ -639,11 +640,12 @@ def _year1_prices(
     tax_scenario: str,
     year: int,
     extra: tuple | None = None,  # advanced-mode hook: EngineOptions.price_extra
+    dso_year: int | None = None,  # dso-years hook: DSO tariff sheet (None = year's own)
 ) -> PriceSet:
     spot, _, _ = _reference_inputs(price_area, token)
     site = SiteSpec(price_area=price_area, dso=dso, supplier_markup_dkk_kwh=markup)
     if extra is None:
-        p = build_prices(spot, site, tax_scenario, year)
+        p = build_prices(spot, site, tax_scenario, year, dso_year=dso_year)
     else:
         export_allowed, tariff_rates, spot_factor, tariff_factor = extra
         p = build_prices(
@@ -655,6 +657,7 @@ def _year1_prices(
             export_allowed=export_allowed,
             spot_factor=spot_factor,
             tariff_factor=tariff_factor,
+            dso_year=dso_year,
         )
     for arr in (p.buy, p.sell, p.spot_component, p.tariff_tax_component):
         _frozen(arr)
@@ -677,11 +680,12 @@ def _pv_load(token: tuple, n: int, pv_key: tuple | None, cons_key: tuple):
 # Each entry holds ~5 MB of per-slot lists; 16 covers a PV x battery sweep.
 @lru_cache(maxsize=16)
 def _plan_and_context(
-    price_key: tuple, pv_key, cons_key, strategy_key: tuple, shift: float = 0.0
+    price_key: tuple, pv_key, cons_key, strategy_key: tuple, shift: float = 0.0,
+    dso_year: int | None = None,  # dso-years hook
 ):
     """Plan + dispatch context for prices `price_key` shifted by `shift`
     (the flat elafgift/Energinet change of a lifetime year)."""
-    prices = _year1_prices(*price_key)
+    prices = _year1_prices(*price_key, dso_year=dso_year)
     _, day_starts, _ = _reference_inputs(price_key[0], price_key[1])
     pv, load = _pv_load(price_key[1], len(prices.buy), pv_key, cons_key)
     strategy = _strategy_from_key(strategy_key)
@@ -787,6 +791,9 @@ class LifetimeInputs:
         self.elafgift_y1 = elafgift_for_year(self.tax_scenario, self.start_year)
         self.energinet_y1 = energinet_flat(self.start_year)
         self._by_delta: dict[object, tuple[PriceSet, float, float]] = {}
+        # dso-years hook: DSO tariff sheet per calendar year (dso_years.py)
+        self.dso_rule = request.scenario.dso_tariff_rule
+        self.dso_y1 = self.dso_sheet(self.start_year)
 
         spec = request.battery
         self.calendar_rate = spec.calendar_degradation_pct_yr / 100.0
@@ -797,8 +804,10 @@ class LifetimeInputs:
         year. Years with equal delta keys have identical prices.
 
         The delta key is the flat elafgift/Energinet shift vs year 1 (float),
-        or ("year", calendar year) when advanced-mode escalation re-prices
-        every year (plan id = that calendar year, else None)."""
+        ("dso", sheet year, shift) when the year uses another DSO tariff sheet
+        (shift vs that sheet's year), or ("year", calendar year) when
+        advanced-mode escalation re-prices every year (plan id = that
+        calendar year, else None)."""
         opts = self.opts
         sim_year = self.start_year + year_offset
         if opts.escalating and year_offset > 0:
@@ -807,7 +816,9 @@ class LifetimeInputs:
             plan_id: int | None = sim_year
             if delta not in self._by_delta:
                 year_key = (*self.site_key, self.tax_scenario, sim_year, *opts.price_extra(year_offset))
-                self._store(delta, _year1_prices(*year_key))
+                self._store(delta, _year1_prices(*year_key, dso_year=self.dso_sheet(sim_year)))
+        elif self.dso_sheet(sim_year) != self.dso_y1:  # dso-years hook
+            delta, plan_id = self._dso_year_delta(sim_year), None
         else:
             delta = (
                 (elafgift_for_year(self.tax_scenario, sim_year) - self.elafgift_y1)
@@ -829,6 +840,44 @@ class LifetimeInputs:
         prices, no_pv_cost, base_cost = self._by_delta[delta]
         return delta, plan_id, prices, no_pv_cost, base_cost
 
+    # --- dso-years hook (dso_years.py) ---
+    def dso_sheet(self, year: int) -> int:
+        """Year of the DSO tariff sheet that applies to calendar `year`."""
+        return dso_sheet_year(self.request.site.dso, year, self.dso_rule)
+
+    def _flat(self, year: int) -> float:
+        return elafgift_for_year(self.tax_scenario, year) + energinet_flat(year)
+
+    def _dso_key(self, sheet: int) -> tuple:
+        return (*self.site_key, self.tax_scenario, sheet, *self.opts.price_extra(0))
+
+    def _dso_year_delta(self, sim_year: int) -> tuple:
+        """Prices of a year on a later DSO sheet: that sheet's year built in
+        full, shifted by the flat elafgift/Energinet change since then."""
+        sheet = self.dso_sheet(sim_year)
+        shift = (self._flat(sim_year) - self._flat(sheet)) * self.vat
+        delta = ("dso", sheet, shift)
+        if delta not in self._by_delta:
+            base = _year1_prices(*self._dso_key(sheet), dso_year=sheet)
+            self._store(delta, base if shift == 0.0 else PriceSet(
+                buy=base.buy + shift,
+                sell=base.sell,
+                spot_component=base.spot_component,
+                tariff_tax_component=base.tariff_tax_component + shift,
+            ))
+        return delta
+
+    def regime_key(self, year_offset: int) -> object:
+        """Price regime of a year (ignoring escalation): the flat shift vs
+        year 1, plus the DSO sheet year when it differs from year 1's."""
+        year = self.start_year + year_offset
+        flat = (elafgift_for_year(self.tax_scenario, year) - self.elafgift_y1) + (
+            energinet_flat(year) - self.energinet_y1
+        )
+        sheet = self.dso_sheet(year)
+        return flat if sheet == self.dso_y1 else (sheet, flat)
+    # --- end dso-years hook ---
+
     def _store(self, delta: object, prices: PriceSet) -> None:
         self._by_delta[delta] = (
             prices,
@@ -844,7 +893,12 @@ class LifetimeInputs:
         if plan_id is not None:
             year_key = (*self.site_key, self.tax_scenario, plan_id,
                         *self.opts.price_extra(plan_id - self.start_year))
-            return _plan_and_context(year_key, self.pv_key, self.cons_key, key)
+            return _plan_and_context(year_key, self.pv_key, self.cons_key, key,
+                                     dso_year=self.dso_sheet(plan_id))
+        if isinstance(delta, tuple) and not price_independent(strategy):  # dso-years hook
+            _, sheet, shift = delta
+            return _plan_and_context(self._dso_key(sheet), self.pv_key, self.cons_key, key,
+                                     float(shift), dso_year=sheet)
         shift = 0.0 if price_independent(strategy) else float(delta)
         return _plan_and_context(self.price_key, self.pv_key, self.cons_key, key, shift)
 

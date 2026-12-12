@@ -169,7 +169,8 @@ def test_build_prices_uses_year_specific_energinet_tariff():
     spot = pd.Series([0.30], index=idx)
     site = SiteSpec(price_area="DK1", dso="n1")
     p26 = build_prices(spot, site, "normalized_post_2027", 2026).buy[0]
-    p27 = build_prices(spot, site, "normalized_post_2027", 2027).buy[0]
+    # Same DSO sheet in both years isolates the Energinet step.
+    p27 = build_prices(spot, site, "normalized_post_2027", 2027, dso_year=2026).buy[0]
     assert p27 - p26 == pytest.approx((0.105 - 0.115) * 1.25)
 
 
@@ -198,7 +199,9 @@ def test_lifetime_years_use_year_specific_energinet_tariff():
         pv=None,
         consumption=ConsumptionSpec(annual_kwh=5000.0, profile="base"),
         site=SiteSpec(price_area="DK1", dso="n1"),
-        scenario=ScenarioConfig(tax_scenario="normalized_post_2027"),
+        scenario=ScenarioConfig(
+            tax_scenario="normalized_post_2027", dso_tariff_rule="first_year_flat"
+        ),
     )
     raw = simulate_lifetime(req)
     y1, y2, y3 = raw.no_pv_years

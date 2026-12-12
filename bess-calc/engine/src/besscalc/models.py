@@ -101,7 +101,14 @@ class ScenarioConfig(BaseModel):
         default=None,
         description="Compute the optimal strategy C: unset = only with PV, true/false = force",
     )
-    omit_optimal_when_none = omit_none_keys("optimal_dispatch")
+    # dso-years hook (dso_years.py): DSO tariff per year. None = default
+    # "published_then_flat"; "first_year_flat" = year-1 tariff every year.
+    dso_tariff_rule: Literal["published_then_flat", "first_year_flat"] | None = Field(
+        default=None,
+        description="DSO tariff years: published sheets, then the last one held flat "
+        "(default), or the year-1 tariff for every year",
+    )
+    omit_optimal_when_none = omit_none_keys("optimal_dispatch", "dso_tariff_rule")
 
 
 class SimulationRequest(BaseModel):
@@ -232,6 +239,14 @@ class PackageEconomics(BaseModel):
     npv_dkk_high: float
 
 
+class DsoTariffYear(BaseModel):
+    """dso-years hook: which DSO tariff a simulation year uses."""
+
+    year: int = Field(description="Calendar year")
+    tariff_year: int = Field(description="Year of the DSO tariff sheet applied")
+    known: bool = Field(description="True: the year's own published tariff; False: assumed")
+
+
 class SimulationResult(BaseModel):
     strategies: dict[StrategyName, StrategyEconomics]
     reference_year: int
@@ -261,4 +276,8 @@ class SimulationResult(BaseModel):
     effective_input: SimulationRequest | None = None
     # optimal-dispatch hook: set only when strategy C was computed
     optimal_dispatch: OptimalDispatchInfo | None = None
-    omit_advanced_when_none = omit_none_keys("advanced_used", "effective_input", "optimal_dispatch")
+    # dso-years hook: DSO tariff sheet per simulation year (known vs assumed)
+    dso_tariff_years: list[DsoTariffYear] | None = None
+    omit_advanced_when_none = omit_none_keys(
+        "advanced_used", "effective_input", "optimal_dispatch", "dso_tariff_years"
+    )

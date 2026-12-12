@@ -19,6 +19,8 @@ import logging
 from .data import load_reference_meta, load_tariffs, load_taxes
 from .degradation import EOL_SOH, SOH_FLOOR, AgingPath, end_of_life_year
 from .engine_options import EngineOptions  # advanced-mode hook
+from .dso_years import assumption_da as dso_assumption_da  # dso-years hook
+from .dso_years import year_table as dso_year_table
 from .prices import elafgift_for_year, vat_factor
 from .models import (
     DegradationSummary,
@@ -328,6 +330,10 @@ def build_assumptions(
     assumptions += [
         f"Netselskab: {dso_name}, tarifversion {tariff_meta.get('version_date', 'ukendt')}"
         + (" (satser ikke verificeret)." if not tariff_meta.get("verified") else "."),
+        dso_assumption_da(  # dso-years hook
+            request.site.dso, dso_name, raw.start_year, request.battery.lifetime_years,
+            request.scenario.dso_tariff_rule,
+        ),
         f"Afgiftsscenarie: {label_da(TAX_SCENARIO_DA, request.scenario.tax_scenario)} "
         f"(årsindekseret elafgift); moms {fmt_percent((vat_factor() - 1) * 100)} på hele "
         "købsprisen.",
@@ -441,4 +447,8 @@ def run_simulation(
             for i in range(request.battery.lifetime_years)
         ],
         optimal_dispatch=optimal_info,
+        dso_tariff_years=dso_year_table(  # dso-years hook
+            request.site.dso, raw.start_year, request.battery.lifetime_years,
+            request.scenario.dso_tariff_rule,
+        ),
     )
