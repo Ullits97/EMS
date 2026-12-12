@@ -551,6 +551,10 @@ fast as before; `/api/v1/simulate` is unchanged.
   Per step `pv + import + discharge == load + export + charge_pv + charge_grid` holds exactly in the
   returned integers; the SoC moves by `charge·η − discharge/η` (η = √roundtrip; the difference is
   the battery loss). Requests with an `advanced` block need the installer token, as for `/simulate`.
+- **Same dispatch as the economics:** B′ at the request's wear cost, C at its DP wear penalty,
+  contract prices, custom series and DSO sheets as booked. With `ancillary` the series show the
+  dispatch *with* the reservation (the payload then has an `ancillary` block: reserved kW, hours and
+  expected activated energy, which is booked as cost and wear, not drawn per step); the widget says so.
 - **No re-simulation:** the lifetime run hands year 1's dispatch traces to
   `besscalc/timeseries_store.py` (`BESSCALC_TIMESERIES_STORE_SIZE`, default 8 requests); on a miss
   only year 1 is dispatched again from the cached plans. Encoded, gzipped bodies are kept in an LRU
