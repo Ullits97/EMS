@@ -175,13 +175,13 @@ def test_advanced_runs_through_regular_simulate_lifetime(monkeypatch):
     import besscalc.economics as economics
 
     seen = []
-    real = economics.simulate_lifetime
+    real = economics.simulate_with_wear
 
     def spy(request, options=None):
         seen.append((request, options))
         return real(request, options)
 
-    monkeypatch.setattr(economics, "simulate_lifetime", spy)
+    monkeypatch.setattr(economics, "simulate_with_wear", spy)
     adv = {"battery": {"discharge_power_kw": 3}, "economics": {"tariff_escalation_pct_yr": 2}}
     req = base_request().model_copy(update={"advanced": AdvancedOverrides.model_validate(adv)})
     run_simulation(req)

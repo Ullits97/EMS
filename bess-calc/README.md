@@ -373,3 +373,26 @@ regenerated on purpose, see the commit message for the old/new table):
 - **Parity:** `standalone/engine.js` ports B′, aging and C bit for bit, with no extra tolerance for
   C. It sums the load scaling pairwise like numpy, writes the quantile out explicitly and reads the
   seeded PV forecast error from a data column that `build.py` exports (`pv_forecast_factor`).
+
+## Optional: wear cost in the dispatch (slidomkostning)
+
+On by default (it changes the numbers; goldens were regenerated on purpose, see the commit message).
+Details, sources and before/after numbers: `docs/slid.md`.
+
+- **What:** B′ and Optimal styring (beta) price battery wear with a value-based marginal wear cost
+  per delivered kWh: capacity lost per kWh (`0.2 / (cycle_life · SoH)`) × the discounted value of
+  1 kWh usable capacity over the rest of the horizon (finite difference of B′'s simulated savings vs.
+  state of health). It is the fixed point of simulate → value → wear cost (pass 0 with wear 0, usually
+  converged after 2 passes; `config/wear.yaml`). It replaces C's fixed 0.05 DKK/kWh
+  (`config/optimal_dispatch.yaml` `wear_cost_dkk_kwh: null`; a number there fixes C's value).
+- **No double counting:** the wear cost only steers decisions (B′'s grid-charge gate, target and
+  reserve; C's DP). Savings stay the booked cash flows; ageing is booked once, as lost capacity.
+- **Result:** `wear_cost` (value, passes, history, per-year profile, value of capacity, B′ with and
+  without the wear cost) plus two Danish assumption lines; the strategy cards show
+  "Slidomkostning i styringen".
+- **Avanceret:** `battery.wear_cost_dkk_kwh` fixes the wear cost (skips the fixed point);
+  `battery.cycle_life_eol_pct` says to which remaining capacity the cycle life is stated (e.g. 6000
+  cycles to 70 % = 4000 to 80 % in the linear model).
+- **Caches:** `scenario.discount_rate` now enters the lifetime cache key (it discounts the value of
+  capacity). The standalone demo mirrors everything (`engine.js`, parity-tested).
+- **Runtime:** about +0.4–0.8 s per request in Python and +0.1 s in the browser engine.

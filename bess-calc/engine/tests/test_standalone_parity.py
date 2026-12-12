@@ -142,6 +142,20 @@ def _parity_cases() -> dict[str, SimulationRequest]:
     cases["optimal_short_life"] = golden_b.model_copy(
         update={"battery": golden_b.battery.model_copy(update={"lifetime_years": 3})}
     )
+    # Wear cost (wear.py): one-year horizon (capacity has no remaining value, wear 0),
+    # an undiscounted and a steeply discounted value of capacity, short cycle life.
+    cases["wear_one_year"] = golden_b.model_copy(
+        update={"battery": golden_b.battery.model_copy(update={"lifetime_years": 1})}
+    )
+    cases["wear_no_discount_short_cycle_life"] = golden_b.model_copy(
+        update={
+            "battery": golden_b.battery.model_copy(update={"cycle_life": 2000}),
+            "scenario": ScenarioConfig(discount_rate=0.0),
+        }
+    )
+    cases["wear_high_discount_no_pv"] = golden_a.model_copy(
+        update={"scenario": ScenarioConfig(discount_rate=0.15)}
+    )
     for i in range(N_RANDOM):
         rng = random.Random(SEED + i)
         request = random_request(rng)

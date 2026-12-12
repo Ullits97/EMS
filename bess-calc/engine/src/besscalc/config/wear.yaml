@@ -1,0 +1,13 @@
+# Value-based marginal wear cost (wear.py, docs/slid.md).
+#
+# wear [DKK per delivered kWh] = capacity lost per kWh throughput
+#   x discounted value of 1 kWh usable capacity over the remaining horizon / eta
+# The value of capacity is the simulated (unscaled) B′ savings difference when
+# the year's state of health is lowered by fd_soh_step, per kWh of usable
+# capacity. The wear cost only steers dispatch (B′'s grid-charging rules and
+# C's DP); it is never subtracted from savings: wear is booked once, as lost
+# capacity in the aging model.
+fd_soh_step: 0.05 # finite-difference step in state of health (5 % of nominal)
+max_passes: 3 # B′ lifetime simulations incl. the wear-0 start (fixed point)
+tol_dkk_kwh: 0.005 # converged when |recomputed - used| <= max(tol, tol_rel * used)
+tol_rel: 0.10

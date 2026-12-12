@@ -16,6 +16,7 @@ from parity_cases import parity_cases, raw_fingerprint
 from besscalc import reuse
 from besscalc import simulate as sim
 from besscalc.economics import run_simulation
+from besscalc.wear import simulate_with_wear
 from besscalc.models import (
     BatterySpec,
     ConsumptionSpec,
@@ -131,7 +132,7 @@ def test_price_only_change_reuses_lifetime_simulation():
     data = base.model_dump(mode="json")
     data["battery"].update(name="Eget tilbud", price_dkk_installed=47000)
     data["pv"].update(price_dkk_installed=35000, ownership="considering")
-    data["scenario"].update(realism_factor=0.8, discount_rate=0.03)
+    data["scenario"].update(realism_factor=0.8)  # discount_rate steers the wear cost
     edited = SimulationRequest.model_validate(data)
 
     reuse.clear_lifetime_cache()
@@ -173,6 +174,7 @@ def test_optimal_flag_reuses_ab_lifetime_and_changes_result():
         ("consumption", "annual_kwh", 4600.0),
         ("site", "supplier_markup_dkk_kwh", 0.05),
         ("scenario", "tax_scenario", "normalized_post_2027"),
+        ("scenario", "discount_rate", 0.03),  # discounts the value of capacity (wear.py)
     ],
 )
 def test_physics_change_misses(change):
@@ -196,7 +198,7 @@ def test_concurrent_identical_requests_compute_once():
 
     def compute(req, options):
         calls.append(1)
-        return sim.simulate_lifetime(req, options)
+        return simulate_with_wear(req, options)  # the compute run_simulation caches
 
     def worker():
         barrier.wait()

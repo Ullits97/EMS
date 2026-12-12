@@ -35,6 +35,7 @@ from besscalc.dispatch.optimal import pv_forecast_factor
 from besscalc.economics import _STRATEGY_SHORT_DA
 from besscalc.models import DISCLAIMER
 from besscalc.optimal_lifetime import load_optimal_config
+from besscalc.wear import load_wear_config  # wear-cost hook
 from besscalc.pv_ownership import EXISTING_PV_ASSUMPTION_DA
 from besscalc.simulate import _day_start_indices, make_strategies
 
@@ -118,6 +119,7 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
         "strategy_short_da": _STRATEGY_SHORT_DA,
         "degradation": {"eol_soh": EOL_SOH, "soh_floor": SOH_FLOOR},
         "optimal_config": dataclasses.asdict(optimal_cfg),
+        "wear_config": dataclasses.asdict(load_wear_config()),  # wear-cost hook
         "meta": data.load_reference_meta(),
         "tenant": _tenant_catalog(tenant_id),
     }

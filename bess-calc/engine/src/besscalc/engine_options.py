@@ -82,6 +82,9 @@ class EngineOptions:
     # Yearly spot / DSO+Energinet tariff escalation (fraction per year).
     spot_escalation: float = 0.0
     tariff_escalation: float = 0.0
+    # wear-cost hook: fixed dispatch wear cost [DKK per delivered kWh] instead
+    # of the value-based fixed point (wear.py).
+    wear_cost_dkk_kwh: float | None = None
 
     def is_neutral(self) -> bool:
         return self == NO_OPTIONS

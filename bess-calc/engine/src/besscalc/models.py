@@ -199,6 +199,39 @@ class OptimalDispatchInfo(BaseModel):
     )
 
 
+# --- wear-cost hook (wear.py, wear_report.py) ---
+class WearOutcome(BaseModel):
+    """Strategy B′ over the horizon with or without the wear cost (headline figures)."""
+
+    annual_savings_dkk: float = Field(description="Average annual savings, headline [DKK]")
+    npv_dkk: float = Field(description="NPV of the headline savings [DKK]")
+    equivalent_full_cycles_avg: float = Field(description="Average equivalent full cycles per year")
+    soh_end_of_life_pct: float = Field(description="State of health after the last year [%]")
+
+
+class WearCostInfo(BaseModel):
+    """The marginal wear cost that steers B′ and C (never booked as a cost)."""
+
+    wear_cost_dkk_kwh: float = Field(description="Wear cost per delivered kWh used by B′ and C")
+    source: Literal["computed", "override"] = Field(
+        description="'computed': value-based fixed point; 'override': set in advanced mode"
+    )
+    passes: int = Field(description="Lifetime simulations of B′ (pass 0 has wear cost 0)")
+    history_dkk_kwh: list[float] = Field(description="Recomputed wear cost after each pass")
+    wear_cost_by_year_dkk_kwh: list[float] | None = Field(
+        description="Marginal wear cost per year of the final pass (falls to 0 at the horizon)"
+    )
+    capacity_value_dkk_kwh_yr: float | None = Field(
+        description="Average value of 1 kWh usable capacity per year (B′ savings, finite difference)"
+    )
+    capacity_loss_kwh_per_kwh: float | None = Field(
+        description="Usable capacity lost per delivered kWh in year 1 [kWh/kWh]"
+    )
+    with_wear: WearOutcome | None = Field(description="B′ with the wear cost (this result)")
+    without_wear: WearOutcome | None = Field(description="B′ with wear cost 0, for comparison")
+# --- end wear-cost hook ---
+
+
 class PVEconomics(BaseModel):
     """Standalone PV-only business case (no battery), SPEC-adjacent extension.
 
@@ -261,4 +294,7 @@ class SimulationResult(BaseModel):
     effective_input: SimulationRequest | None = None
     # optimal-dispatch hook: set only when strategy C was computed
     optimal_dispatch: OptimalDispatchInfo | None = None
-    omit_advanced_when_none = omit_none_keys("advanced_used", "effective_input", "optimal_dispatch")
+    wear_cost: WearCostInfo | None = None  # wear-cost hook
+    omit_advanced_when_none = omit_none_keys(
+        "advanced_used", "effective_input", "optimal_dispatch", "wear_cost"
+    )
