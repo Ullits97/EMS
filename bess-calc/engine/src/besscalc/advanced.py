@@ -78,6 +78,11 @@ class BatteryOverrides(_Strict):
     price_dkk: float | None = Field(default=None, gt=0, le=2_000_000)
     installation_cost_dkk: float | None = Field(default=None, ge=0, le=500_000)
     warranty_years: int | None = Field(default=None, ge=0, le=30)
+    # wear-cost hook (wear.py): fixed dispatch wear cost instead of the computed
+    # one, and the remaining capacity the cycle life is stated to (datasheet or
+    # warranty, e.g. 6000 cycles to 70 %), converted to the engine's 80 % basis.
+    wear_cost_dkk_kwh: float | None = Field(default=None, ge=0, le=5)
+    cycle_life_eol_pct: float | None = Field(default=None, ge=50, le=90)
 
     @model_validator(mode="after")
     def _soc_window(self) -> "BatteryOverrides":
@@ -208,6 +213,8 @@ _LABELS: dict[tuple[str, str], tuple[str, str, str]] = {
     ("battery", "price_dkk"): ("Batteripris", "batteriprisen", "kr."),
     ("battery", "installation_cost_dkk"): ("Installationsomkostning", "installationsomkostningen", "kr."),
     ("battery", "warranty_years"): ("Garanti", "batteriets garanti", "år"),
+    ("battery", "wear_cost_dkk_kwh"): ("Slidomkostning i styringen", "slidomkostningen i styringen", "kr./kWh"),
+    ("battery", "cycle_life_eol_pct"): ("Cykluslevetid gælder til", "restkapaciteten, som cykluslevetiden gælder til", "%"),
     ("pv", "enabled"): ("Solceller", "solceller", ""),
     ("pv", "kwp"): ("Solcellestørrelse", "solcelleanlæggets størrelse", "kWp"),
     ("pv", "azimuth_deg"): ("Orientering (azimut)", "solcellernes azimut", "°"),
@@ -346,6 +353,7 @@ class AdvancedContext:
     warranty_years: int | None
     soc_window_set: bool = False  # min/max SoC given explicitly
     notes: list[str] = field(default_factory=list)
+    wear_cost: float | None = None  # wear-cost hook: fixed dispatch wear cost
 
 
 # Simple Danish (≈56°N) yield curve vs tilt, relative to the optimum ~38°:
@@ -426,7 +434,7 @@ def resolve(request: "SimulationRequest") -> tuple["SimulationRequest", Advanced
             if b.calendar_degradation_pct_yr is not None
             else base_b.calendar_degradation_pct_yr
         ),
-        cycle_life=b.cycle_life if b.cycle_life is not None else base_b.cycle_life,
+        cycle_life=cycle_life_80(b, base_b.cycle_life),  # wear-cost hook
         lifetime_years=lifetime,
         price_dkk_installed=price,
     )
@@ -434,6 +442,12 @@ def resolve(request: "SimulationRequest") -> tuple["SimulationRequest", Advanced
         notes.append(
             "Avanceret: cyklusaldringen bruger den angivne cykluslevetid (20 % kapacitetstab "
             "ved så mange ækvivalente fulde cyklusser) oven i kalenderdegraderingen."
+        )
+    if b.cycle_life_eol_pct is not None:  # wear-cost hook
+        notes.append(
+            f"Avanceret: cykluslevetiden gælder til {_fmt_number(b.cycle_life_eol_pct)} % "
+            f"restkapacitet; med lineær aldring svarer det til {_fmt_number(battery.cycle_life)} "
+            "cyklusser til 80 %."
         )
     if b.end_of_life_pct is not None:
         notes.append(
@@ -579,8 +593,20 @@ def resolve(request: "SimulationRequest") -> tuple["SimulationRequest", Advanced
         warranty_years=b.warranty_years,
         soc_window_set=b.min_soc_pct is not None or b.max_soc_pct is not None,
         notes=notes,
+        wear_cost=b.wear_cost_dkk_kwh,  # wear-cost hook
     )
     return effective, ctx
+
+
+def cycle_life_80(b: BatteryOverrides, base_cycle_life: int) -> int:
+    """wear-cost hook: the cycle life on the engine's 80 % basis. A cycle life
+    stated to another remaining capacity X (e.g. 6000 cycles to 70 %) loses
+    (100 - X) % over those cycles; the linear model then reaches 80 % after
+    cycles * 20 / (100 - X)."""
+    cycles = b.cycle_life if b.cycle_life is not None else base_cycle_life
+    if b.cycle_life_eol_pct is None:
+        return cycles
+    return max(1, round(cycles * 20.0 / (100.0 - b.cycle_life_eol_pct)))
 
 
 EV_DEFAULT_KM = 15_000.0
@@ -629,6 +655,7 @@ def engine_options(effective: "SimulationRequest", ctx: AdvancedContext) -> Engi
         composed_load=composed,
         spot_escalation=ctx.spot_escalation,
         tariff_escalation=ctx.tariff_escalation,
+        wear_cost_dkk_kwh=ctx.wear_cost,  # wear-cost hook
     )
 
 

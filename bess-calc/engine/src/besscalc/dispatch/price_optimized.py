@@ -18,7 +18,14 @@ so that cheap late-evening slots can prepare the next morning:
    evening peak would go short, but a morning peak is served when a midday
    refill can cover the evening.
 3. Profitability gate: grid charging in a slot is allowed only if some later
-   residual load pays more than its buy price / roundtrip efficiency.
+   residual load pays more than its buy price / roundtrip efficiency plus
+   the marginal wear cost of the extra delivered kWh (wear.py):
+   (later price - wear) * rte > price. The same wear enters the charge
+   target (sinks must beat price / rte + wear) and the reserve (a grid
+   refill only replaces a discharge now if (price - wear) * rte exceeds
+   it). Storing PV surplus and discharging stored energy are not gated by
+   wear: Danish buy prices incl. tariffs, tax and VAT are far above the
+   feed-in price and the wear cost (docs/slid.md).
 4. Charge target: grid charging stops at the stored energy needed for the
    profitable later load, net of expected PV surplus and of cheaper grid
    slots ahead. PV surplus is counted first, so grid energy never crowds
@@ -73,6 +80,7 @@ class PriceOptimizedStrategy(DispatchStrategy):
         usable_kwh: float | None = None,
         step_hours: float = 0.25,
         lookahead_hours: float = 12.0,
+        wear_dkk_kwh: float = 0.0,
     ):
         if not 0.0 <= no_charge_quantile <= 1.0:
             raise ValueError("no_charge_quantile must be in [0, 1]")
@@ -84,6 +92,9 @@ class PriceOptimizedStrategy(DispatchStrategy):
         self.power_step_kwh = _UNBOUNDED_KWH if power_kw is None else power_kw * step_hours
         self.usable_kwh = _UNBOUNDED_KWH if usable_kwh is None else usable_kwh
         self.lookahead_slots = round(lookahead_hours / step_hours)
+        # Marginal wear cost per delivered kWh (wear.py); 0 reproduces the
+        # wear-blind rules bit for bit (x - 0.0 == x, x + 0.0 == x).
+        self.wear_dkk_kwh = float(wear_dkk_kwh)
 
     def _charge_allowed(self, buy: np.ndarray) -> np.ndarray:
         n = len(buy)
@@ -133,7 +144,7 @@ class PriceOptimizedStrategy(DispatchStrategy):
         sink_price = np.where(need > 0.0, p, -np.inf)
         later_max = np.maximum.accumulate(sink_price[::-1])[::-1]
         later_max = np.append(later_max[1:], -np.inf)
-        gridable = charge_ok_h & (later_max * rte > p)
+        gridable = charge_ok_h & ((later_max - self.wear_dkk_kwh) * rte > p)
         grid_refill = np.where(gridable, np.maximum(slot_cap - pv_in, 0.0) * rte, 0.0)
         return _Day(n, p, need, pv_in * rte, grid_refill, gridable, charge_ok)
 
@@ -173,8 +184,9 @@ class PriceOptimizedStrategy(DispatchStrategy):
             grid_refill[:m, i] = d.grid_refill
 
         today = price[:n_max].T
-        sink_thr = np.concatenate([today, today / rte], axis=1)  # (c, 2n)
-        refill_thr = np.concatenate([today * rte, today], axis=1)
+        w = self.wear_dkk_kwh  # a grid round trip costs one extra delivered kWh of wear
+        sink_thr = np.concatenate([today, today / rte + w], axis=1)  # (c, 2n)
+        refill_thr = np.concatenate([(today - w) * rte, today], axis=1)
         row_t = np.tile(np.arange(n_max), 2)  # slot t of each row
 
         req = np.zeros((c, 2 * n_max))

@@ -44,7 +44,8 @@ def test_year1_co2_matches_direct_computation():
     assert result.co2.without_battery_kg == pytest.approx(base, rel=1e-9)
     assert result.co2.without_pv_kg == pytest.approx(float(life.load @ intensity) / 1000, rel=1e-9)
 
-    for strategy in request_strategies(request):
+    # B′ dispatches at the wear cost the economics use (wear.py): same dispatch.
+    for strategy in request_strategies(request, None, None, result.wear_cost.wear_cost_dkk_kwh):
         _, ctx = life.plan_and_context(strategy, 0.0, None)
         battery = life.battery(1.0)
         trace = dispatch_year(ctx, battery)

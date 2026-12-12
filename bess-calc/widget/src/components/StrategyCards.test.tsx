@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { StrategyCards, agingText } from "./StrategyCards";
+import { StrategyCards, agingText, wearText } from "./StrategyCards";
 import type { StrategyEconomics } from "../types";
 
 const breakdown = (total: number) => ({
@@ -89,6 +89,32 @@ describe("StrategyCards", () => {
     expect(html).not.toContain("Optimal (beta)<");
     expect(html).toContain("Optimal styring (beta) beregnes kun, når der er solceller");
     expect(agingText(old, 15)).toBeNull();
+  });
+
+  it("shows the wear cost on the price-optimized and optimal cards only", () => {
+    const html = renderToStaticMarkup(
+      <StrategyCards
+        strategies={{
+          self_consumption: strategy("self_consumption", 2000),
+          price_optimized: strategy("price_optimized", 2800),
+          optimal: strategy("optimal", 3000),
+        }}
+        lifetimeYears={15}
+        avgLabel="Gns. besparelse pr. år (2026–2040)"
+        year1Label="2026 (år 1)"
+        hasPv
+        wearCost={0.0623}
+      />,
+    );
+    expect(html.match(/Slidomkostning i styringen/g)).toHaveLength(2);
+    expect(html).toContain("0,06 kr. pr. afladet kWh");
+    expect(wearText("price_optimized", 0.125)).toBe("0,12 kr. pr. afladet kWh");
+    expect(wearText("self_consumption", 0.06)).toBeNull();
+    expect(wearText("price_optimized", undefined)).toBeNull();
+    expect(wearText("price_optimized", Number.NaN)).toBeNull();
+    expect(render({ price_optimized: strategy("price_optimized", 2800) })).not.toContain(
+      "Slidomkostning",
+    );
   });
 
   it("does not show the no-PV note when PV is present", () => {

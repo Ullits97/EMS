@@ -251,11 +251,14 @@ def sampled_lifetime(years: int, exact: list[int], solve, cycles, calendar_rate,
 
 
 def simulate_scenarios(
-    request: SimulationRequest, cfg: PriceScenarioConfig
+    request: SimulationRequest, cfg: PriceScenarioConfig, wear_dkk_kwh: float = 0.0
 ) -> dict[str, LifetimeRaw]:
-    """Lifetime runs of A and B′ for the low and high scenarios."""
+    """Lifetime runs of A and B′ for the low and high scenarios. B′ plans with
+    the main result's wear cost (wear.py), so its rules match the headline."""
     life = LifetimeInputs(request)
-    strategies = {s.name: s for s in request_strategies(request, None, life.defaults)}
+    strategies = {
+        s.name: s for s in request_strategies(request, None, life.defaults, wear_dkk_kwh)
+    }
     horizon = request.battery.lifetime_years
     exact = scenario_exact_years(life, horizon, cfg.lifetime_sampling)
     year_reuse = YearReuse()
@@ -314,23 +317,23 @@ def simulate_scenarios(
 
 
 def cached_scenarios(
-    request: SimulationRequest, cfg: PriceScenarioConfig
+    request: SimulationRequest, cfg: PriceScenarioConfig, wear_dkk_kwh: float = 0.0
 ) -> dict[str, LifetimeRaw]:
     """simulate_scenarios, reused across requests with equal physics through
     the lifetime cache (own namespace; low and high as separate entries)."""
     cache = get_lifetime_cache()
     if not is_enabled() or cache.maxsize <= 0:
-        return simulate_scenarios(request, cfg)
+        return simulate_scenarios(request, cfg, wear_dkk_kwh)
     from .simulate import _reference_token
 
     base_key = lifetime_key(request, _reference_token(request.site.price_area))
     factors = tuple(s.volatility_factor for s in cfg.scenarios)
-    key = f"price_scenarios:{factors}:{cfg.lifetime_sampling}:" + base_key
+    key = f"price_scenarios:{factors}:{cfg.lifetime_sampling}:{wear_dkk_kwh!r}:" + base_key
     computed: dict = {}
 
     def compute(which: str) -> LifetimeRaw:
         if not computed:
-            computed.update(simulate_scenarios(request, cfg))
+            computed.update(simulate_scenarios(request, cfg, wear_dkk_kwh))
         return computed[which]
 
     return {
@@ -354,13 +357,17 @@ def _figures(years: list[YearRun], request: SimulationRequest) -> ScenarioFigure
 
 
 def build_price_scenarios(
-    request: SimulationRequest, a_years: list[YearRun], b_headline: list[YearRun]
+    request: SimulationRequest,
+    a_years: list[YearRun],
+    b_headline: list[YearRun],
+    wear_dkk_kwh: float = 0.0,
 ) -> PriceScenarios:
-    """The result block: middle from the main run, low/high re-simulated."""
+    """The result block: middle from the main run, low/high re-simulated with
+    B′ at the main run's wear cost (`wear_dkk_kwh`, wear.py)."""
     from .economics import _blend
 
     cfg = load_price_scenario_config()
-    runs = cached_scenarios(request, cfg)
+    runs = cached_scenarios(request, cfg, wear_dkk_kwh)
     realism = request.scenario.realism_factor
     scenarios = []
     for sc in cfg.scenarios:

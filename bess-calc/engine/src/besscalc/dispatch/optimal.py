@@ -68,7 +68,9 @@ class OptimalConfig:
     """Tuning of strategy C. Defaults live in config/optimal_dispatch.yaml."""
 
     soc_levels: int = 61  # DP grid nodes over the usable SoC window
-    wear_cost_dkk_kwh: float = 0.05  # degradation penalty per kWh discharged (bus side)
+    # Wear penalty per kWh discharged (bus side). None = the value-based marginal
+    # wear cost computed per request (wear.py); a number fixes it.
+    wear_cost_dkk_kwh: float | None = None
     decision_hour: int = 13  # local hour when next-day day-ahead prices are known
     terminal_value_quantile: float = (
         0.25  # stored energy at horizon end valued at this buy quantile
@@ -255,6 +257,7 @@ def rolling_targets(
     bp: BatteryParams,
     cfg: OptimalConfig,
     extra_days: int = 0,
+    wear: float | None = None,  # wear-cost hook: per-request value (wear.py)
 ) -> Targets:
     """Targets for the whole year from daily re-optimisation (MPC).
 
@@ -288,15 +291,19 @@ def rolling_targets(
 
     # Terminal value: stored energy at horizon end worth a low quantile of the
     # horizon's buy prices (it can displace later imports), net of discharge
-    # loss. At the end of the year leftover energy is not credited (as A/B′).
+    # loss and of the wear its later discharge costs (else wear would push
+    # energy into the horizon end). At the end of the year leftover energy is
+    # not credited (as A/B′).
+    if wear is None:
+        wear = cfg.wear_cost_dkk_kwh or 0.0
     q = cfg.terminal_value_quantile
     tv = np.zeros(R)
     if q > 0:
         for r in range(R):
             if ends[r] < n:
-                tv[r] = max(lower_quantile_price(buy[starts[r] : ends[r]], q), 0.0) * bp.eta
+                tv[r] = max(lower_quantile_price(buy[starts[r] : ends[r]], q) - wear, 0.0) * bp.eta
 
-    tg, _ = solve_batched(B, S, Rr, Su, valid, tv, bp, cfg.soc_levels, cfg.wear_cost_dkk_kwh)
+    tg, _ = solve_batched(B, S, Rr, Su, valid, tv, bp, cfg.soc_levels, wear)
     y_dis = np.empty(n)
     y_pv = np.empty(n)
     y_grid = np.empty(n)

@@ -4,6 +4,20 @@ export const dkk = (v: number): string => `${Math.round(v).toLocaleString("da-DK
 export const num = (v: number, maxDecimals = 1): string =>
   v.toLocaleString("da-DK", { maximumFractionDigits: maxDecimals });
 
+// Python f"{v:.Nf}" with a decimal comma: exact binary ties round half-even
+// (0.125 -> "0,12"), so a number matches the engine's own Danish text.
+export function pyNum(v: number, decimals: number): string {
+  const j = v * 2 ** (decimals + 1);
+  const tie = Number.isInteger(j) && j % 2 !== 0 && Number.isSafeInteger(j * 5 ** decimals);
+  let text = v.toFixed(decimals);
+  if (tie) {
+    let q = Math.floor(Math.abs(v) * 10 ** decimals);
+    if (q % 2 === 1) q += 1;
+    text = (v < 0 ? "-" : "") + (q / 10 ** decimals).toFixed(decimals);
+  }
+  return text.replace(".", ",");
+}
+
 export const years =(v: number): string =>
   v.toLocaleString("da-DK", { maximumFractionDigits: 1 });
 

@@ -55,11 +55,12 @@ DEFAULT_SIZE = 128
 
 # Request fields that only enter the economics, never simulate_lifetime (nor
 # the optimal strategy's lifetime: `optimal_dispatch` only decides whether it
-# is computed).
+# is computed). `discount_rate` is not one of them: it discounts the value of
+# capacity in the dispatch wear cost (wear.py).
 ECONOMIC_ONLY_FIELDS = {
     "battery": ("name", "price_dkk_installed"),
     "pv": ("price_dkk_installed", "ownership"),
-    "scenario": ("realism_factor", "discount_rate", "optimal_dispatch", "price_scenarios"),
+    "scenario": ("realism_factor", "optimal_dispatch", "price_scenarios"),
 }
 
 _enabled = True

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dkk, dkkInterval, paybackYearsText, years } from "./format";
+import { dkk, dkkInterval, paybackYearsText, pyNum, years } from "./format";
 
 describe("dkk", () => {
   it("rounds to whole kroner with Danish thousands separator", () => {
@@ -48,5 +48,16 @@ describe("paybackYearsText", () => {
   it("marks a half-open interval as 'eller mere'", () => {
     expect(paybackYearsText(9.4, null, never)).toBe("9,4 år eller mere");
     expect(paybackYearsText(null, 13, never)).toBe("13 år eller mere");
+  });
+});
+
+describe("pyNum", () => {
+  it("rounds like Python's format (exact ties half-even) with a decimal comma", () => {
+    expect(pyNum(0.125, 2)).toBe("0,12");
+    expect(pyNum(0.375, 2)).toBe("0,38");
+    expect(pyNum(0.135, 2)).toBe("0,14");
+    expect(pyNum(0.0623, 2)).toBe("0,06");
+    expect(pyNum(2.5, 0)).toBe("2");
+    expect(pyNum(0, 2)).toBe("0,00");
   });
 });

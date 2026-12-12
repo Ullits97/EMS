@@ -101,6 +101,7 @@ class LifetimeRaw:
     start_year: int
     no_pv_years: list[float]  # grid cost with neither PV nor battery, per year (index 0 = year 1)
     aging: dict[str, AgingPath] = field(default_factory=dict)  # strategy name -> SoH path
+    wear: object | None = None  # wear-cost hook: wear.WearResult of the fixed point
 
 
 def _day_start_indices(index: pd.DatetimeIndex) -> np.ndarray:
@@ -578,6 +579,7 @@ def make_strategies(
     roundtrip_efficiency: float = 0.92,
     power_kw: float | None = None,
     usable_kwh: float | None = None,
+    wear_dkk_kwh: float = 0.0,  # wear-cost hook (wear.py)
 ) -> list[DispatchStrategy]:
     """Strategies A and B′. `power_kw` / `usable_kwh` (nominal usable
     capacity) size B′'s planner; None plans without those limits."""
@@ -590,12 +592,16 @@ def make_strategies(
             power_kw=power_kw,
             usable_kwh=usable_kwh,
             lookahead_hours=cfg.get("lookahead_hours", 12.0),
+            wear_dkk_kwh=wear_dkk_kwh,
         ),
     ]
 
 
 def request_strategies(
-    request: SimulationRequest, options: EngineOptions | None = None, defaults: dict | None = None
+    request: SimulationRequest,
+    options: EngineOptions | None = None,
+    defaults: dict | None = None,
+    wear_dkk_kwh: float = 0.0,  # wear-cost hook (wear.py)
 ) -> list[DispatchStrategy]:
     """A and B′ sized for the request's battery (nominal usable capacity of
     the SoC window, battery power)."""
@@ -604,7 +610,9 @@ def request_strategies(
     window = (
         bat.depth_of_discharge if opts.soc_window is None else opts.soc_window[1] - opts.soc_window[0]
     )
-    strategies = make_strategies(defaults, bat.roundtrip_efficiency, bat.power_kw, bat.capacity_kwh * window)
+    strategies = make_strategies(
+        defaults, bat.roundtrip_efficiency, bat.power_kw, bat.capacity_kwh * window, wear_dkk_kwh
+    )
     return contract_strategies(strategies, request.site)  # electricity-contract hook
 
 
@@ -720,6 +728,7 @@ def _strategy_key(strategy: DispatchStrategy) -> tuple:
             strategy.power_step_kwh,
             strategy.usable_kwh,
             strategy.lookahead_slots,
+            strategy.wear_dkk_kwh,
         )
     return (strategy.name,)
 
@@ -734,6 +743,7 @@ def _strategy_from_key(key: tuple) -> DispatchStrategy:
             usable_kwh=key[4],
             step_hours=1.0,
             lookahead_hours=float(key[5]),
+            wear_dkk_kwh=key[6],
         )
     if key[0] == SelfConsumptionStrategy.name:
         return SelfConsumptionStrategy()
@@ -940,7 +950,10 @@ class LifetimeInputs:
 
 
 def simulate_lifetime(
-    request: SimulationRequest, options: EngineOptions | None = None
+    request: SimulationRequest,
+    options: EngineOptions | None = None,
+    wear_dkk_kwh: float = 0.0,  # wear-cost hook: B′'s wear cost (wear.py)
+    only: tuple[str, ...] | None = None,  # wear-cost hook: simulate these strategies only
 ) -> LifetimeRaw:
     """Simulate year 1 in full detail and re-run every lifetime year with
     degraded capacity and the year-indexed tax timeline.
@@ -953,7 +966,9 @@ def simulate_lifetime(
     same path; None or a neutral instance gives the regular calculation."""
     life = LifetimeInputs(request, options)
     opts = life.opts
-    strategies = request_strategies(request, options, life.defaults)
+    strategies = request_strategies(request, options, life.defaults, wear_dkk_kwh)
+    if only is not None:  # wear-cost hook
+        strategies = [s for s in strategies if s.name in only]
     years: dict[str, list[YearRun]] = {s.name: [] for s in strategies}
     aging = {s.name: AgingPath.start() for s in strategies}
     no_pv_years: list[float] = []

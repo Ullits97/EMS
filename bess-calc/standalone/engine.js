@@ -1,6 +1,7 @@
 // Browser port of the besscalc Python engine (bess-calc/engine/src/besscalc).
 // Mirrors simulate.py, economics.py, prices.py, degradation.py, optimal_lifetime.py,
-// components/ and dispatch/ (A, B′ and the optimal strategy C) step for step;
+// wear.py, wear_report.py, components/ and dispatch/ (A, B′ and the optimal
+// strategy C) step for step;
 // Parity with the Python engine is enforced by engine/tests/test_standalone_parity.py.
 (function (root) {
   "use strict";
@@ -201,7 +202,7 @@
 
     // dispatch/price_optimized.py (strategy B′): same float64 operations in the same
     // order as the vectorised Python planner, one day (row block) at a time.
-    function makePriceOptimized(spec, site) {
+    function makePriceOptimized(spec, site, wear) { // site: contract hook; wear: wear-cost hook
       const cfg = defaults.strategy_b || {};
       // electricity-contract hook: fixed price -> contract.FIXED_PRICE_NO_CHARGE_QUANTILE
       const nq = site && site.contract === "fixed" ? 1.0 : (cfg.no_charge_quantile ?? 0.75);
@@ -247,7 +248,7 @@
           // Profitability gate: dearest strictly-later residual load.
           let laterMax = -Infinity;
           for (let s = m - 1; s >= 0; s--) {
-            const g = chargeOkH[s] === 1 && laterMax * rte > p[s];
+            const g = chargeOkH[s] === 1 && (laterMax - wear) * rte > p[s];
             gridable[s] = g ? 1 : 0;
             gridRefill[s] = g ? Math.max(slotCap - gridRefill[s], 0) * rte : 0;
             if (need[s] > 0 && p[s] > laterMax) laterMax = p[s];
@@ -261,10 +262,10 @@
             const tMax = Math.min(u, nd);
             for (let t = 0; t < tMax; t++) {
               const pt = p[t];
-              let r = reqR[t] + (((pu > pt ? nu : 0) - (pu < pt * rte ? gu : 0)) - pvu);
+              let r = reqR[t] + (((pu > pt ? nu : 0) - (pu < (pt - wear) * rte ? gu : 0)) - pvu);
               r = Math.min(r, cap);
               reqR[t] = Math.max(r, 0);
-              let q = reqT[t] + (((pu > pt / rte ? nu : 0) - (pu < pt ? gu : 0)) - pvu);
+              let q = reqT[t] + (((pu > pt / rte + wear ? nu : 0) - (pu < pt ? gu : 0)) - pvu);
               q = Math.min(q, cap);
               reqT[t] = Math.max(q, 0);
             }
@@ -470,8 +471,24 @@
         const sheet = dsoSheetYear(dso, startYear + off, rule);
         return sheet === dsoY1 ? f : sheet + "|" + f;
       };
+      // B′ is re-planned per price level (profitability gate) and per wear cost.
+      const planners = new Map(), plans = new Map();
+      function planB(wear, shared) {
+        const key = wear + "|" + shared.delta;
+        let plan = plans.get(key);
+        if (plan === undefined) {
+          let planner = planners.get(wear);
+          if (planner === undefined) {
+            planner = makePriceOptimized(req.battery, req.site, wear);
+            planners.set(wear, planner);
+          }
+          plan = planner(shared.prices.buy, pv, load);
+          plans.set(key, plan);
+        }
+        return plan;
+      }
       return {
-        pv, load, year, regimeKey,
+        pv, load, year, regimeKey, planB,
         co2: cols["co2_" + req.site.price_area] || null, // co2 hook (co2.py)
         calendarRate: req.battery.calendar_degradation_pct_yr / 100,
         cycleLife: req.battery.cycle_life,
@@ -479,13 +496,11 @@
       };
     }
 
-    function simulateLifetime(req, life) {
-      const planB = makePriceOptimized(req.battery, req.site);
+    function simulateLifetime(req, life, wear, only) {
       const planA = planSelfConsumption();
-      const plansB = new Map(); // B′ is re-planned per price level (profitability gate)
-      const names = ["self_consumption", "price_optimized"];
-      const years = { self_consumption: [], price_optimized: [] };
-      const aging = { self_consumption: agingStart(), price_optimized: agingStart() };
+      const names = only || ["self_consumption", "price_optimized"];
+      const years = {}, aging = {};
+      for (const name of names) { years[name] = []; aging[name] = agingStart(); }
       const noPvYears = [];
       const runs = new Map(); // (strategy, SoH, price shift): identical inputs, identical result
       for (let off = 0; off < req.battery.lifetime_years; off++) {
@@ -497,14 +512,7 @@
           const key = name + "|" + soh + "|" + shared.delta;
           let entry = runs.get(key);
           if (entry === undefined) {
-            let plan = planA;
-            if (name === "price_optimized") {
-              plan = plansB.get(shared.delta);
-              if (plan === undefined) {
-                plan = planB(shared.prices.buy, life.pv, life.load);
-                plansB.set(shared.delta, plan);
-              }
-            }
+            const plan = name === "price_optimized" ? life.planB(wear, shared) : planA;
             const bat = life.battery(soh);
             const run = runYear(life.pv, life.load, shared.prices, plan, bat, shared.base, life.co2);
             entry = { run, efc: cycles(run.discharge, bat) };
@@ -515,6 +523,78 @@
         }
       }
       return { years, noPvYears, aging };
+    }
+
+    // ---- wear.py: value-based marginal wear cost (fixed point over B′) --------------------
+    const WEAR = manifest.wear_config;
+    const roundWear = (x) => Number(pyFixed(x, 4));
+    function capacityValues(req, life, raw, wear) {
+      const runs = raw.years.price_optimized, soh = raw.aging.price_optimized.soh;
+      const nYears = runs.length, step = WEAR.fd_soh_step;
+      const bat1 = life.battery(1);
+      const usableNom = bat1.socMax - bat1.socMin;
+      const sampled = new Map();
+      for (const k of exactYears(life, nYears, true)) {
+        const lo = soh[k] - step;
+        if (usableNom <= 0 || lo <= 0) { sampled.set(k, 0); continue; }
+        const shared = life.year(k);
+        const bat = life.battery(lo);
+        const run = runYear(life.pv, life.load, shared.prices, life.planB(wear, shared), bat, shared.base);
+        const gain = total(runs[k]) - total(run);
+        sampled.set(k, Math.max(gain / (step * usableNom), 0));
+      }
+      const keys = [...sampled.keys()].sort((a, b) => a - b);
+      const out = [];
+      for (let k = 0; k < nYears; k++) {
+        if (sampled.has(k)) { out.push(sampled.get(k)); continue; }
+        const a = Math.max(...keys.filter((e) => e < k));
+        const b = Math.min(...keys.filter((e) => e > k));
+        out.push(sampled.get(a) + (k - a) / (b - a) * (sampled.get(b) - sampled.get(a)));
+      }
+      return out;
+    }
+    function estimateWear(req, life, raw, wear) {
+      const m = capacityValues(req, life, raw, wear);
+      const soh = raw.aging.price_optimized.soh, runs = raw.years.price_optimized;
+      const nYears = runs.length, rate = req.scenario.discount_rate;
+      const eta = life.battery(1).eff;
+      const fade = (1 - EOL_SOH) / life.cycleLife;
+      const byYear = [], loss = [];
+      for (let k = 0; k < nYears; k++) {
+        const lk = soh[k] <= SOH_FLOOR + 1e-12 ? 0 : fade / soh[k];
+        let value = 0;
+        for (let j = k + 1; j < nYears; j++) value += m[j] / Math.pow(1 + rate, j - k);
+        loss.push(lk / eta);
+        byYear.push(lk * value / eta);
+      }
+      let totalD = 0, weighted = 0;
+      for (const r of runs) totalD += r.discharge;
+      runs.forEach((r, k) => { weighted += r.discharge * byYear[k]; });
+      const mean = totalD > 0 ? weighted / totalD : sum(byYear) / nYears;
+      return { wear: mean, byYear, capacityValue: m, loss };
+    }
+    const converged = (est, used) => Math.abs(est - used) <= Math.max(WEAR.tol_dkk_kwh, WEAR.tol_rel * used);
+    function simulateWithWear(req, life) {
+      const raw = simulateLifetime(req, life, 0);  // pass 0: A and wear-blind B′
+      const zeroYears = raw.years.price_optimized, zeroAging = raw.aging.price_optimized;
+      let used = 0;
+      let est = estimateWear(req, life, raw, used);
+      const history = [est.wear];
+      let passes = 1;
+      while (passes < WEAR.max_passes && !converged(est.wear, used)) {
+        used = roundWear(est.wear);
+        const nxt = simulateLifetime(req, life, used, ["price_optimized"]);
+        passes += 1;
+        raw.years.price_optimized = nxt.years.price_optimized;
+        raw.aging.price_optimized = nxt.aging.price_optimized;
+        est = estimateWear(req, life, raw, used);
+        history.push(est.wear);
+      }
+      raw.wear = {
+        wear: used, source: "computed", history, passes, estimate: est,
+        zeroYears, zeroSoh: zeroAging.soh, zeroEfc: zeroAging.efc,
+      };
+      return raw;
     }
 
     // ---- dispatch/optimal.py + optimal_lifetime.py (strategy C) -------------------------
@@ -562,7 +642,7 @@
 
     // Rolling-horizon DP (MPC): one backward pass per daily problem; the targets of
     // problem r are executed until problem r+1 starts (rolling_targets/solve_batched).
-    function rollingTargets(buy, sell, pvFc, loadFc, bat, extraDays) {
+    function rollingTargets(buy, sell, pvFc, loadFc, bat, extraDays, wear) {
       const nd = dayStarts.length;
       const decisions = decisionPoints();
       const dayEnds = dayBounds.slice(1);
@@ -584,7 +664,7 @@
       const y = new Float64Array(K);
       for (let k = 0; k < K; k++) y[k] = socMin + dE * k;
       const eta = bat.eff, P = bat.powerStep, Pd = bat.powerStep, hi = eta * P;
-      const wear = OPT.wear_cost_dkk_kwh, q = OPT.terminal_value_quantile;
+      const q = OPT.terminal_value_quantile;
       const yDis = new Float64Array(n), yPv = new Float64Array(n), yGrid = new Float64Array(n);
       let V = new Float64Array(K), Vn = new Float64Array(K);
       const interp = (pos) => {
@@ -599,7 +679,7 @@
         const a = starts[r], e = ends[r];
         const execEnd = r + 1 < starts.length ? starts[r + 1] : n;
         let tv = 0;
-        if (q > 0 && e < n) tv = Math.max(lowerQuantilePrice(buy.subarray(a, e), q), 0) * eta;
+        if (q > 0 && e < n) tv = Math.max(lowerQuantilePrice(buy.subarray(a, e), q) - wear, 0) * eta;
         for (let k = 0; k < K; k++) V[k] = -tv * (y[k] - socMin);
         for (let t = e - 1; t >= a; t--) {
           const b = buy[t], rr = res[t], su = sur[t];
@@ -686,9 +766,9 @@
       return [Boolean(flag), "requested"];
     }
 
-    function exactYears(life, years, sampling = OPT.lifetime_sampling) {
+    function exactYears(life, years, sampling) {
       const out = [];
-      if (!sampling) { for (let k = 0; k < years; k++) out.push(k); return out; }
+      if (!(sampling === undefined ? OPT.lifetime_sampling : sampling)) { for (let k = 0; k < years; k++) out.push(k); return out; }
       const keys = Array.from({ length: years }, (_, k) => life.regimeKey(k));
       let k = 0;
       while (k < years) {
@@ -701,13 +781,13 @@
       return out.sort((a, b) => a - b);
     }
 
-    function simulateOptimalLifetime(req, life) {
+    function simulateOptimalLifetime(req, life, wear) {
       const pvFc = req.pv ? pvForecast(life.pv) : life.pv;
       const loadFc = loadForecast(life.load);
       const solve = (k, soh) => {
         const shared = life.year(k);
         const bat = life.battery(soh);
-        const tg = rollingTargets(shared.prices.buy, shared.prices.sell, pvFc, loadFc, bat, 0);
+        const tg = rollingTargets(shared.prices.buy, shared.prices.sell, pvFc, loadFc, bat, 0, wear);
         return settleYear(life.pv, life.load, shared.prices, tg, bat, shared.base, life.co2);
       };
       const years = req.battery.lifetime_years;
@@ -781,7 +861,7 @@
       return out;
     }
     // Strategies A and B′ over the lifetime on the volatility-scaled reference prices.
-    function simulateScenario(req, life, factor, exact) {
+    function simulateScenario(req, life, factor, exact, wear) {
       const vatF = vat;
       const scaled = scaleIntraday(cols["spot_" + req.site.price_area], factor);
       const tax = req.scenario.tax_scenario;
@@ -820,7 +900,8 @@
         return shared;
       };
       const planA = planSelfConsumption();
-      const planB = makePriceOptimized(req.battery, req.site); // contract: fixed-price quantile
+      // contract: fixed-price quantile; wear-cost: B′ plans with the main run's wear cost
+      const planB = makePriceOptimized(req.battery, req.site, wear);
       const cyclesOf = (run, soh) => cycles(run.discharge, life.battery(soh));
       const years = req.battery.lifetime_years;
       const a = sampledLifetime(years, exact, (k, soh) => {
@@ -854,12 +935,12 @@
       }
       return out.sort((a, b) => a - b);
     }
-    function priceScenarios(req, life, aYears, bHeadline) {
+    function priceScenarios(req, life, aYears, bHeadline, wear) {
       const exact = scenarioExactYears(life, req.battery.lifetime_years);
       const scenarios = PS.scenarios.map((sc) => {
         let a = aYears, b = bHeadline;
         if (sc.key !== "middle") {
-          const run = simulateScenario(req, life, sc.volatility_factor, exact);
+          const run = simulateScenario(req, life, sc.volatility_factor, exact, wear);
           a = run.a;
           b = run.b.map((y, i) => blend(y, a[i], req.scenario.realism_factor));
         }
@@ -1032,7 +1113,65 @@
       return lines;
     }
 
-    function optimalAssumptions(reason) {
+    // wear_report.py
+    const optimalWear = (w) => (OPT.wear_cost_dkk_kwh == null ? w.wear : OPT.wear_cost_dkk_kwh);
+    function wearOutcome(req, headline, soh, efc) {
+      const savings = headline.map(total);
+      return {
+        annual_savings_dkk: sum(savings) / savings.length,
+        npv_dkk: npv(req.battery.price_dkk_installed, savings, req.scenario.discount_rate),
+        equivalent_full_cycles_avg: sum(efc) / efc.length,
+        soh_end_of_life_pct: soh[soh.length - 1] * 100,
+      };
+    }
+    function wearInfo(req, w, bHeadline, bAging, zeroHeadline) {
+      const est = w.estimate;
+      const m = est ? est.capacityValue : null;
+      return {
+        wear_cost_dkk_kwh: w.wear,
+        source: w.source,
+        passes: w.passes,
+        history_dkk_kwh: w.history.slice(),
+        wear_cost_by_year_dkk_kwh: est ? est.byYear.slice() : null,
+        capacity_value_dkk_kwh_yr: m && m.length ? sum(m) / m.length : null,
+        capacity_loss_kwh_per_kwh: est ? est.loss[0] : null,
+        with_wear: wearOutcome(req, bHeadline, bAging.soh, bAging.efc),
+        without_wear: zeroHeadline === null ? null : wearOutcome(req, zeroHeadline, w.zeroSoh, w.zeroEfc),
+      };
+    }
+    function wearAssumptions(req, info, withC) {
+      const who = withC ? "Prisoptimeret og optimal styring" : "Prisoptimeret styring";
+      const w = fmtNumber(info.wear_cost_dkk_kwh, 2);
+      const head = info.source === "override"
+        ? `Slid i styringen: slidomkostningen er sat til ${w} kr. pr. afladet kWh. `
+        : `Slid i styringen: ${who} regner med en slidomkostning på ${w} kr. pr. afladet kWh. ` +
+          "Den er beregnet for dette batteri: 1.000 afladede kWh koster ca. " +
+          `${fmtNumber(info.capacity_loss_kwh_per_kwh * 1000, 2)} kWh kapacitet, og 1 kWh ` +
+          `kapacitet er i snit værd ca. ${fmtNumber(info.capacity_value_dkk_kwh_yr)} kr. om ` +
+          "året i besparelse resten af perioden (diskonteret). ";
+      const lines = [
+        head + "Styringen lader kun fra nettet, når prisforskellen efter tab også dækker sliddet. " +
+          "Slidomkostningen trækkes ikke fra besparelsen – sliddet tæller allerede med som tabt " +
+          "kapacitet.",
+      ];
+      const zero = info.without_wear, used = info.with_wear;
+      if (zero !== null && info.wear_cost_dkk_kwh > 0) {
+        const horizon = req.battery.lifetime_years;
+        lines.push(
+          "Prisoptimeret styring uden slidomkostning: " +
+            `${fmtNumber(zero.annual_savings_dkk)} kr./år i snit, nutidsværdi ` +
+            `${fmtNumber(zero.npv_dkk)} kr., ${fmtNumber(zero.equivalent_full_cycles_avg)} ` +
+            `cyklusser/år og ${fmtPercent(zero.soh_end_of_life_pct, 1)} restkapacitet efter ` +
+            `${horizon} år; med slidomkostning: ${fmtNumber(used.annual_savings_dkk)} kr./år, ` +
+            `nutidsværdi ${fmtNumber(used.npv_dkk)} kr., ` +
+            `${fmtNumber(used.equivalent_full_cycles_avg)} cyklusser/år og ` +
+            `${fmtPercent(used.soh_end_of_life_pct, 1)} restkapacitet.`,
+        );
+      }
+      return lines;
+    }
+
+    function optimalAssumptions(reason, wear) {
       const why = reason === "pv" ? "beregnes automatisk, fordi der er solceller" : "er beregnet efter ønske";
       return [
         `Optimal styring (beta) ${why}: hver dag kl. ${OPT.decision_hour} – når næste døgns ` +
@@ -1042,7 +1181,7 @@
           `${fmtPercent(OPT.pv_forecast_sigma_day * 100)} pr. dag og ` +
           `${fmtPercent(OPT.pv_forecast_sigma_hour * 100)} pr. time), forbrugsprognosen er ` +
           `gennemsnittet af samme tidspunkt 2–${1 + OPT.load_forecast_days} dage før; slid ` +
-          `prissættes med ${fmtNumber(OPT.wear_cost_dkk_kwh, 2)} kr./kWh i planlægningen; ` +
+          `prissættes med ${fmtNumber(wear, 2)} kr./kWh i planlægningen (se slid); ` +
           `gevinsten er skaleret med realismefaktor ${fmtNumber(OPT.realism_factor, 2)}.`,
       ];
     }
@@ -1352,16 +1491,16 @@
       const { name, price_dkk_installed, ...battery } = req.battery;
       const pv = req.pv && { kwp: req.pv.kwp, orientation: req.pv.orientation, tilt_deg: req.pv.tilt_deg };
       // Every scenario field except the economic-only ones (reuse.ECONOMIC_ONLY_FIELDS),
-      // so e.g. dso_tariff_rule is part of the key.
-      const { realism_factor, discount_rate, optimal_dispatch, price_scenarios, ...scenario } =
-        req.scenario;
+      // so e.g. dso_tariff_rule and discount_rate (it values capacity in the wear cost)
+      // are part of the key.
+      const { realism_factor, optimal_dispatch, price_scenarios, ...scenario } = req.scenario;
       return JSON.stringify([battery, pv, req.consumption, req.site, scenario]);
     }
     function cachedRun(req) {
       const key = physicsKey(req);
       if (lastRun === null || lastRun.key !== key) {
         const life = lifetimeInputs(req);
-        lastRun = { key, life, sim: simulateLifetime(req, life), opt: null };
+        lastRun = { key, life, sim: simulateWithWear(req, life), opt: null }; // wear-cost hook
       }
       return lastRun;
     }
@@ -1370,7 +1509,8 @@
       CustomLoad.requireSeries(req); // eloverblik hook
       const run = cachedRun(req);
       const life = run.life;
-      const { years: cachedYears, noPvYears, aging } = run.sim;
+      const raw = run.sim; // wear-cost hook: simulateWithWear
+      const { years: cachedYears, noPvYears, aging } = raw;
       const years = {
         self_consumption: cachedYears.self_consumption.map((y) => ({ ...y })),
         price_optimized: cachedYears.price_optimized.map((y) => ({ ...y })),
@@ -1384,22 +1524,28 @@
       const allAging = { ...aging };
       let extra = [], optimalInfo = null, optimalYear1 = null;
       const [want, reason] = wantsOptimal(req);
-      if (want && !(options && options.optimal === false)) {
-        if (run.opt === null) run.opt = simulateOptimalLifetime(req, life);
+      const withC = want && !(options && options.optimal === false);
+      if (withC) {
+        const cWear = optimalWear(raw.wear);
+        if (run.opt === null) run.opt = simulateOptimalLifetime(req, life, cWear);
         const opt = run.opt;
         optimalYear1 = opt.years[0]; // co2 hook
         const cHeadline = opt.years.map((y, i) => blend(y, a[i], OPT.realism_factor));
         strategies.optimal = economics("optimal", cHeadline, opt.years, req, opt.aging);
         allAging.optimal = opt.aging;
-        extra = optimalAssumptions(reason);
+        extra = optimalAssumptions(reason, cWear);
         optimalInfo = {
           computed_because: reason,
           realism_factor: OPT.realism_factor,
-          wear_cost_dkk_kwh: OPT.wear_cost_dkk_kwh,
+          wear_cost_dkk_kwh: cWear,
           decision_hour: OPT.decision_hour,
           exact_years: opt.exactYears,
         };
       }
+      // wear_report.py: the wear cost steering B′ and C, and B′ without it
+      const zeroHeadline = raw.wear.zeroYears.map((y, i) => blend(y, a[i], req.scenario.realism_factor));
+      const wearCost = wearInfo(req, raw.wear, bHeadline, aging.price_optimized, zeroHeadline);
+      extra = wearAssumptions(req, wearCost, withC).concat(extra);
       const result = {
         strategies,
         reference_year: manifest.reference_year,
@@ -1422,9 +1568,10 @@
       const co2 = co2Summary(req, life, co2Runs);
       if (co2 !== null) result.co2 = co2;
       if (req.scenario.price_scenarios === true) { // price-scenarios hook (opt-in)
-        result.price_scenarios = priceScenarios(req, life, a, bHeadline);
+        result.price_scenarios = priceScenarios(req, life, a, bHeadline, raw.wear.wear);
         result.assumptions.push(priceScenarioAssumption());
       }
+      result.wear_cost = wearCost; // wear-cost hook
       return result;
     }
 

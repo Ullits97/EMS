@@ -165,9 +165,17 @@ def test_simulate_dso_tariff_rule():
     flat = client.post("/api/v1/simulate", json=body).json()
     assert flat["input_echo"]["scenario"]["dso_tariff_rule"] == "first_year_flat"
     assert all(y["tariff_year"] == 2026 for y in flat["dso_tariff_years"])
+    # Year 1 has the same prices under both rules. Strategy A is identical; B′
+    # differs only through its wear cost (wear.py values capacity with the later
+    # years' tariffs), so its year 1 is close but not equal.
+    a_def = default["strategies"]["self_consumption"]
+    a_flat = flat["strategies"]["self_consumption"]
+    assert a_def["year1"] == a_flat["year1"]
     s_def = default["strategies"]["price_optimized"]
     s_flat = flat["strategies"]["price_optimized"]
-    assert s_def["year1"] == s_flat["year1"]
+    assert s_def["year1"]["savings_total_dkk"] == pytest.approx(
+        s_flat["year1"]["savings_total_dkk"], rel=0.01
+    )
     assert s_def["lifetime"] != s_flat["lifetime"]
 
 

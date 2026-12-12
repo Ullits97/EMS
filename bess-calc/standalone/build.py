@@ -37,6 +37,7 @@ from besscalc.models import DISCLAIMER
 from besscalc.optimal_lifetime import load_optimal_config
 from besscalc import price_scenarios  # price-scenarios hook
 from besscalc.price_scenarios import load_price_scenario_config
+from besscalc.wear import load_wear_config  # wear-cost hook
 from besscalc.pv_ownership import EXISTING_PV_ASSUMPTION_DA
 from besscalc.simulate import _day_start_indices, make_strategies
 
@@ -130,6 +131,7 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
             **dataclasses.asdict(load_price_scenario_config()),
             "max_gap": price_scenarios.MAX_GAP,
         },
+        "wear_config": dataclasses.asdict(load_wear_config()),  # wear-cost hook
         "meta": data.load_reference_meta(),
         "co2": None if co2_year is None else {"data_year": co2_year},  # co2 hook
         "tenant": _tenant_catalog(tenant_id),

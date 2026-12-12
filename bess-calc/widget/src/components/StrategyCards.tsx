@@ -2,7 +2,7 @@
 // computed: Selvforbrug (A), Prisoptimeret (B′, the headline) and, when
 // present, Optimal (beta) (C). Cards sit in a grid that stacks on phones.
 import type { StrategyEconomics } from "../types";
-import { dkk, dkkInterval, num, paybackYearsText } from "../format";
+import { dkk, dkkInterval, num, paybackYearsText, pyNum } from "../format";
 import { avgSavingsText } from "../savings";
 
 export const STRATEGY_ORDER = ["self_consumption", "price_optimized", "optimal"] as const;
@@ -53,15 +53,22 @@ export function agingText(s: StrategyEconomics, lifetime: number): string | null
   );
 }
 
+/** "0,06 kr./kWh" for the strategies the wear cost steers (B′, C), else null. */
+export function wearText(key: string, wearCost: number | null | undefined): string | null {
+  if (key === "self_consumption" || !finite(wearCost)) return null;
+  return `${pyNum(wearCost, 2)} kr. pr. afladet kWh`;
+}
+
 interface Props {
   strategies: Record<string, StrategyEconomics>;
   lifetimeYears: number;
   avgLabel: string;
   year1Label: string;
   hasPv: boolean;
+  wearCost?: number | null; // wear-cost hook: result.wear_cost.wear_cost_dkk_kwh
 }
 
-export function StrategyCards({ strategies, lifetimeYears, avgLabel, year1Label, hasPv }: Props) {
+export function StrategyCards({ strategies, lifetimeYears, avgLabel, year1Label, hasPv, wearCost }: Props) {
   const shown = STRATEGY_ORDER.filter((key) => strategies[key] != null);
   return (
     <>
@@ -79,6 +86,8 @@ export function StrategyCards({ strategies, lifetimeYears, avgLabel, year1Label,
             ["Nutidsværdi (NPV)", npvText(s)],
           ];
           if (aging) rows.push(["Slid på batteriet", aging]);
+          const wear = wearText(key, wearCost);
+          if (wear) rows.push(["Slidomkostning i styringen", wear]);
           return (
             <li
               key={key}

@@ -46,7 +46,9 @@ from .format_da import (
 from .pv_ownership import EXISTING_PV_ASSUMPTION_DA, pv_is_existing
 from .custom_load import echo_request, patch_assumptions  # eloverblik hook
 from .reuse import cached_lifetime, cached_optimal  # faster-sizing hook
-from .simulate import LifetimeRaw, YearRun, make_strategies, simulate_lifetime
+from .simulate import LifetimeRaw, YearRun, make_strategies
+from .wear import simulate_with_wear  # wear-cost hook
+from .wear_report import optimal_wear, wear_assumptions, wear_info  # wear-cost hook
 from .dispatch.optimal import LABEL_DA as OPTIMAL_LABEL_DA  # optimal-dispatch hook
 from .dispatch.optimal import NAME as OPTIMAL_NAME
 from .optimal_lifetime import load_optimal_config, simulate_optimal_lifetime, wants_optimal
@@ -283,7 +285,7 @@ def degradation_assumptions(request: SimulationRequest, aging: dict[str, AgingPa
     return lines
 
 
-def optimal_assumptions(cfg, reason: str) -> list[str]:
+def optimal_assumptions(cfg, reason: str, wear: float) -> list[str]:
     """Danish lines describing strategy C (appended when it was computed)."""
     why = (
         "beregnes automatisk, fordi der er solceller"
@@ -298,7 +300,7 @@ def optimal_assumptions(cfg, reason: str) -> list[str]:
         f"{fmt_percent(cfg.pv_forecast_sigma_day * 100)} pr. dag og "
         f"{fmt_percent(cfg.pv_forecast_sigma_hour * 100)} pr. time), forbrugsprognosen er "
         f"gennemsnittet af samme tidspunkt 2–{1 + cfg.load_forecast_days} dage før; slid "
-        f"prissættes med {fmt_number(cfg.wear_cost_dkk_kwh, 2)} kr./kWh i planlægningen; "
+        f"prissættes med {fmt_number(wear, 2)} kr./kWh i planlægningen (se slid); "
         f"gevinsten er skaleret med realismefaktor {fmt_number(cfg.realism_factor, 2)}.",
     ]
 
@@ -396,7 +398,7 @@ def run_simulation(
         from .advanced import run_advanced_simulation
 
         return run_advanced_simulation(request)
-    raw = cached_lifetime(request, options, simulate_lifetime)  # faster-sizing hook
+    raw = cached_lifetime(request, options, simulate_with_wear)  # faster-sizing + wear-cost hooks
     realism = request.scenario.realism_factor
     strategies = {s.name: s for s in make_strategies()}
 
@@ -430,25 +432,42 @@ def run_simulation(
     want, reason = wants_optimal(request)
     if want:
         cfg = load_optimal_config()
-        opt = cached_optimal(request, options, simulate_optimal_lifetime)
+        c_wear = optimal_wear(cfg, raw.wear)  # wear-cost hook
+        opt = cached_optimal(
+            request, options, lambda r, o: simulate_optimal_lifetime(r, o, wear=c_wear)
+        )
         c_headline = [_blend(c, a, cfg.realism_factor) for c, a in zip(opt.years, a_years)]
         result_strategies[OPTIMAL_NAME] = _strategy_economics(
             OPTIMAL_NAME, OPTIMAL_LABEL_DA, c_headline, opt.years, request, opt.aging
         )
         aging[OPTIMAL_NAME] = opt.aging
         co2_runs[OPTIMAL_NAME] = opt.years[0]  # co2 hook
-        extra_assumptions = optimal_assumptions(cfg, reason)
+        extra_assumptions = optimal_assumptions(cfg, reason, c_wear)
         optimal_info = OptimalDispatchInfo(
             computed_because=reason,
             realism_factor=cfg.realism_factor,
-            wear_cost_dkk_kwh=cfg.wear_cost_dkk_kwh,
+            wear_cost_dkk_kwh=c_wear,
             decision_hour=cfg.decision_hour,
             exact_years=opt.exact_years,
         )
+    # wear-cost hook: the wear cost steering B′ and C, and B′ without it (wear_report.py)
+    wear_cost = None
+    if raw.wear is not None:
+        zero = raw.wear.zero_years
+        wear_cost = wear_info(
+            request,
+            raw.wear,
+            b_headline,
+            raw.aging["price_optimized"],
+            None if zero is None else [_blend(b, a, realism) for b, a in zip(zero, a_years)],
+        )
+        extra_assumptions = wear_assumptions(request, wear_cost, want) + extra_assumptions
     # price-scenarios hook: low/middle/high volatility (price_scenarios.py)
     price_scenarios = None
     if wants_price_scenarios(request, options):
-        price_scenarios = build_price_scenarios(request, a_years, b_headline)
+        price_scenarios = build_price_scenarios(
+            request, a_years, b_headline, 0.0 if raw.wear is None else raw.wear.wear_dkk_kwh
+        )
         extra_assumptions = extra_assumptions + [price_scenario_assumption()]
     return SimulationResult(
         strategies=result_strategies,
@@ -472,4 +491,5 @@ def run_simulation(
         ),
         co2=co2_summary(request, options, co2_runs),  # co2 hook
         price_scenarios=price_scenarios,  # price-scenarios hook
+        wear_cost=wear_cost,  # wear-cost hook
     )

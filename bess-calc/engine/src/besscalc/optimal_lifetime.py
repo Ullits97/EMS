@@ -105,9 +105,10 @@ def exact_years(life: LifetimeInputs, years: int, sampling: bool) -> list[int]:
 class OptimalSolver:
     """Solves single C years for one request (forecasts computed once)."""
 
-    def __init__(self, life: LifetimeInputs, cfg: OptimalConfig):
+    def __init__(self, life: LifetimeInputs, cfg: OptimalConfig, wear: float | None = None):
         self.life = life
         self.cfg = cfg
+        self.wear = wear  # wear-cost hook: DP wear penalty (None = cfg value)
         self.pv_fc = pv_forecast(life.pv, cfg)
         self.load_fc = load_forecast(life.load, cfg.load_forecast_days)
         self.day_starts, self.decisions = decision_points(life.index, cfg.decision_hour)
@@ -131,6 +132,7 @@ class OptimalSolver:
             BatteryParams.from_battery(battery),
             self.cfg,
             extra_days=self.cfg.perfect_extra_days if perfect else 0,
+            wear=self.wear,
         )
         return settle_year(
             life.pv, life.load, prices, targets, battery, life.tolerance, base_cost,
@@ -145,10 +147,11 @@ def simulate_optimal_lifetime(
     request: SimulationRequest,
     options: EngineOptions | None = None,
     cfg: OptimalConfig | None = None,
+    wear: float | None = None,  # wear-cost hook: B′'s fixed-point wear cost (wear.py)
 ) -> OptimalLifetime:
     cfg = cfg or load_optimal_config()
     life = LifetimeInputs(request, options)
-    solver = OptimalSolver(life, cfg)
+    solver = OptimalSolver(life, cfg, wear)
     years = request.battery.lifetime_years
     exact = exact_years(life, years, cfg.lifetime_sampling)
     aging = AgingPath.start()
