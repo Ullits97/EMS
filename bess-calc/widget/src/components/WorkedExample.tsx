@@ -24,17 +24,17 @@ export function WorkedExample({ strategy, year1Label }: Props) {
   const collapsed = Math.abs(costHigh - costLow) < 50;
 
   const withBatteryText = collapsed
-    ? dkk(withBattery)
-    : `${dkk(costLow)} – ${dkk(costHigh)}`;
+    ? amount(withBattery)
+    : range(costLow, costHigh);
   const savingsText = collapsed
-    ? dkk(baseline - withBattery)
-    : `${dkk(baseline - costHigh)} – ${dkk(baseline - costLow)}`;
+    ? amount(baseline - withBattery)
+    : range(baseline - costHigh, baseline - costLow);
 
   return (
     <div className="bc-worked-example">
       <div className="bc-worked-row">
         <span>Din elregning uden batteri i {year1Label}</span>
-        <span>{dkk(baseline)}</span>
+        <span>{amount(baseline)}</span>
       </div>
       <div className="bc-worked-row">
         <span>Din elregning med batteri i {year1Label} ({strategy.label_da})</span>
@@ -45,5 +45,19 @@ export function WorkedExample({ strategy, year1Label }: Props) {
         <span>{savingsText}</span>
       </div>
     </div>
+  );
+}
+
+// Amounts never break inside ("6.144 kr."); an interval may wrap after the
+// dash on narrow screens instead of overflowing the card.
+function amount(v: number) {
+  return <span className="bc-nowrap">{dkk(v)}</span>;
+}
+
+function range(low: number, high: number) {
+  return (
+    <>
+      {amount(low)} – {amount(high)}
+    </>
   );
 }

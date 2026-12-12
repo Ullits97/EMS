@@ -41,6 +41,8 @@ test("390 px: comparison tables are not clipped and the chart tooltip stays off 
       const table = w.querySelector("table") as HTMLElement;
       const stacked = getComputedStyle(table).display === "block";
       const clippedCells = Array.from(w.querySelectorAll<HTMLElement>("th, td"))
+        // Stacked tables hide their header row visually (screen readers only).
+        .filter((c) => !(stacked && c.closest("thead")))
         .filter((c) => c.getBoundingClientRect().width > 0 && c.scrollWidth > c.clientWidth + 1)
         .map((c) => c.textContent);
       return { stacked, fits: w.scrollWidth <= w.clientWidth, clippedCells };
@@ -53,6 +55,24 @@ test("390 px: comparison tables are not clipped and the chart tooltip stays off 
   }
   // Wrapper stays keyboard-focusable.
   await expect(page.locator(".bc-table-wrap").first()).toHaveAttribute("tabindex", "0");
+
+  // No horizontal page scroll, and no box (visually hidden table headers and
+  // the worked example's interval included) reaches past the viewport.
+  await page
+    .locator("details:not(.bc-op)")
+    .evaluateAll((ds) => ds.forEach((d) => ((d as HTMLDetailsElement).open = true)));
+  const overflow = await page.evaluate(() => {
+    const vw = document.documentElement.clientWidth;
+    const beyond = Array.from(document.querySelectorAll<HTMLElement>(".bc-root *"))
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.right > vw + 0.5;
+      })
+      .map((el) => `${el.tagName}.${el.className}: ${(el.textContent ?? "").slice(0, 40)}`);
+    return { scroll: document.documentElement.scrollWidth - vw, beyond };
+  });
+  expect(overflow.scroll).toBeLessThanOrEqual(0);
+  expect(overflow.beyond).toEqual([]);
 
   // No floating tooltip over the bars on phones; values are listed below.
   await page.locator(".bc-chart .recharts-bar-rectangle").first().hover();

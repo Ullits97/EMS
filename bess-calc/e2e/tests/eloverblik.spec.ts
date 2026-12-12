@@ -74,6 +74,18 @@ test("own consumption from an Eloverblik CSV: summary, request and result", asyn
   await details.locator("summary").click();
   await expect(details).toContainText("kWh/år (dit eget forbrug fra Eloverblik)");
   await expectNoBrokenNumbers(page);
+
+  // operation chart: sent with the series (the echo has only a digest) and loads.
+  const tsSent: SimBody[] = [];
+  page.on("request", (r) => {
+    if (r.url() === `${API_URL}/api/v1/simulate/timeseries`) tsSent.push(r.postDataJSON() as SimBody);
+  });
+  const op = page.locator("details.bc-op");
+  const tsResponse = page.waitForResponse((r) => r.url() === `${API_URL}/api/v1/simulate/timeseries`);
+  await op.locator("summary").click();
+  expect((await tsResponse).status()).toBe(200);
+  await expect(op.locator(".bc-op-body")).toBeVisible();
+  expect(tsSent[0].request.consumption.series_kwh).toHaveLength(8760);
 });
 
 test("PV owner: production point recognised, gross load reconstructed", async ({ page }) => {

@@ -382,12 +382,22 @@
     width: 100%;
   }
 
-  .bc-table--stack thead {
+  /* Visually hidden but read by screen readers. The row and cells are
+     shrunk too, so no header box reaches past the viewport. */
+  .bc-table--stack thead,
+  .bc-table--stack thead tr,
+  .bc-table--stack thead th {
     position: absolute;
+    display: block;
     width: 1px;
     height: 1px;
+    padding: 0;
+    margin: 0;
+    border: 0;
     overflow: hidden;
     clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .bc-table--stack tr {
@@ -567,8 +577,13 @@
 }
 
 .bc-worked-row > span:last-child {
-  white-space: nowrap;
+  /* never narrower than one amount; an interval wraps after its dash */
+  min-width: min-content;
   text-align: right;
+}
+
+.bc-nowrap {
+  white-space: nowrap;
 }
 
 .bc-worked-row--total {
