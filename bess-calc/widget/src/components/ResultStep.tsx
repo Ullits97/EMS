@@ -372,7 +372,7 @@ export function ResultStep({
       {priceScenarios.status !== "idle" ? ( // price-scenarios hook
         <>
           <h3 className="bc-section-title" id="bc-prisscenarier">
-            Hvis elpriserne svinger mindre eller mere (prisscenarier)
+            Hvis elpriserne svinger som i tidligere år (prisscenarier)
           </h3>
           <PriceScenarioCards
             state={priceScenarios}

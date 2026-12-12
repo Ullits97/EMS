@@ -2,8 +2,9 @@
 CO2, Eloverblik series, price scenarios, wear cost, ancillary and operation
 chart branches: the features must agree on one dispatch.
 
-* price scenarios: a scenario at volatility factor 1.0 re-runs exactly the
-  main lifetime of A and B′ (same wear cost, contract, series and DSO sheets);
+* price scenarios: re-running the reference price year as a scenario gives
+  exactly the main lifetime of A and B′ (same wear cost, contract, series and
+  DSO sheets);
 * wear: the fixed point converges with every feature switched on;
 * CO2: the block is booked from the same year-1 dispatch as the economics;
 * energy: per-step balance (account_year raises otherwise) and the
@@ -69,28 +70,28 @@ def _cases() -> dict[str, SimulationRequest]:
     }
 
 
-def _unit_factor_cfg():
-    cfg = load_price_scenario_config()
-    unit = tuple(dataclasses.replace(s, volatility_factor=1.0) for s in cfg.scenarios)
+def _exact_cfg():
     # Every year exact: sampled years would interpolate the aging path.
-    return dataclasses.replace(cfg, scenarios=unit, lifetime_sampling=False)
+    return dataclasses.replace(load_price_scenario_config(), lifetime_sampling=False)
 
 
 @pytest.mark.parametrize("case", sorted(_cases()))
-def test_unit_price_scenario_reproduces_main_lifetime(case):
-    """Factor 1.0 must give the main run's A and wear-aware B′ in every
-    exactly simulated year (contract, custom series and DSO sheets included)."""
+def test_reference_price_year_reproduces_main_lifetime(case):
+    """The reference price year re-run as a scenario must give the main run's
+    A and wear-aware B′ in every exactly simulated year (contract, custom
+    series and DSO sheets included)."""
     request = _cases()[case]
     raw = simulate_with_wear(request)
     wear = raw.wear.wear_dkk_kwh
-    cfg = _unit_factor_cfg()
-    runs = simulate_scenarios(request, cfg, wear)
+    cfg = _exact_cfg()
+    ref = LifetimeInputs(request).reference_year
+    runs = simulate_scenarios(request, cfg, wear, years=[ref])
     exact = scenario_exact_years(
         LifetimeInputs(request), request.battery.lifetime_years, cfg.lifetime_sampling
     )
     for name in ("self_consumption", "price_optimized"):
         for k in exact:
-            main, sc = raw.years[name][k], runs["low"].years[name][k]
+            main, sc = raw.years[name][k], runs[ref].years[name][k]
             for field in ("cost_dkk", "import_kwh", "export_kwh", "discharge_kwh"):
                 assert getattr(sc, field) == pytest.approx(
                     getattr(main, field), rel=1e-9, abs=1e-6

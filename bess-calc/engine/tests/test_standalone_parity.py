@@ -197,7 +197,7 @@ def _parity_cases() -> dict[str, SimulationRequest]:
     cases["custom_leap_hourly_with_pv_considering"] = golden_b.model_copy(
         update={"consumption": ConsumptionSpec(series_kwh=leap)}
     )
-    # Price scenarios (opt-in): low/high re-run A and B′ on volatility-scaled prices,
+    # Price scenarios (opt-in): every price year re-runs A and B′ on its aligned prices,
     # sampled (4 exact years) over 15 years and exact over a short lifetime.
     def _with_scenarios(request: SimulationRequest) -> SimulationRequest:
         return request.model_copy(

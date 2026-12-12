@@ -748,6 +748,16 @@
   border: 2px solid var(--bc-primary);
   padding: 11px;
 }
+.bc-scenario-cards--outlier {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+.bc-scenario-card--outlier {
+  border-style: dotted;
+  color: var(--bc-text-2);
+}
+.bc-scenario-outlier-intro {
+  margin: 12px 0 8px;
+}
 /* --- ancillary hook: systemydelser via aggregator --- */
 .bc-anc {
   border: 1px solid var(--bc-border);

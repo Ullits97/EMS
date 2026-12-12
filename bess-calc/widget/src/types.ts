@@ -36,7 +36,7 @@ export interface SimulationRequest {
   };
   site: { price_area: "DK1" | "DK2"; dso: string } & SiteContract; // contract: ./contract.ts
   // optimal_dispatch: strategy C ("Optimal styring (beta)"); omitted = only with PV.
-  // price_scenarios: opt-in low/middle/high price volatility (price-scenarios hook).
+  // price_scenarios: opt-in historical price-year scenarios (price-scenarios hook).
   scenario: { tax_scenario: string; optimal_dispatch?: boolean; price_scenarios?: boolean };
   ancillary?: AncillarySpec; // ancillary hook: systemydelser via an aggregator (opt-in)
 }
@@ -161,7 +161,7 @@ export interface Co2Summary {
   strategies: Record<string, Co2StrategyEffect>;
 }
 
-// price-scenarios hook: savings under lower / current / higher price volatility.
+// price-scenarios hook: savings with the prices of real historical years.
 export interface ScenarioFigures {
   year1_savings_dkk: number;
   annual_savings_dkk_avg: number;
@@ -170,18 +170,25 @@ export interface ScenarioFigures {
 }
 
 export interface PriceScenario {
-  key: "low" | "middle" | "high";
+  key: string;
+  year: number;
   label_da: string;
-  volatility_factor: number;
   description_da: string;
+  in_range: boolean;
+  reference: boolean;
+  normalisation_factor: number;
+  daily_spread_dkk_kwh: number;
   strategies: Record<string, ScenarioFigures>;
 }
 
 export interface PriceScenarios {
   basis_strategy: string;
+  reference_year: number;
+  range_years: number[];
   scenarios: PriceScenario[];
   exact_years: number[];
   note_da: string;
+  method_da: string;
 }
 
 export interface WearOutcome {

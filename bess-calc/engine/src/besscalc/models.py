@@ -140,10 +140,10 @@ class ScenarioConfig(BaseModel):
         description="DSO tariff years: published sheets, then the last one held flat "
         "(default), or the year-1 tariff for every year",
     )
-    # price-scenarios hook: low/middle/high volatility (price_scenarios.py).
+    # price-scenarios hook: historical price years (price_scenarios.py).
     # Opt-in: true = computed (plain requests); unset/false = not computed.
     price_scenarios: bool | None = Field(
-        default=None, description="Also compute the low/middle/high price scenarios (opt-in)"
+        default=None, description="Also compute the historical price-year scenarios (opt-in)"
     )
     omit_optimal_when_none = omit_none_keys("optimal_dispatch", "dso_tariff_rule", "price_scenarios")
 

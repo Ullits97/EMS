@@ -849,18 +849,24 @@
       return { years: out, exactYears: exact.map((k) => k + 1), aging };
     }
 
-    // ---- price_scenarios.py (low / middle / high intraday volatility) ------------------
+    // ---- price_scenarios.py + historic_prices.py (historical price years) ---------------
     const PS = manifest.price_scenarios;
-    function scaleIntraday(spot, factor) {
-      const out = new Float64Array(n);
-      for (let i = 0; i < dayStarts.length; i++) {
-        const lo = dayBounds[i], hi = dayBounds[i + 1];
-        let s = 0;
-        for (let t = lo; t < hi; t++) s += spot[t];
-        const mean = s / (hi - lo);
-        for (let t = lo; t < hi; t++) out[t] = mean + factor * (spot[t] - mean);
+    // Aligned + normalised price years, exported by build.py as one value per
+    // hour after the regular columns (held flat over the hour's four slots).
+    const priceYears = new Map();
+    function priceYearSpot(area, year) {
+      if (year === manifest.reference_year) return cols["spot_" + area];
+      const key = `hist_${area}_${year}`;
+      let spot = priceYears.get(key);
+      if (spot === undefined) {
+        const h = PS.history, i = h.columns.indexOf(key);
+        if (i < 0) throw new Error(`price year ${year} (${area}) missing from reference data`);
+        const hourly = new Float64Array(buffer, (manifest.columns.length * n + i * h.length) * 8, h.length);
+        spot = new Float64Array(n);
+        for (let t = 0; t < n; t++) spot[t] = hourly[t >> 2];
+        priceYears.set(key, spot);
       }
-      return out;
+      return spot;
     }
     function sampledLifetime(years, exact, solve, cyclesOf, life) {
       const aging = agingStart();
@@ -889,10 +895,9 @@
       }
       return out;
     }
-    // Strategies A and B′ over the lifetime on the volatility-scaled reference prices.
-    function simulateScenario(req, life, factor, exact, wear) {
+    // Strategies A and B′ over the lifetime on the spot prices of one price year.
+    function simulateScenario(req, life, scaled, exact, wear) {
       const vatF = vat;
-      const scaled = scaleIntraday(cols["spot_" + req.site.price_area], factor);
       const tax = req.scenario.tax_scenario;
       const y1 = buildPrices(scaled, req.site, tax, startYear);
       const byDelta = new Map();
@@ -966,16 +971,19 @@
     }
     function priceScenarios(req, life, aYears, bHeadline, wear) {
       const exact = scenarioExactYears(life, req.battery.lifetime_years);
+      const ref = manifest.reference_year, area = req.site.price_area;
       const scenarios = PS.scenarios.map((sc) => {
         let a = aYears, b = bHeadline;
-        if (sc.key !== "middle") {
-          const run = simulateScenario(req, life, sc.volatility_factor, exact, wear);
+        if (sc.year !== ref) {
+          const run = simulateScenario(req, life, priceYearSpot(area, sc.year), exact, wear);
           a = run.a;
           b = run.b.map((y, i) => blend(y, a[i], req.scenario.realism_factor));
         }
+        const st = PS.history.stats[area][String(sc.year)];
         return {
-          key: sc.key, label_da: sc.label_da, volatility_factor: sc.volatility_factor,
-          description_da: sc.description_da,
+          key: String(sc.year), year: sc.year, label_da: String(sc.year),
+          description_da: sc.note_da, in_range: sc.in_range, reference: sc.year === ref,
+          normalisation_factor: st.normalisation_factor, daily_spread_dkk_kwh: st.daily_spread,
           strategies: {
             self_consumption: scenarioFigures(a, req),
             price_optimized: scenarioFigures(b, req),
@@ -984,19 +992,23 @@
       });
       return {
         basis_strategy: "price_optimized",
+        reference_year: ref,
+        range_years: PS.scenarios.filter((sc) => sc.in_range).map((sc) => sc.year),
         scenarios,
         exact_years: exact.map((k) => k + 1),
         note_da: PS.note_da,
+        method_da: PS.method_da,
       };
     }
     function priceScenarioAssumption() {
-      const [low, , high] = PS.scenarios;
-      return "Prisscenarier (lav/middel/høj): middel er referenceårets priser. Lav og høj ganger " +
-        "hver kvarters afvigelse fra døgnets gennemsnitspris med " +
-        `${fmtNumber(low.volatility_factor, 2)} og ${fmtNumber(high.volatility_factor, 2)} ` +
-        "(døgnets gennemsnitspris er uændret). Faktorerne bygger på prisudsvingene i " +
-        "2021–2025; det er forudsætninger, ikke prognoser. Optimal styring (beta) " +
-        "indgår ikke i scenarierne.";
+      const inRange = PS.scenarios.filter((d) => d.in_range).map((d) => String(d.year));
+      const outside = PS.scenarios.filter((d) => !d.in_range).map((d) => String(d.year));
+      let line = "Prisscenarier: besparelsen er også regnet med de faktiske day-ahead-priser fra " +
+        `${inRange.slice(0, -1).join(", ")} og ${inRange[inRange.length - 1]} (spændet lav–høj)`;
+      if (outside.length) line += ` og ${outside.join(", ")} (kun til sammenligning)`;
+      return line + ". Hvert år er lagt på referenceårets kalender (ugedag mod ugedag) og ganget op eller " +
+        "ned til referenceårets gennemsnitspris, så kun prismønstret er forskelligt; det er " +
+        "forudsætninger, ikke prognoser. Optimal styring (beta) indgår ikke i scenarierne.";
     }
 
     // ---- ancillary.py + ancillary_sim.py (systemydelser via an aggregator) ------------

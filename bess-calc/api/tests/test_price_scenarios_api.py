@@ -1,4 +1,4 @@
-"""API: opt-in scenario.price_scenarios flag (low / middle / high price volatility)."""
+"""API: opt-in scenario.price_scenarios flag (historical price-year scenarios)."""
 
 import copy
 import sys
@@ -26,20 +26,26 @@ def test_without_flag_no_scenarios_block():
     assert "price_scenarios" not in data["input_echo"]["scenario"]
 
 
-def test_flag_adds_low_middle_high_and_keeps_strategies():
+def test_flag_adds_price_years_and_keeps_strategies():
     plain = client.post("/api/v1/simulate", json=_body()).json()
     resp = client.post("/api/v1/simulate", json=_body(price_scenarios=True))
     assert resp.status_code == 200
     data = resp.json()
     block = data["price_scenarios"]
-    assert [s["key"] for s in block["scenarios"]] == ["low", "middle", "high"]
+    assert [s["year"] for s in block["scenarios"]] == [2021, 2022, 2023, 2024, 2025]
+    assert block["range_years"] == [2021, 2023, 2024, 2025]
     assert data["strategies"] == plain["strategies"]
-    middle = block["scenarios"][1]["strategies"]["price_optimized"]
+    ref = block["scenarios"][-1]
+    assert ref["reference"] is True and ref["key"] == "2025"
     headline = plain["strategies"]["price_optimized"]
-    assert middle["year1_savings_dkk"] == headline["year1"]["savings_total_dkk"]
-    low, high = (block["scenarios"][i]["strategies"]["price_optimized"] for i in (0, 2))
-    assert low["annual_savings_dkk_avg"] < middle["annual_savings_dkk_avg"]
-    assert middle["annual_savings_dkk_avg"] < high["annual_savings_dkk_avg"]
+    assert ref["strategies"]["price_optimized"]["year1_savings_dkk"] == (
+        headline["year1"]["savings_total_dkk"]
+    )
+    crisis = block["scenarios"][1]
+    assert crisis["year"] == 2022 and crisis["in_range"] is False
+    avgs = {s["year"]: s["strategies"]["price_optimized"]["annual_savings_dkk_avg"]
+            for s in block["scenarios"]}
+    assert len(set(avgs.values())) == 5
     assert data["input_echo"]["scenario"]["price_scenarios"] is True
 
 

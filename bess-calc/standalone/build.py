@@ -87,7 +87,10 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
     for name, values in cols.items():
         if len(values) != n:
             raise ValueError(f"{name} has {len(values)} steps, expected {n}")
-    blob = np.concatenate([np.asarray(v, dtype="<f8") for v in cols.values()]).tobytes()
+    history = _price_history(spot, idx)  # price-scenarios hook: historical price years
+    blob = np.concatenate(
+        [np.asarray(v, dtype="<f8") for v in [*cols.values(), *history["arrays"].values()]]
+    ).tobytes()
 
     tariffs = data.load_tariffs()
     taxes = data.load_taxes()
@@ -136,6 +139,7 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
         "price_scenarios": {
             **dataclasses.asdict(load_price_scenario_config()),
             "max_gap": price_scenarios.MAX_GAP,
+            "history": history["manifest"],
         },
         "wear_config": dataclasses.asdict(load_wear_config()),  # wear-cost hook
         "meta": data.load_reference_meta(),
@@ -149,6 +153,38 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
     packed = {"encoding": "base64-float64le", "data": base64.b64encode(blob).decode("ascii")}
     (out / "reference-data.json").write_text(json.dumps(packed), encoding="utf-8")
     return manifest
+
+
+def _price_history(spot: dict, idx) -> dict:
+    """Spot series of the price-year scenarios (historic_prices.py), aligned and
+    normalised by the engine itself. Historical years are hourly, held flat
+    over the four 15-min slots of each hour, so one value per hour is shipped
+    (after the regular columns, n/4 float64 each); the reference year is the
+    regular spot column."""
+    from besscalc.historic_prices import history_token, scenario_spot
+
+    token = history_token()
+    ref = int(idx[0].year)
+    years = [d.year for d in load_price_scenario_config().scenarios if d.year != ref]
+    arrays, stats = {}, {}
+    for area in ("DK1", "DK2"):
+        stats[area] = {}
+        for year in [*years, ref]:
+            s = price_scenarios.scenario_stats(area, year, token)
+            stats[area][str(year)] = {
+                "normalisation_factor": s["normalisation_factor"],
+                "daily_spread": s["daily_spread"],
+            }
+        for year in years:
+            values = scenario_spot(area, year, token)[0].to_numpy(dtype=float)
+            hourly = values[::4]
+            if not np.array_equal(np.repeat(hourly, 4), values):
+                raise ValueError(f"{area} {year}: price-year series is not hourly")
+            arrays[f"hist_{area}_{year}"] = hourly
+    return {
+        "arrays": arrays,
+        "manifest": {"columns": list(arrays), "length": len(idx) // 4, "stats": stats},
+    }
 
 
 def _dso_years(dsos: dict) -> dict:

@@ -1,6 +1,6 @@
-"""Historical day-ahead price level and intraday spread per year (DK1/DK2),
-the basis of the low/high price scenarios (docs/prisscenarier.md,
-engine/src/besscalc/config/price_scenarios.yaml).
+"""Historical day-ahead prices per year (DK1/DK2): the price series of the
+historical price-year scenarios and their level/spread statistics
+(docs/prisscenarier.md, engine/src/besscalc/historic_prices.py).
 
 Usage:
     python ingestion/price_volatility.py [--years 2021-2025]
@@ -8,8 +8,12 @@ Usage:
 Fetches `Elspotprices` (hourly, until 2025-09-30) and `DayAheadPrices`
 (15-min, from 2025-10-01) from Energi Data Service, averages 15-min prices to
 hourly so every year is measured on the same hourly basis, and writes the
-per-year statistics to data/reference/price_volatility.json (raw downloads are
-not kept). Runtime code never calls the network — only this script does.
+per-year statistics to data/reference/price_volatility.json. The hourly prices
+of every year before the reference year (2025, already bundled on its 15-min
+grid as spot_dk1/dk2.parquet) are stored as data/reference/spot_history.parquet
+(UTC hour, DK1, DK2 in DKK/kWh excl. VAT, exactly as published / 1000); the
+engine aligns them onto the reference calendar. Runtime code never calls the
+network — only this script does.
 
 Statistics per (area, year), prices in DKK/kWh excl. VAT:
   mean               mean hourly price (level)
@@ -31,13 +35,14 @@ import json
 import numpy as np
 import pandas as pd
 
-from common import REFERENCE_DIR, TIMEZONE, eds_records
+from common import DEFAULT_REFERENCE_YEAR, REFERENCE_DIR, TIMEZONE, eds_records
 
 DATASETS = (
     ("Elspotprices", "HourUTC", "SpotPriceDKK"),
     ("DayAheadPrices", "TimeUTC", "DayAheadPriceDKK"),
 )
 AREAS = ("DK1", "DK2")
+HISTORY_FILE = "spot_history.parquet"
 
 
 def fetch_year(year: int, area: str) -> tuple[pd.Series, pd.Series | None, dict]:
@@ -87,10 +92,13 @@ def main() -> None:
     first, last = (int(v) for v in args.years.split("-"))
 
     out: dict = {"unit": "DKK/kWh excl. VAT", "basis": "hourly (15-min averaged to hourly)"}
+    history: dict[str, list[pd.Series]] = {area: [] for area in AREAS}
     for area in AREAS:
         out[area] = {}
         for year in range(first, last + 1):
             hourly, quarter, coverage = fetch_year(year, area)
+            if quarter is None and year < DEFAULT_REFERENCE_YEAR:
+                history[area].append(hourly)
             stats = spread_stats(hourly, 4)
             stats["coverage_local_time"] = coverage
             if quarter is not None:
@@ -110,6 +118,24 @@ def main() -> None:
     path = REFERENCE_DIR / "price_volatility.json"
     path.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
     print(f"wrote {path}")
+    write_history(history)
+
+
+def write_history(history: dict[str, list[pd.Series]]) -> None:
+    """Hourly prices of the historical years, one row per UTC hour."""
+    cols = {area: pd.concat(parts).sort_index() for area, parts in history.items() if parts}
+    if not cols:
+        return
+    index = cols[AREAS[0]].index
+    for area, s in cols.items():
+        if not s.index.equals(index):
+            raise SystemExit(f"{area} history has other hours than {AREAS[0]}")
+        if s.index.to_series().diff().dropna().ne(pd.Timedelta(hours=1)).any():
+            raise SystemExit(f"{area} history has gaps or duplicate hours")
+    df = pd.DataFrame({"timestamp": index.tz_convert("UTC"), **{a: s.to_numpy() for a, s in cols.items()}})
+    path = REFERENCE_DIR / HISTORY_FILE
+    df.to_parquet(path, index=False, compression="zstd")
+    print(f"wrote {path} ({len(df)} hours, {path.stat().st_size} bytes)")
 
 
 if __name__ == "__main__":

@@ -1,30 +1,27 @@
-"""Low / middle / high price scenarios: savings under calmer or more volatile
-future day-ahead prices (docs/prisscenarier.md).
+"""Price-year scenarios: savings if future day-ahead prices behave like a real
+historical year (docs/prisscenarier.md).
 
 A home battery earns from price *differences* within the day, so the
-uncertainty that matters most is how volatile future prices will be. The
-scenarios transform the reference-year spot series (2025) per local day:
+uncertainty that matters most is how future prices will vary. Each scenario
+re-runs the request on the day-ahead prices of one historical year (2021-2025,
+config/price_scenarios.yaml), mapped onto the reference calendar by weekday and
+normalised to the reference year's annual mean price (historic_prices.py): same
+price level, the year's own pattern and volatility.
 
-    spot'[t] = mean_day + factor * (spot[t] - mean_day)
-
-i.e. every price's deviation from its own day's mean is scaled by
-`volatility_factor`, which scales every intraday spread measure (daily
-max - min, top-4 minus bottom-4 hours, intraday standard deviation) by
-exactly that factor and leaves each day's mean price (the level) unchanged.
-The factors come from the 2021-2025 history (config/price_scenarios.yaml).
-
-`middle` is the regular calculation (factor 1, the untouched reference
-series): its figures are copied from the main result, so headline numbers
-and goldens are unchanged. `low` and `high` re-run strategies A and B′ on the
-transformed prices with the request's own PV, load, battery, tariffs, taxes
-and aging (each strategy and scenario along its own aging path). Strategy C
-is not re-run (it would add about a second per scenario; the headline is B′).
+The reference year (2025) is the regular calculation: its figures are copied
+from the main result, so headline numbers and goldens are unchanged. Every
+other year re-runs strategies A and B′ with the request's own PV, load,
+battery, tariffs, taxes and aging (each strategy and year along its own aging
+path), B′ planning with the main result's wear cost. Strategy C is not re-run
+(it would add about a second per year; the headline is B′). Years marked
+`in_range: false` (the 2022 energy crisis) are shown for comparison only and
+left out of the low-high range.
 
 Efficiency: everything that does not depend on prices is reused from the
 main calculation's caches - PV/load series, strategy A's plan and dispatch
-context (A ignores prices, so its dispatch traces are also shared by both
-scenarios), the per-year tax shifts. Per scenario only B′'s plan (once per
-price level), the dispatch and the vectorised accounting are recomputed. With
+context (A ignores prices, so its dispatch traces are shared by all years),
+the per-year tax shifts. Per year only B′'s plan (once per price level), the
+dispatch and the vectorised accounting are recomputed. With
 `lifetime_sampling` (default) only the first and last year of each tax regime
 plus the midpoint of long regimes are simulated (5 of 15 years with the
 bundled timeline) and the years in between are interpolated, like strategy C
@@ -43,13 +40,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 
-import numpy as np
-import pandas as pd
-
 from .data import _load_yaml
+from .historic_prices import history_token, scenario_spot, year_stats
 from .degradation import AgingPath
 from .engine_options import EngineOptions
-from .format_da import fmt_number
 from .contract import site_from_key  # electricity-contract: markup or contract terms
 from .models import SimulationRequest
 from .optimal_lifetime import _interp_run, _regime_key, exact_years
@@ -78,37 +72,38 @@ STRATEGIES = ("self_consumption", "price_optimized")
 
 @dataclass(frozen=True)
 class ScenarioDef:
-    key: str
-    label_da: str
-    volatility_factor: float
-    description_da: str
+    year: int
+    note_da: str
+    in_range: bool  # counts for the low-high range (False: comparison only)
 
 
 @dataclass(frozen=True)
 class PriceScenarioConfig:
-    scenarios: tuple[ScenarioDef, ...]  # low, middle, high
+    scenarios: tuple[ScenarioDef, ...]  # in display order (ascending years)
     lifetime_sampling: bool
     note_da: str
+    method_da: str
 
     @classmethod
     def from_dict(cls, raw: dict) -> PriceScenarioConfig:
         defs = tuple(
             ScenarioDef(
-                key=str(s["key"]),
-                label_da=str(s["label_da"]),
-                volatility_factor=float(s["volatility_factor"]),
-                description_da=str(s["description_da"]),
+                year=int(s["year"]),
+                note_da=str(s["note_da"]),
+                in_range=bool(s.get("in_range", True)),
             )
             for s in raw["scenarios"]
         )
-        if [d.key for d in defs] != ["low", "middle", "high"]:
-            raise ValueError("price_scenarios.yaml must list low, middle, high in that order")
-        if defs[1].volatility_factor != 1.0:
-            raise ValueError("the middle price scenario is the reference year (factor 1.0)")
+        years = [d.year for d in defs]
+        if years != sorted(set(years)):
+            raise ValueError("price_scenarios.yaml must list distinct years in ascending order")
+        if not any(d.in_range for d in defs):
+            raise ValueError("price_scenarios.yaml needs at least one year in the range")
         return cls(
             scenarios=defs,
             lifetime_sampling=bool(raw.get("lifetime_sampling", True)),
             note_da=str(raw.get("note_da", "")),
+            method_da=str(raw.get("method_da", "")),
         )
 
 
@@ -124,34 +119,16 @@ def wants_price_scenarios(request: SimulationRequest, options: EngineOptions | N
     return request.scenario.price_scenarios is True
 
 
-def scale_intraday(spot: np.ndarray, day_starts: np.ndarray, factor: float) -> np.ndarray:
-    """Scale each price's deviation from its local day's mean by `factor`.
-
-    The day mean is a left-to-right sum divided by the day's slot count, so the
-    browser port reproduces it bit for bit."""
-    n = len(spot)
-    out = np.empty(n)
-    bounds = [int(s) for s in day_starts] + [n]
-    for lo, hi in zip(bounds[:-1], bounds[1:]):
-        day = spot[lo:hi]
-        mean = float(np.cumsum(day)[-1]) / (hi - lo)
-        out[lo:hi] = mean + factor * (day - mean)
-    return out
-
-
 @lru_cache(maxsize=16)
 def _scenario_year1_prices(
-    price_key: tuple, factor: float, dso_year: int | None = None
+    price_key: tuple, year: int, hist_token: tuple, dso_year: int | None = None
 ) -> PriceSet:
-    """Year-1 prices of a plain request on the volatility-scaled spot series
-    (`dso_year`: the DSO tariff sheet, None = the year's own; dso_years.py)."""
-    area, token, dso, markup, tax_scenario, year = price_key
-    spot, day_starts, _ = _reference_inputs(area, token)
-    scaled = scale_intraday(spot.to_numpy(dtype=float), day_starts, factor)
+    """Year-1 prices of a plain request on the spot prices of price year
+    `year` (`dso_year`: the DSO tariff sheet, None = the year's own; dso_years.py)."""
+    area, _token, dso, markup, tax_scenario, sim_year = price_key
+    spot, _ = scenario_spot(area, year, hist_token)
     site = site_from_key(area, dso, markup)  # contract terms (contract.py) or plain markup
-    p = build_prices(
-        pd.Series(scaled, index=spot.index), site, tax_scenario, year, dso_year=dso_year
-    )
+    p = build_prices(spot, site, tax_scenario, sim_year, dso_year=dso_year)
     for arr in (p.buy, p.sell, p.spot_component, p.tariff_tax_component):
         _frozen(arr)
     return p
@@ -159,11 +136,11 @@ def _scenario_year1_prices(
 
 @lru_cache(maxsize=8)
 def _scenario_plan_and_context(
-    price_key: tuple, factor: float, pv_key, cons_key, strategy_key: tuple, shift: float,
-    dso_year: int | None = None,
+    price_key: tuple, year: int, hist_token: tuple, pv_key, cons_key, strategy_key: tuple,
+    shift: float, dso_year: int | None = None,
 ):
     """B′ plan + dispatch context on the scenario prices shifted by `shift`."""
-    prices = _scenario_year1_prices(price_key, factor, dso_year)
+    prices = _scenario_year1_prices(price_key, year, hist_token, dso_year)
     _, day_starts, _ = _reference_inputs(price_key[0], price_key[1])
     pv, load = _pv_load(price_key[1], len(prices.buy), pv_key, cons_key)
     buy = prices.buy if shift == 0.0 else prices.buy + shift
@@ -174,10 +151,11 @@ def _scenario_plan_and_context(
 class _ScenarioYears:
     """Per-year prices (and with-PV no-battery cost) of one scenario."""
 
-    def __init__(self, life: LifetimeInputs, factor: float):
+    def __init__(self, life: LifetimeInputs, year: int, hist_token: tuple):
         self.life = life
-        self.factor = factor
-        self.y1 = _scenario_year1_prices(life.price_key, factor)
+        self.price_year = year
+        self.hist_token = hist_token
+        self.y1 = _scenario_year1_prices(life.price_key, year, hist_token)
         self._by_delta: dict[object, tuple[PriceSet, float]] = {}
 
     def year(self, k: int) -> tuple[object, PriceSet, float]:
@@ -191,7 +169,9 @@ class _ScenarioYears:
             sheet = regime[0]
             shift = (life._flat(life.start_year + k) - life._flat(sheet)) * life.vat
             delta: object = ("dso", sheet, shift)
-            base_prices = _scenario_year1_prices(life._dso_key(sheet), self.factor, sheet)
+            base_prices = _scenario_year1_prices(
+                life._dso_key(sheet), self.price_year, self.hist_token, sheet
+            )
         else:
             delta = shift = regime * life.vat
             base_prices = self.y1
@@ -250,12 +230,26 @@ def sampled_lifetime(years: int, exact: list[int], solve, cycles, calendar_rate,
     return out, aging
 
 
+def simulated_years(request: SimulationRequest, cfg: PriceScenarioConfig) -> list[int]:
+    """Price years that are re-simulated (all but the reference year)."""
+    from .simulate import _reference_token
+
+    area = request.site.price_area
+    ref = _reference_inputs(area, _reference_token(area))[2]
+    return [d.year for d in cfg.scenarios if d.year != ref]
+
+
 def simulate_scenarios(
-    request: SimulationRequest, cfg: PriceScenarioConfig, wear_dkk_kwh: float = 0.0
-) -> dict[str, LifetimeRaw]:
-    """Lifetime runs of A and B′ for the low and high scenarios. B′ plans with
-    the main result's wear cost (wear.py), so its rules match the headline."""
+    request: SimulationRequest,
+    cfg: PriceScenarioConfig,
+    wear_dkk_kwh: float = 0.0,
+    years: list[int] | None = None,
+) -> dict[int, LifetimeRaw]:
+    """Lifetime runs of A and B′ per price year (default: every configured
+    year except the reference year). B′ plans with the main result's wear cost
+    (wear.py), so its rules match the headline."""
     life = LifetimeInputs(request)
+    hist_token = history_token()
     strategies = {
         s.name: s for s in request_strategies(request, None, life.defaults, wear_dkk_kwh)
     }
@@ -263,10 +257,10 @@ def simulate_scenarios(
     exact = scenario_exact_years(life, horizon, cfg.lifetime_sampling)
     year_reuse = YearReuse()
     shared_traces: dict[tuple, tuple] = {}  # strategy A: price-independent dispatch
-    out: dict[str, LifetimeRaw] = {}
-    for sc in (cfg.scenarios[0], cfg.scenarios[2]):
-        sy = _ScenarioYears(life, sc.volatility_factor)
-        years: dict[str, list[YearRun]] = {}
+    out: dict[int, LifetimeRaw] = {}
+    for price_year in simulated_years(request, cfg) if years is None else years:
+        sy = _ScenarioYears(life, price_year, hist_token)
+        runs: dict[str, list[YearRun]] = {}
         aging: dict[str, AgingPath] = {}
         for name in STRATEGIES:
             strategy = strategies[name]
@@ -288,7 +282,7 @@ def simulate_scenarios(
                     else:
                         price_key, dso_year, shift = life.price_key, None, delta
                     _, ctx = _scenario_plan_and_context(
-                        price_key, sc.volatility_factor, life.pv_key, life.cons_key,
+                        price_key, price_year, hist_token, life.pv_key, life.cons_key,
                         _strategy_key(strategy), float(shift), dso_year,
                     )
                     battery = life.battery(soh)
@@ -298,7 +292,7 @@ def simulate_scenarios(
                     baseline_cost_dkk=base,
                 )
 
-            years[name], aging[name] = sampled_lifetime(
+            runs[name], aging[name] = sampled_lifetime(
                 horizon,
                 exact,
                 solve,
@@ -306,8 +300,8 @@ def simulate_scenarios(
                 life.calendar_rate,
                 life.cycle_life,
             )
-        out[sc.key] = LifetimeRaw(
-            years=years,
+        out[price_year] = LifetimeRaw(
+            years=runs,
             reference_year=life.reference_year,
             start_year=life.start_year,
             no_pv_years=[],
@@ -318,27 +312,29 @@ def simulate_scenarios(
 
 def cached_scenarios(
     request: SimulationRequest, cfg: PriceScenarioConfig, wear_dkk_kwh: float = 0.0
-) -> dict[str, LifetimeRaw]:
+) -> dict[int, LifetimeRaw]:
     """simulate_scenarios, reused across requests with equal physics through
-    the lifetime cache (own namespace; low and high as separate entries)."""
+    the lifetime cache (own namespace; one entry per price year, keyed on the
+    history file's identity as well)."""
     cache = get_lifetime_cache()
     if not is_enabled() or cache.maxsize <= 0:
         return simulate_scenarios(request, cfg, wear_dkk_kwh)
     from .simulate import _reference_token
 
     base_key = lifetime_key(request, _reference_token(request.site.price_area))
-    factors = tuple(s.volatility_factor for s in cfg.scenarios)
-    key = f"price_scenarios:{factors}:{cfg.lifetime_sampling}:{wear_dkk_kwh!r}:" + base_key
+    key = (
+        f"price_years:{history_token()}:{cfg.lifetime_sampling}:{wear_dkk_kwh!r}:" + base_key
+    )
     computed: dict = {}
 
-    def compute(which: str) -> LifetimeRaw:
+    def compute(year: int) -> LifetimeRaw:
         if not computed:
             computed.update(simulate_scenarios(request, cfg, wear_dkk_kwh))
-        return computed[which]
+        return computed[year]
 
     return {
-        which: cache.get_or_compute(f"{key}:{which}", lambda which=which: compute(which))
-        for which in ("low", "high")
+        year: cache.get_or_compute(f"{key}:{year}", lambda year=year: compute(year))
+        for year in simulated_years(request, cfg)
     }
 
 
@@ -362,49 +358,71 @@ def build_price_scenarios(
     b_headline: list[YearRun],
     wear_dkk_kwh: float = 0.0,
 ) -> PriceScenarios:
-    """The result block: middle from the main run, low/high re-simulated with
-    B′ at the main run's wear cost (`wear_dkk_kwh`, wear.py)."""
+    """The result block: the reference year from the main run, every other
+    price year re-simulated with B′ at the main run's wear cost
+    (`wear_dkk_kwh`, wear.py)."""
     from .economics import _blend
 
     cfg = load_price_scenario_config()
     runs = cached_scenarios(request, cfg, wear_dkk_kwh)
     realism = request.scenario.realism_factor
+    life = LifetimeInputs(request)
+    area, hist_token = request.site.price_area, history_token()
     scenarios = []
     for sc in cfg.scenarios:
-        if sc.key == "middle":
+        if sc.year == life.reference_year:
             a, b = a_years, b_headline
         else:
-            raw = runs[sc.key]
+            raw = runs[sc.year]
             a = raw.years["self_consumption"]
             b = [_blend(y, x, realism) for y, x in zip(raw.years["price_optimized"], a)]
+        stats = scenario_stats(area, sc.year, hist_token)
         scenarios.append(
             PriceScenario(
-                key=sc.key,
-                label_da=sc.label_da,
-                volatility_factor=sc.volatility_factor,
-                description_da=sc.description_da,
+                key=str(sc.year),
+                year=sc.year,
+                label_da=str(sc.year),
+                description_da=sc.note_da,
+                in_range=sc.in_range,
+                reference=sc.year == life.reference_year,
+                normalisation_factor=stats["normalisation_factor"],
+                daily_spread_dkk_kwh=stats["daily_spread"],
                 strategies={
                     "self_consumption": _figures(a, request),
                     "price_optimized": _figures(b, request),
                 },
             )
         )
-    exact = scenario_exact_years(LifetimeInputs(request), request.battery.lifetime_years,
-                                 cfg.lifetime_sampling)
+    exact = scenario_exact_years(life, request.battery.lifetime_years, cfg.lifetime_sampling)
     return PriceScenarios(
-        scenarios=scenarios, exact_years=[k + 1 for k in exact], note_da=cfg.note_da
+        reference_year=life.reference_year,
+        range_years=[d.year for d in cfg.scenarios if d.in_range],
+        scenarios=scenarios,
+        exact_years=[k + 1 for k in exact],
+        note_da=cfg.note_da,
+        method_da=cfg.method_da,
     )
+
+
+@lru_cache(maxsize=32)
+def scenario_stats(area: str, year: int, hist_token: tuple) -> dict:
+    """historic_prices.year_stats, memoised per data identity."""
+    return year_stats(area, year, hist_token)
 
 
 def price_scenario_assumption(cfg: PriceScenarioConfig | None = None) -> str:
     """Danish assumption line (appended when the scenarios were computed)."""
     cfg = cfg or load_price_scenario_config()
-    low, _, high = cfg.scenarios
-    return (
-        "Prisscenarier (lav/middel/høj): middel er referenceårets priser. Lav og høj ganger "
-        "hver kvarters afvigelse fra døgnets gennemsnitspris med "
-        f"{fmt_number(low.volatility_factor, 2)} og {fmt_number(high.volatility_factor, 2)} "
-        "(døgnets gennemsnitspris er uændret). Faktorerne bygger på prisudsvingene i "
-        "2021–2025; det er forudsætninger, ikke prognoser. Optimal styring (beta) "
-        "indgår ikke i scenarierne."
+    in_range = [str(d.year) for d in cfg.scenarios if d.in_range]
+    outside = [str(d.year) for d in cfg.scenarios if not d.in_range]
+    line = (
+        "Prisscenarier: besparelsen er også regnet med de faktiske day-ahead-priser fra "
+        f"{', '.join(in_range[:-1])} og {in_range[-1]} (spændet lav–høj)"
+    )
+    if outside:
+        line += f" og {', '.join(outside)} (kun til sammenligning)"
+    return line + (
+        ". Hvert år er lagt på referenceårets kalender (ugedag mod ugedag) og ganget op eller "
+        "ned til referenceårets gennemsnitspris, så kun prismønstret er forskelligt; det er "
+        "forudsætninger, ikke prognoser. Optimal styring (beta) indgår ikke i scenarierne."
     )

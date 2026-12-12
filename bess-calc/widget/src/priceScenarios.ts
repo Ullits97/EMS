@@ -1,7 +1,8 @@
-// Price scenarios (low / middle / high intraday price volatility). The result
+// Price-year scenarios: the savings with the day-ahead prices of real
+// historical years (normalised to the reference year's mean price). The result
 // page renders the regular calculation first; the scenarios come from a second
 // request with scenario.price_scenarios = true (the server reuses the first
-// calculation and only simulates the two extra price series).
+// calculation and only simulates the extra price years).
 import { useCallback, useRef, useState } from "react";
 import type { ApiClient } from "./api";
 import type { PriceScenario, PriceScenarios, SimulationRequest } from "./types";
@@ -19,16 +20,24 @@ export function withPriceScenarios(request: SimulationRequest): SimulationReques
   return { ...request, scenario: { ...request.scenario, price_scenarios: true } };
 }
 
-/** Low, middle and high scenario, or null when the block is missing or malformed. */
-export function scenarioTriple(
-  block: PriceScenarios | null | undefined,
-): [PriceScenario, PriceScenario, PriceScenario] | null {
+export interface ScenarioGroups {
+  /** Years that span the low–high range, ascending. */
+  inRange: PriceScenario[];
+  /** Years shown for comparison only (the 2022 energy crisis). */
+  outside: PriceScenario[];
+}
+
+/** The price years split into range and comparison years, or null when the
+ * block is missing or malformed. */
+export function scenarioGroups(block: PriceScenarios | null | undefined): ScenarioGroups | null {
   if (!block || !Array.isArray(block.scenarios)) return null;
-  const find = (key: string) => block.scenarios.find((s) => s?.key === key);
-  const low = find("low");
-  const middle = find("middle");
-  const high = find("high");
-  return low && middle && high ? [low, middle, high] : null;
+  const valid = block.scenarios.filter(
+    (s): s is PriceScenario => !!s && finite(s.year) && typeof s.strategies === "object" && s.strategies !== null,
+  );
+  const byYear = (a: PriceScenario, b: PriceScenario) => a.year - b.year;
+  const inRange = valid.filter((s) => s.in_range === true).sort(byYear);
+  const outside = valid.filter((s) => s.in_range !== true).sort(byYear);
+  return inRange.length ? { inRange, outside } : null;
 }
 
 /** Lifetime-average annual savings of a strategy in a scenario (null if absent). */
@@ -37,24 +46,26 @@ export function scenarioAvg(s: PriceScenario, strategy = "price_optimized"): num
   return finite(v) ? v : null;
 }
 
-/** "lav–høj: 2.693–2.985 kr./år" for the headline strategy, or null. */
+/** "lav–høj: 2.693–2.985 kr./år" (min and max over the range years) for the
+ * headline strategy, or null. */
 export function scenarioRangeText(
   block: PriceScenarios | null | undefined,
   strategy = "price_optimized",
 ): string | null {
-  const triple = scenarioTriple(block);
-  if (!triple) return null;
-  const low = scenarioAvg(triple[0], strategy);
-  const high = scenarioAvg(triple[2], strategy);
-  if (low === null || high === null) return null;
-  const [a, b] = low <= high ? [low, high] : [high, low];
+  const groups = scenarioGroups(block);
+  if (!groups) return null;
+  const values = groups.inRange.map((s) => scenarioAvg(s, strategy));
+  if (values.length < 2 || values.some((v) => v === null)) return null;
+  const nums = values as number[];
   const fmt = (v: number) => Math.round(v).toLocaleString("da-DK");
-  return `lav–høj: ${fmt(a)}–${fmt(b)} kr./år`;
+  return `lav–høj: ${fmt(Math.min(...nums))}–${fmt(Math.max(...nums))} kr./år`;
 }
 
-/** "×0,8" etc. for the volatility factor. */
-export function factorText(factor: number): string {
-  return finite(factor) ? `×${factor.toLocaleString("da-DK", { maximumFractionDigits: 2 })}` : "";
+/** "døgnudsving 0,70 kr./kWh" (mean daily spread after normalisation), or "". */
+export function spreadText(spread: unknown): string {
+  return finite(spread)
+    ? `døgnudsving ${spread.toLocaleString("da-DK", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kr./kWh`
+    : "";
 }
 
 /**
@@ -73,7 +84,7 @@ export function usePriceScenarios(client: ApiClient) {
         .then((result) => {
           if (id !== seq.current) return;
           setState(
-            scenarioTriple(result.price_scenarios)
+            scenarioGroups(result.price_scenarios)
               ? { status: "done", data: result.price_scenarios as PriceScenarios }
               : { status: "error" },
           );

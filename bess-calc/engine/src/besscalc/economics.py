@@ -470,7 +470,7 @@ def run_simulation(
             None if zero is None else [_blend(b, a, realism) for b, a in zip(zero, a_years)],
         )
         extra_assumptions = wear_assumptions(request, wear_cost, want) + extra_assumptions
-    # price-scenarios hook: low/middle/high volatility (price_scenarios.py)
+    # price-scenarios hook: historical price years (price_scenarios.py)
     price_scenarios = None
     # (not in the ancillary reserved run: its result block only compares A/B′/C)
     if wants_price_scenarios(request, options) and not ancillary_core:

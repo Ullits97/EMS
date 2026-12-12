@@ -455,25 +455,31 @@ opens a short Danish guide and a file field (drag-drop or "Vælg fil") for the E
 - Not done: the Eloverblik customer API (refresh token → access token → time series) is a design
   note only (the host was not reachable here); the Avanceret tab does not take a series.
 
-## Optional: price scenarios (lav / middel / høj prisvolatilitet)
+## Optional: price scenarios (historiske prisår 2021–2025)
 
 Opt-in per request: `"scenario": {"price_scenarios": true}` adds a `price_scenarios` block to the
-simulate result with low / middle / high savings for strategies A and B′ (year 1, lifetime average,
-NPV, payback). Without the flag outputs are byte-identical. Middle is the regular calculation; low
-and high scale every spot price's deviation from its day's mean by 0.8 / 1.2
-(`engine/src/besscalc/config/price_scenarios.yaml`), derived from the 2021–2025 day-ahead spreads
-(`ingestion/price_volatility.py` -> `data/reference/price_volatility.json`). Strategy C is not re-run.
-Background, data table and choices (Danish): `docs/prisscenarier.md`.
+simulate result with the savings of strategies A and B′ (year 1, lifetime average, NPV, payback)
+on the real day-ahead prices of 2021, 2022, 2023, 2024 and 2025. Without the flag outputs are
+byte-identical. 2025 (the reference year) is the regular calculation; every other year is mapped
+onto the 2025 calendar by weekday and multiplied so its annual mean price equals 2025's
+(`besscalc/historic_prices.py`), so the years differ in pattern and volatility, not level. The
+low–high range covers 2021, 2023, 2024 and 2025; 2022 (energy crisis) is shown for comparison only
+(`engine/src/besscalc/config/price_scenarios.yaml`). Data: `data/reference/spot_history.parquet`
+(hourly Elspotprices 2021–2024, written by `ingestion/price_volatility.py`, which also writes the
+per-year statistics `data/reference/price_volatility.json`). Strategy C is not re-run.
+Background, method and per-year numbers (Danish): `docs/prisscenarier.md`.
 
 - **Engine:** `besscalc/price_scenarios.py` reuses the lifetime caches (A's plan/dispatch is
-  price-independent and shared); per scenario only B′'s plan, the dispatch and the accounting run,
-  on 5 exact years out of 15 with interpolation (< 0.2 % error). The flag is an economic-only field
-  for the lifetime cache, so a follow-up request with the flag reuses A, B′ and C.
+  price-independent and shared); per price year only B′'s plan, the dispatch and the accounting
+  run, on 5 exact years out of 15 with interpolation (< 0.2 % error). The flag is an economic-only
+  field for the lifetime cache, so a follow-up request with the flag reuses A, B′ and C; scenario
+  runs are cached per price year and keyed on the history file as well.
 - **Widget:** renders the result as before, then requests the scenarios and shows
-  "(lav–høj: X–Y kr./år)" under the headline plus a "Prisscenarier" section with three cards.
-  Nothing to configure.
-- **Standalone:** `engine.js` mirrors it (parity cases in `test_standalone_parity.py`) and keeps the
-  last lifetime run, so the follow-up only computes the scenarios (~0.2–0.35 s in Node).
+  "(lav–høj: X–Y kr./år)" under the headline plus a "Prisscenarier" section with one card per
+  year (2022 apart, "kun til sammenligning"). Nothing to configure.
+- **Standalone:** `engine.js` mirrors it (parity cases in `test_standalone_parity.py`); `build.py`
+  ships the aligned, normalised years as one float64 value per hour. The engine keeps the last
+  lifetime run, so the follow-up only computes the scenarios.
 
 ## Optional: wear cost in the dispatch (slidomkostning)
 
