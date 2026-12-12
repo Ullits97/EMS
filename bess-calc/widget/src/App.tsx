@@ -31,6 +31,7 @@ type Phase =
   | {
       step: "result";
       result: SimulationResult;
+      request: SimulationRequest; // the request behind `result` (with any Eloverblik series)
       battery: BatterySpec;
       alternatives: Alternative[] | null;
       pvAlternatives: PvAlternative[] | null;
@@ -161,8 +162,9 @@ export function App({ tenantId, apiBase }: Props) {
 
       if (combos.length === 1) {
         const { battery, pv } = combos[0];
-        const result = await client.simulate(buildRequest(values, battery, pv.spec));
-        setPhase({ step: "result", result, battery, alternatives: null, pvAlternatives: null });
+        const request = buildRequest(values, battery, pv.spec);
+        const result = await client.simulate(request);
+        setPhase({ step: "result", result, request, battery, alternatives: null, pvAlternatives: null });
         scenarios.load(buildRequest(values, battery, pv.spec)); // price-scenarios hook
         return;
       }
@@ -175,7 +177,8 @@ export function App({ tenantId, apiBase }: Props) {
       );
       const best = runs.reduce((a, b) => (metric(b.result) > metric(a.result) ? b : a));
       // A/B′ figures are unchanged by C, so the comparison tables keep the sweep runs.
-      const full = await client.simulate(buildRequest(values, best.battery, best.pv.spec));
+      const request = buildRequest(values, best.battery, best.pv.spec);
+      const full = await client.simulate(request);
 
       // Two separate 1D comparisons rather than a full N×M grid: each
       // dimension held at the overall winner's choice for the other.
@@ -195,6 +198,7 @@ export function App({ tenantId, apiBase }: Props) {
       setPhase({
         step: "result",
         result: full,
+        request,
         battery: best.battery,
         alternatives,
         pvAlternatives,
@@ -267,6 +271,8 @@ export function App({ tenantId, apiBase }: Props) {
             await client.submitLead(contact, phase.result.input_echo, phase.result);
           }}
           onBack={() => setPhase({ step: "input" })}
+          // operation-chart hook: the full request, since input_echo drops Eloverblik series
+          loadTimeseries={() => client.timeseries(phase.request)}
         />
       ) : null}
       <InstallerLink installer={installer} /* advanced-mode hook */ />

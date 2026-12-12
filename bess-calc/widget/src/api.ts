@@ -1,4 +1,5 @@
 import type { LeadContact, SimulationRequest, SimulationResult, TenantCatalog } from "./types";
+import type { TimeseriesPayload } from "./operation/data"; // operation-chart hook
 
 export class ApiClient {
   constructor(
@@ -21,6 +22,17 @@ export class ApiClient {
       body: JSON.stringify({ tenant_id: this.tenantId, request }),
     });
     if (!resp.ok) throw new Error(`Beregningen fejlede (${resp.status})`);
+    return resp.json();
+  }
+
+  // operation-chart hook: year-1 operation series, fetched only on demand.
+  async timeseries(request: SimulationRequest): Promise<TimeseriesPayload> {
+    const resp = await fetch(`${this.baseUrl}/api/v1/simulate/timeseries`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tenant_id: this.tenantId, request }),
+    });
+    if (!resp.ok) throw new Error(`Driften kunne ikke hentes (${resp.status})`);
     return resp.json();
   }
 

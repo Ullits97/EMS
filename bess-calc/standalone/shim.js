@@ -74,6 +74,22 @@
         }
       }
 
+      // operation-chart hook: year-1 series (api/timeseries.py)
+      if (pathOnly === "/api/v1/simulate/timeseries" && method === "POST") {
+        const body = parse(bodyText);
+        if (!body.ok || !body.value || typeof body.value !== "object") return invalidJson();
+        const id = body.value.tenant_id === undefined ? "demo" : body.value.tenant_id;
+        const { errors, req } = engine.normalize(body.value.request);
+        if (errors.length) return reply(422, { detail: errors });
+        if (id !== tenant.tenant_id) return notFoundTenant(id);
+        const only = Array.isArray(body.value.strategies) ? body.value.strategies : null;
+        try {
+          return reply(200, engine.year1Timeseries(req, only));
+        } catch (err) {
+          return reply(err && err.status === 422 ? 422 : 500, { detail: String(err && err.message) });
+        }
+      }
+
       const leadsPath = pathOnly.match(/^\/api\/v1\/tenants\/([^/]+)\/leads$/);
       if (leadsPath && method === "POST") {
         const id = decodeURIComponent(leadsPath[1]);

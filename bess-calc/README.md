@@ -392,6 +392,7 @@ on purpose (old/new in the commit message and `docs/nettariffer.md`).
   them by the flat elafgift/Energinet change, so plans and caches are shared as before. The
   standalone demo mirrors this (`dso_years` in `reference.json`, `month` data column).
 - **Sources and open points:** `docs/nettariffer.md`.
+
 ## Optional: Elaftale (customer electricity contract)
 
 The customer can state their electricity contract; nothing stated = the previous defaults (timepris,
@@ -412,6 +413,7 @@ The customer can state their electricity contract; nothing stated = the previous
   result states a fixed price plainly and lists the contract under "Dine indtastninger".
 - **Standalone demo** and parity: `standalone/engine.js` mirrors it bit for bit.
 - Sources and why there are no supplier presets: `docs/elaftaler.md`.
+
 ## Optional: CO₂ effect of the battery
 
 On whenever `data/reference/co2_intensity.parquet` is present (it is committed). Fetch or refresh it
@@ -429,6 +431,7 @@ with `python ingestion/fetch_co2.py [--year 2025]` (Energinet's hourly environme
   cut is own solar power kept instead of sold.
 - **Standalone:** `build.py` ships the series as data columns `co2_DK1`/`co2_DK2`; `engine.js` mirrors
   the calculation (parity-tested).
+
 ## Optional: own consumption from Eloverblik
 
 Off until the customer uses it: in Overblik, "Brug dit eget forbrug fra Eloverblik (valgfrit)"
@@ -451,6 +454,7 @@ opens a short Danish guide and a file field (drag-drop or "Vælg fil") for the E
   `python ingestion/build_eloverblik_samples.py`.
 - Not done: the Eloverblik customer API (refresh token → access token → time series) is a design
   note only (the host was not reachable here); the Avanceret tab does not take a series.
+
 ## Optional: price scenarios (lav / middel / høj prisvolatilitet)
 
 Opt-in per request: `"scenario": {"price_scenarios": true}` adds a `price_scenarios` block to the
@@ -470,6 +474,7 @@ Background, data table and choices (Danish): `docs/prisscenarier.md`.
   Nothing to configure.
 - **Standalone:** `engine.js` mirrors it (parity cases in `test_standalone_parity.py`) and keeps the
   last lifetime run, so the follow-up only computes the scenarios (~0.2–0.35 s in Node).
+
 ## Optional: wear cost in the dispatch (slidomkostning)
 
 On by default (it changes the numbers; goldens were regenerated on purpose, see the commit message).
@@ -492,6 +497,7 @@ Details, sources and before/after numbers: `docs/slid.md`.
 - **Caches:** `scenario.discount_rate` now enters the lifetime cache key (it discounts the value of
   capacity). The standalone demo mirrors everything (`engine.js`, parity-tested).
 - **Runtime:** about +0.4–0.8 s per request in Python and +0.1 s in the browser engine.
+
 ## Optional: Systemydelser via aggregator
 
 Off by default. A household cannot bid frequency reserves to Energinet itself: the minimum bid is
@@ -529,3 +535,31 @@ with a reason. Background, prices and sources (in Danish): [`docs/systemydelser.
   Data Service. Refresh them with `python ingestion/fetch_ancillary.py`. The
   standalone demo carries the same prices and mirrors the calculation, and the parity tests cover it.
 - **Runtime:** a request with ancillary simulates twice, without and with the reservation.
+
+## Optional: Drift over året (operation chart)
+
+A collapsed "Drift over året" section on the result page shows how the battery runs through
+year 1, kvarter for kvarter. Nothing is fetched until a visitor opens it, so the main result is as
+fast as before; `/api/v1/simulate` is unchanged.
+
+- **API:** `POST /api/v1/simulate/timeseries`, same body as `/simulate` plus an optional
+  `strategies` filter. For each computed strategy (A, B′, C) it returns the 15-min series of year 1:
+  PV, load, charge from PV and from the grid, discharge, stored energy (SoC), grid import/export and
+  the buy/sell price. Series are integers (Wh, 0.01 øre) sent as first value + step differences
+  (`encoding: "delta-int"`), with start timestamp, step, local day starts and per-strategy totals.
+  Size: about 1.9 MB JSON and 0.3 MB gzip for three strategies (gzip is used when accepted).
+  Per step `pv + import + discharge == load + export + charge_pv + charge_grid` holds exactly in the
+  returned integers; the SoC moves by `charge·η − discharge/η` (η = √roundtrip; the difference is
+  the battery loss). Requests with an `advanced` block need the installer token, as for `/simulate`.
+- **No re-simulation:** the lifetime run hands year 1's dispatch traces to
+  `besscalc/timeseries_store.py` (`BESSCALC_TIMESERIES_STORE_SIZE`, default 8 requests); on a miss
+  only year 1 is dispatched again from the cached plans. Encoded, gzipped bodies are kept in an LRU
+  (`BESSCALC_TIMESERIES_CACHE_SIZE`, default 8). Served from the store it takes about 20 ms to build
+  plus 0.1 s to encode; a cold miss with C about 0.5 s.
+- **Widget** (`widget/src/operation/`, canvas, no new dependency): a carpet plot of the year (day ×
+  time of day) for ladetilstand, op-/afladning, køb fra nettet or elpris; a time chart with zoom
+  år → måned → uge → døgn (days / hours / 15-min steps), pan and keyboard control, stacked flows
+  around zero with SoC and price in their own panels on the same time axis; monthly bars and a
+  table; a text summary; CSV export of the shown strategy (semicolon, decimal comma, client-side).
+- **Standalone demo:** `standalone/engine.js` has `year1Timeseries` and the shim answers the same
+  route; `engine/tests/test_timeseries_parity.py` checks it against Python.

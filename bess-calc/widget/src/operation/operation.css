@@ -1,0 +1,429 @@
+/* "Drift over året" (operation view). Chart colours are roles read by the
+   canvas code (colors.ts); light values here. The widget card itself is
+   light-only, so the dark set (validated against #191919) applies only when
+   the host opts in with data-theme="dark" on the widget or an ancestor. */
+
+.bc-op {
+  --bc-op-surface: #ffffff;
+  --bc-op-text: #191919;
+  --bc-op-text-2: #666666;
+  --bc-op-grid: #e7e7e7;
+  --bc-op-axis: #c2c2c2;
+  --bc-op-pv: #f2a600;
+  --bc-op-battery: #00b894;
+  --bc-op-net: #257de0;
+  --bc-op-load: #ec4647;
+  --bc-op-price: #3d3d3d;
+  --bc-op-price-sell: #8a8a8a;
+  --bc-op-empty: #f3f3f3;
+  margin-top: 20px;
+  border-top: 1px solid var(--bc-border);
+  padding-top: 14px;
+}
+
+[data-theme="dark"] .bc-op,
+.bc-op[data-theme="dark"] {
+  --bc-op-surface: #191919;
+  --bc-op-text: #efefef;
+  --bc-op-text-2: #9c9c9c;
+  --bc-op-grid: #303030;
+  --bc-op-axis: #474747;
+  --bc-op-pv: #d28e05;
+  --bc-op-battery: #00a888;
+  --bc-op-net: #338ced;
+  --bc-op-load: #eb6263;
+  --bc-op-price: #d6d6d6;
+  --bc-op-price-sell: #8c8c8c;
+  --bc-op-empty: #262626;
+  /* The section becomes a dark panel inside the (light) widget card. */
+  --bc-surface: #191919;
+  --bc-text: #efefef;
+  --bc-text-2: #9c9c9c;
+  --bc-border: #303030;
+  background: var(--bc-surface);
+  color: var(--bc-text);
+  border-radius: 10px;
+  padding: 14px 12px;
+}
+
+.bc-op > summary {
+  font-size: 15px;
+}
+
+.bc-op-intro,
+.bc-op-note,
+.bc-op-hint {
+  color: var(--bc-text-2);
+  font-size: 12.5px;
+  margin: 8px 0;
+}
+
+.bc-op-hint {
+  font-size: 12px;
+  margin: 4px 0 0;
+}
+
+.bc-op-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--bc-text-2);
+}
+
+.bc-op-status--error {
+  color: var(--bc-critical);
+}
+
+.bc-op-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--bc-border);
+  border-top-color: var(--bc-primary);
+  border-radius: 50%;
+  animation: bc-spin 0.9s linear infinite;
+  flex: none;
+}
+
+.bc-op-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--bc-primary);
+  text-decoration: underline;
+  font: inherit;
+  cursor: pointer;
+}
+
+.bc-op-body {
+  min-width: 0;
+}
+
+.bc-op-title {
+  margin: 18px 0 6px;
+  font-size: 14px;
+  color: var(--bc-text);
+}
+
+.bc-op-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 8px 0;
+}
+
+.bc-op-control-label {
+  font-weight: 600;
+  color: var(--bc-text-2);
+}
+
+.bc-op-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--bc-border);
+  border-radius: 8px;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.bc-op-seg button {
+  border: 0;
+  border-right: 1px solid var(--bc-border);
+  background: var(--bc-surface);
+  color: var(--bc-text);
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.bc-op-seg button:last-child {
+  border-right: 0;
+}
+
+.bc-op-seg button.is-active {
+  background: var(--bc-primary);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.bc-op-seg button:focus-visible,
+.bc-op-icon:focus-visible,
+.bc-op-button:focus-visible,
+.bc-op-canvas-wrap:focus-visible,
+.bc-op-toggle input:focus-visible {
+  outline: 2px solid var(--bc-primary);
+  outline-offset: 2px;
+}
+
+.bc-op-seg--small button {
+  padding: 5px 10px;
+  font-size: 12.5px;
+  min-height: 32px;
+}
+
+.bc-op-zoom {
+  justify-content: space-between;
+}
+
+.bc-op-pan {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bc-op-view-title {
+  font-weight: 600;
+  min-width: 9.5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.bc-op-select {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 8px;
+  border: 1px solid var(--bc-border);
+  border-radius: 8px;
+  background: var(--bc-surface);
+  color: var(--bc-text);
+  min-height: 36px;
+}
+
+.bc-op-icon {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--bc-border);
+  border-radius: 8px;
+  background: var(--bc-surface);
+  color: var(--bc-text);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bc-op-icon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.bc-op-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 4px 0 8px;
+  font-size: 12.5px;
+}
+
+.bc-op-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  min-height: 28px;
+}
+
+.bc-op-toggle input {
+  margin: 0;
+}
+
+/* Legend keys mirror the marks: filled swatch for areas, a stroke for lines. */
+.bc-op-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.bc-op-swatch--line {
+  height: 0;
+  border-top: 2px solid currentColor;
+  background: none;
+  border-radius: 0;
+}
+
+.bc-op-canvas-wrap {
+  position: relative;
+  border-radius: 6px;
+}
+
+.bc-op-canvas {
+  display: block;
+  max-width: 100%;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.bc-op-canvas--time {
+  cursor: zoom-in;
+}
+
+.bc-op-readout,
+.bc-op-readout-box {
+  font-size: 12.5px;
+  color: var(--bc-text-2);
+  margin: 6px 0 0;
+  min-height: 2.6em;
+}
+
+.bc-op-readout-box {
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--bc-border);
+  border-radius: 8px;
+  min-height: 4.4em;
+}
+
+.bc-op-readout-box strong {
+  display: block;
+  color: var(--bc-text);
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.bc-op-readout-rows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+
+.bc-op-readout-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.bc-op-readout-value {
+  color: var(--bc-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bc-op-key {
+  display: inline-block;
+  width: 12px;
+  border-top: 3px solid currentColor;
+}
+
+.bc-op-key--dashed {
+  border-top-style: dashed;
+  border-top-width: 2px;
+}
+
+.bc-op-key--hatched {
+  height: 8px;
+  border-top: 0;
+  background: repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 4px);
+}
+
+.bc-op-legend-scale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--bc-text-2);
+  margin: 6px 0 0 36px;
+}
+
+.bc-op-gradient {
+  flex: 1 1 auto;
+  max-width: 220px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.bc-op-monthly .bc-chart {
+  margin-top: 4px;
+}
+
+.bc-op-table-details {
+  margin-top: 8px;
+}
+
+.bc-op-total td {
+  font-weight: 600;
+}
+
+.bc-op-summary {
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--bc-text);
+}
+
+.bc-op-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 14px;
+}
+
+.bc-op-button {
+  border: 1px solid var(--bc-primary);
+  background: var(--bc-surface);
+  color: var(--bc-primary);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 40px;
+}
+
+@media (max-width: 560px) {
+  .bc-op-seg {
+    display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .bc-op-seg button {
+    flex: 1 1 auto;
+    padding: 6px 6px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .bc-op-readout-rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  }
+
+  .bc-op-readout-row {
+    display: block;
+    white-space: normal;
+  }
+
+  .bc-op-readout-row .bc-op-key {
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+
+  .bc-op-zoom {
+    justify-content: flex-start;
+  }
+
+  .bc-op-pan {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .bc-op-view-title {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .bc-op-legend-scale {
+    margin-left: 0;
+  }
+}
+
+@media print {
+  .bc-op {
+    display: none;
+  }
+}

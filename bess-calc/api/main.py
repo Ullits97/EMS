@@ -33,6 +33,7 @@ from .leads import LeadCreate, LeadSummary, create_lead, list_leads
 from .notifications import send_lead_notification
 from .simcache import cached_simulation  # result cache (BESSCALC_SIM_CACHE_SIZE=0 disables)
 from .simlimit import limited  # faster-sizing hook (BESSCALC_SIM_CONCURRENCY, off by default)
+from .timeseries import install_timeseries  # operation-chart hook
 
 TENANTS_DIR = Path(__file__).parent / "tenants"
 WIDGET_DIST = Path(__file__).parent.parent / "widget" / "dist"
@@ -154,6 +155,7 @@ def get_leads(tenant_id: str, x_leads_key: str | None = Header(default=None)) ->
 
 
 install_advanced_mode(app, lambda tenant_id: _load_tenant_raw(tenant_id))  # advanced-mode hook
+install_timeseries(app, _load_tenant_raw)  # operation-chart hook: POST /api/v1/simulate/timeseries
 
 
 # --- demo conveniences -------------------------------------------------------

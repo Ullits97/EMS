@@ -51,6 +51,7 @@ from .custom_load import is_custom_key
 from .custom_load import pv_load as custom_pv_load
 from .data import STEP_HOURS, data_dir, load_defaults, load_spot
 from .degradation import AgingPath, equivalent_full_cycles
+from .timeseries_store import remember_year1  # operation-chart hook
 from .dispatch import DispatchStrategy, PriceOptimizedStrategy, SelfConsumptionStrategy
 from .engine_options import (  # advanced-mode hook
     NO_OPTIONS,
@@ -1009,6 +1010,8 @@ def simulate_lifetime(
                     dispatch = dispatch_year if life.ancillary is None else life.ancillary.dispatch
                     trace_by_key[trace_key] = (dispatch(ctx, battery, clipped), battery)
                 trace, battery = trace_by_key[trace_key]
+                if year_offset == 0:  # operation-chart hook: keep year 1 (timeseries_store.py)
+                    remember_year1(life, strategy.name, trace)
                 run = year_reuse.account(  # faster-sizing hook: idle years share one result
                     trace, (strategy.name, delta, plan_id), lambda: account_year(
                         life.pv, life.load, prices, ctx, trace, battery, life.tolerance,

@@ -24,11 +24,12 @@ own (interpolated) throughput.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import lru_cache, partial
 
 from .data import _load_yaml
 from .degradation import AgingPath
 from .dispatch.optimal import (
+    NAME,
     BatteryParams,
     OptimalConfig,
     decision_points,
@@ -40,6 +41,7 @@ from .dispatch.optimal import (
 from .engine_options import EngineOptions
 from .models import SimulationRequest
 from .simulate import LifetimeInputs, YearRun, retired_year
+from .timeseries_store import remember_year1  # operation-chart hook
 
 _YEAR_FIELDS = (
     "cost_dkk",
@@ -113,9 +115,10 @@ class OptimalSolver:
         self.load_fc = load_forecast(life.load, cfg.load_forecast_days)
         self.day_starts, self.decisions = decision_points(life.index, cfg.decision_hour)
 
-    def solve(self, k: int, soh: float, perfect: bool = False) -> YearRun:
+    def solve(self, k: int, soh: float, perfect: bool = False, on_trace=None) -> YearRun:
         """Year k (0-based) at state of health `soh`. `perfect` uses actual
-        PV/load as forecasts and a longer look-ahead (reference only)."""
+        PV/load as forecasts and a longer look-ahead (reference only).
+        `on_trace` receives the year's dispatch trace (operation chart)."""
         life = self.life
         _, _, prices, _, base_cost = life.year(k)
         eol = life.opts.end_of_life
@@ -137,10 +140,13 @@ class OptimalSolver:
             wear=self.wear,
             limits=limits,
         )
+        if on_trace is None and k == 0 and soh == 1.0 and not perfect:  # operation-chart hook
+            on_trace = partial(remember_year1, life, NAME)
         return settle_year(
             life.pv, life.load, prices, targets, battery, life.tolerance, base_cost,
             co2_g_per_kwh=life.co2,  # co2 hook
             limits=limits,  # ancillary hook
+            on_trace=on_trace,  # operation-chart hook
         )
 
     def cycles(self, run: YearRun, soh: float) -> float:

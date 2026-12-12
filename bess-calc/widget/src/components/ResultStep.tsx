@@ -35,6 +35,7 @@ import { Co2Card } from "./Co2Card"; // co2 hook
 import { PriceScenarioCards } from "./PriceScenarioCards"; // price-scenarios hook
 import { scenarioRangeText, type ScenarioState } from "../priceScenarios";
 import { AncillaryCard } from "./AncillaryCard"; // ancillary hook
+import { OperationSection, type LoadTimeseries } from "../operation/OperationSection"; // operation-chart hook
 
 interface Alternative {
   product: BatterySpec;
@@ -56,6 +57,7 @@ interface Props {
   leadsEnabled: boolean;
   onSubmitLead: (contact: LeadContact) => Promise<void>;
   onBack: () => void;
+  loadTimeseries?: LoadTimeseries; // operation-chart hook: "Drift over året" when set
 }
 
 // Validated categorical palette (dataviz reference slots 1-3); the widget
@@ -114,6 +116,7 @@ export function ResultStep({
   leadsEnabled,
   onSubmitLead,
   onBack,
+  loadTimeseries,
 }: Props) {
   const strategyB = result.strategies.price_optimized;
   const lifetime = battery.lifetime_years;
@@ -402,6 +405,10 @@ export function ResultStep({
         hasPv={echo.pv != null}
         wearCost={result.wear_cost?.wear_cost_dkk_kwh}
       />
+
+      {loadTimeseries ? ( // operation-chart hook
+        <OperationSection request={echo} load={loadTimeseries} yearLabel={period.year1Label} />
+      ) : null}
 
       <details className="bc-details">
         <summary>Dine indtastninger</summary>
