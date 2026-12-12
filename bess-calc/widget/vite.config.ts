@@ -8,6 +8,9 @@ export default defineConfig({
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
   },
+  // Escape non-ASCII in the bundle (e.g. U+FFFD used by the Eloverblik
+  // parser) so the file survives tools that reject a literal U+FFFD.
+  esbuild: { charset: "ascii" },
   build: {
     lib: {
       entry: "src/main.tsx",
