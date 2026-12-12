@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, model_serializer, model_validator
 from . import ENGINE_VERSION
 from .advanced import AdvancedOverrides, AdvancedParam, omit_none_keys  # advanced-mode hook
 from .contract import CONTRACT_FIELDS, ContractType, validate_contract  # electricity-contract hook
+from .co2 import Co2Summary  # co2 hook
 
 # Hard requirement (SPEC §10): fixed disclaimer, returned in every result.
 DISCLAIMER = (
@@ -299,6 +300,8 @@ class SimulationResult(BaseModel):
     optimal_dispatch: OptimalDispatchInfo | None = None
     # dso-years hook: DSO tariff sheet per simulation year (known vs assumed)
     dso_tariff_years: list[DsoTariffYear] | None = None
+    # co2 hook (co2.py): year-1 CO2 effect; omitted when no intensity data is bundled
+    co2: Co2Summary | None = None
     omit_advanced_when_none = omit_none_keys(
-        "advanced_used", "effective_input", "optimal_dispatch", "dso_tariff_years"
+        "advanced_used", "effective_input", "optimal_dispatch", "dso_tariff_years", "co2"
     )

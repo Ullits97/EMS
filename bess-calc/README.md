@@ -412,3 +412,20 @@ The customer can state their electricity contract; nothing stated = the previous
   result states a fixed price plainly and lists the contract under "Dine indtastninger".
 - **Standalone demo** and parity: `standalone/engine.js` mirrors it bit for bit.
 - Sources and why there are no supplier presets: `docs/elaftaler.md`.
+## Optional: CO₂ effect of the battery
+
+On whenever `data/reference/co2_intensity.parquet` is present (it is committed). Fetch or refresh it
+with `python ingestion/fetch_co2.py [--year 2025]` (Energinet's hourly environmental declaration,
+`DeclarationGridEmission`, 125 % method, g CO₂ per consumed kWh, DK1 and DK2). Without the file the
+`co2` result block is omitted and nothing else changes.
+
+- **Engine** (`co2.py`): per strategy, year-1 CO₂ of the grid import with vs. without the battery
+  (same PV), from the exact dispatch the economics use (`account_year`). Only import counts, so losses
+  on grid charging are included; exports are not credited (`change_kg_export_credited` is the
+  sensitivity that credits them). Year 1 only, with the reference year's intensities. Average
+  intensity, not marginal: see `docs/co2.md` (Danish) for sources, choices and limitations.
+- **Widget:** a small "CO₂" card on the result page for prisoptimeret styring (other strategies on one
+  line). It says plainly when the battery increases emissions, and with PV it notes that most of the
+  cut is own solar power kept instead of sold.
+- **Standalone:** `build.py` ships the series as data columns `co2_DK1`/`co2_DK2`; `engine.js` mirrors
+  the calculation (parity-tested).

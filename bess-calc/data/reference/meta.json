@@ -77,5 +77,42 @@
     "ev_block": "synthetic night charging 23-06, ~4 nights/week (seed 20260101), weight 3500 kWh vs 4000 base / 8500 heat-pump house",
     "caveats": "national aggregate (smooth, no single-home spikes); metered grid consumption, net of behind-the-meter rooftop PV; hourly values spread evenly over 4 x 15 min",
     "retrieved_at": "2026-12-07"
+  },
+  "co2_source": "Energi Data Service, Energinets miljødeklaration (DeclarationGridEmission, gennemsnitlig CO2 pr. forbrugt kWh, 125 %-metoden)",
+  "co2_detail": {
+    "url": "https://api.energidataservice.dk/dataset/DeclarationGridEmission",
+    "filter": {
+      "FuelAllocationMethod": "125%",
+      "column": "CO2PerkWh"
+    },
+    "method": "average (attributional) grid-mix intensity per hour, imports included",
+    "unit": "g CO2 per kWh consumed",
+    "resolution": "hourly held flat over 4 x 15 min",
+    "year": 2025,
+    "areas": {
+      "DK1": {
+        "hours": 8760,
+        "versions": {
+          "Final": 8759,
+          "Preliminary": 1
+        },
+        "coverage_local_time": "2025-01-01 00:00 .. 2025-12-31 23:00",
+        "mean_g_per_kwh": 65.9,
+        "min_g_per_kwh": 3.5,
+        "max_g_per_kwh": 340.6
+      },
+      "DK2": {
+        "hours": 8760,
+        "versions": {
+          "Final": 8759,
+          "Preliminary": 1
+        },
+        "coverage_local_time": "2025-01-01 00:00 .. 2025-12-31 23:00",
+        "mean_g_per_kwh": 40.9,
+        "min_g_per_kwh": 7.2,
+        "max_g_per_kwh": 309.2
+      }
+    },
+    "retrieved_at": "2026-12-08"
   }
 }

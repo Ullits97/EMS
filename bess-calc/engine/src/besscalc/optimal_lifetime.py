@@ -132,7 +132,10 @@ class OptimalSolver:
             self.cfg,
             extra_days=self.cfg.perfect_extra_days if perfect else 0,
         )
-        return settle_year(life.pv, life.load, prices, targets, battery, life.tolerance, base_cost)
+        return settle_year(
+            life.pv, life.load, prices, targets, battery, life.tolerance, base_cost,
+            co2_g_per_kwh=life.co2,  # co2 hook
+        )
 
     def cycles(self, run: YearRun, soh: float) -> float:
         return self.life.cycles(run.discharge_kwh, self.life.battery(soh))

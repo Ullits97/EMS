@@ -31,6 +31,7 @@ import { ContactCta } from "./ContactCta";
 import { LeadCaptureForm } from "./LeadCaptureForm";
 import { STRATEGY_ORDER, STRATEGY_SHORT, StrategyCards } from "./StrategyCards";
 import { ContractEcho, ContractNote } from "./ContractNote"; // electricity-contract hook
+import { Co2Card } from "./Co2Card"; // co2 hook
 
 interface Alternative {
   product: BatterySpec;
@@ -343,6 +344,13 @@ export function ResultStep({
           />
         </>
       ) : null}
+
+      <Co2Card // co2 hook
+        co2={result.co2}
+        strategy="price_optimized"
+        hasPv={echo.pv != null}
+        year1Label={period.year1Label}
+      />
 
       <h3 className="bc-section-title">Sammenlign styringer af batteriet</h3>
       <StrategyCards

@@ -27,7 +27,7 @@ for p in (ROOT / "engine" / "src", ROOT):
 import dataclasses
 
 import numpy as np
-from besscalc import ENGINE_VERSION, data, format_da, prices
+from besscalc import ENGINE_VERSION, co2, data, format_da, prices
 from besscalc.degradation import EOL_SOH, SOH_FLOOR
 from besscalc.dispatch.optimal import LABEL_DA as OPTIMAL_LABEL_DA
 from besscalc.dispatch.optimal import NAME as OPTIMAL_NAME
@@ -72,6 +72,10 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
         # use the identical noise (no RNG port needed).
         "pv_forecast_factor": pv_forecast_factor(len(idx), optimal_cfg),
     }
+    co2_year = co2.co2_data_year("DK1")  # co2 hook: hourly CO2 intensity, if bundled
+    if co2_year is not None:
+        for area in ("DK1", "DK2"):
+            cols[f"co2_{area}"] = co2.co2_intensity(area, idx)
     n = len(idx)
     for name, values in cols.items():
         if len(values) != n:
@@ -121,6 +125,7 @@ def export_reference(out: Path, tenant_id: str = "demo") -> dict:
         "degradation": {"eol_soh": EOL_SOH, "soh_floor": SOH_FLOOR},
         "optimal_config": dataclasses.asdict(optimal_cfg),
         "meta": data.load_reference_meta(),
+        "co2": None if co2_year is None else {"data_year": co2_year},  # co2 hook
         "tenant": _tenant_catalog(tenant_id),
     }
     (out / "reference.json").write_text(
