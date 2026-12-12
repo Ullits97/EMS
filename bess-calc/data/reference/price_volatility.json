@@ -163,6 +163,6 @@
       }
     }
   },
-  "retrieved_at": "2026-12-08",
+  "retrieved_at": "2026-12-12",
   "url": "https://api.energidataservice.dk/dataset/{Elspotprices,DayAheadPrices}"
 }

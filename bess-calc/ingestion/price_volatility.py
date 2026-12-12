@@ -134,7 +134,9 @@ def write_history(history: dict[str, list[pd.Series]]) -> None:
             raise SystemExit(f"{area} history has gaps or duplicate hours")
     df = pd.DataFrame({"timestamp": index.tz_convert("UTC"), **{a: s.to_numpy() for a, s in cols.items()}})
     path = REFERENCE_DIR / HISTORY_FILE
-    df.to_parquet(path, index=False, compression="zstd")
+    # Byte-stream-split floats compress ~25 % better than the default encoding.
+    df.to_parquet(path, index=False, compression="zstd", compression_level=19,
+                  use_dictionary=False, use_byte_stream_split=list(cols))
     print(f"wrote {path} ({len(df)} hours, {path.stat().st_size} bytes)")
 
 

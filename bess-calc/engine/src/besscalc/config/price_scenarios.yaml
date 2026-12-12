@@ -26,7 +26,7 @@ scenarios:
     note_da: "roligt år efter energikrisen"
     in_range: true
   - year: 2024
-    note_da: "større udsving og flere negative priser"
+    note_da: "store udsving og mange negative priser"
     in_range: true
   - year: 2025
     note_da: "referenceåret – samme tal som ovenfor"

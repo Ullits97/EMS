@@ -151,11 +151,11 @@ def daily_spread(values: np.ndarray, day_starts: np.ndarray, top: int = 4) -> fl
 
 def year_stats(area: str, year: int, token: tuple) -> dict:
     """Level and spread of a scenario series (DKK/kWh excl. VAT, hourly basis)."""
-    from .simulate import _day_start_indices
+    from .simulate import _reference_inputs, _reference_token
 
     spot, factor = scenario_spot(area, year, token)
     values = spot.to_numpy(dtype=float)
-    starts = _day_start_indices(spot.index)
+    starts = _reference_inputs(area, _reference_token(area))[1]
     raw = values / factor
     return {
         "normalisation_factor": factor,
