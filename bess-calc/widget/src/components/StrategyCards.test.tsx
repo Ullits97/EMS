@@ -108,6 +108,7 @@ describe("StrategyCards", () => {
     );
     expect(html.match(/Slidomkostning i styringen/g)).toHaveLength(2);
     expect(html).toContain("0,06 kr. pr. afladet kWh");
+    expect(wearText("price_optimized", 0.125)).toBe("0,12 kr. pr. afladet kWh");
     expect(wearText("self_consumption", 0.06)).toBeNull();
     expect(wearText("price_optimized", undefined)).toBeNull();
     expect(wearText("price_optimized", Number.NaN)).toBeNull();
