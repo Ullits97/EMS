@@ -388,16 +388,24 @@ def build_assumptions(
 
 
 def run_simulation(
-    request: SimulationRequest, options: EngineOptions | None = None
+    request: SimulationRequest,
+    options: EngineOptions | None = None,
+    *,
+    ancillary_core: bool = False,
 ) -> SimulationResult:
     """Full pipeline: simulate lifetime, apply realism scaling, build result.
 
     `options`: internal advanced-mode knobs (engine_options.py), set only by
-    advanced.run_advanced_simulation for the resolved request."""
+    advanced.run_advanced_simulation for the resolved request.
+    `ancillary_core`: internal, set by ancillary_sim for the reserved run."""
     if request.advanced is not None:  # advanced-mode hook (advanced.py)
         from .advanced import run_advanced_simulation
 
         return run_advanced_simulation(request)
+    if request.ancillary is not None and not ancillary_core:  # ancillary hook (ancillary_sim.py)
+        from .ancillary_sim import run_ancillary_simulation
+
+        return run_ancillary_simulation(request, options)
     raw = cached_lifetime(request, options, simulate_with_wear)  # faster-sizing + wear-cost hooks
     realism = request.scenario.realism_factor
     strategies = {s.name: s for s in make_strategies()}
@@ -464,7 +472,8 @@ def run_simulation(
         extra_assumptions = wear_assumptions(request, wear_cost, want) + extra_assumptions
     # price-scenarios hook: low/middle/high volatility (price_scenarios.py)
     price_scenarios = None
-    if wants_price_scenarios(request, options):
+    # (not in the ancillary reserved run: its result block only compares A/B′/C)
+    if wants_price_scenarios(request, options) and not ancillary_core:
         price_scenarios = build_price_scenarios(
             request, a_years, b_headline, 0.0 if raw.wear is None else raw.wear.wear_dkk_kwh
         )

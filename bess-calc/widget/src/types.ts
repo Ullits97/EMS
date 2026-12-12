@@ -38,6 +38,7 @@ export interface SimulationRequest {
   // optimal_dispatch: strategy C ("Optimal styring (beta)"); omitted = only with PV.
   // price_scenarios: opt-in low/middle/high price volatility (price-scenarios hook).
   scenario: { tax_scenario: string; optimal_dispatch?: boolean; price_scenarios?: boolean };
+  ancillary?: AncillarySpec; // ancillary hook: systemydelser via an aggregator (opt-in)
 }
 
 export interface SeriesInfo {
@@ -139,6 +140,7 @@ export interface SimulationResult {
   price_scenarios?: PriceScenarios;
   // wear-cost hook: the wear cost steering B′/C (absent from older engines).
   wear_cost?: WearCostInfo | null;
+  ancillary?: AncillaryResult; // ancillary hook: present only when requested
 }
 
 export interface Co2StrategyEffect {
@@ -231,3 +233,71 @@ export interface LeadContact {
   phone?: string;
   email?: string;
 }
+
+// --- ancillary hook: engine/src/besscalc/ancillary.py ---
+export interface AncillarySpec {
+  market:
+    | "fcr_dk1"
+    | "fcr_d_up_dk2"
+    | "fcr_d_down_dk2"
+    | "fcr_n_dk2"
+    | "afrr_dk1"
+    | "afrr_dk2"
+    | "mfrr_dk1"
+    | "mfrr_dk2";
+  reserved_kw?: number | null; // omitted = engine default
+  aggregator_share?: number;
+  fixed_fee_dkk_yr?: number;
+  start_hour?: number;
+  end_hour?: number;
+  days?: "all" | "weekdays" | "weekends";
+}
+
+export interface AncillaryEffect {
+  savings_without_dkk_year1: number;
+  savings_with_dkk_year1: number;
+  lost_value_dkk_year1: number;
+  savings_without_dkk_avg: number;
+  savings_with_dkk_avg: number;
+  lost_value_dkk_avg: number;
+  net_gain_dkk_year1: number;
+  net_gain_dkk_avg: number;
+  total_with_ancillary_dkk_avg: number;
+  payback_years_with_ancillary: number | null;
+  npv_dkk_with_ancillary: number;
+  equivalent_full_cycles_avg_without?: number | null;
+  equivalent_full_cycles_avg_with?: number | null;
+  soh_end_of_life_pct_without?: number | null;
+  soh_end_of_life_pct_with?: number | null;
+}
+
+export interface AncillaryResult {
+  market: AncillarySpec["market"];
+  label_da: string;
+  direction: "symmetric" | "up" | "down";
+  reserved_kw: number;
+  reserved_kw_source: "requested" | "default" | "clamped";
+  power_up_kw: number;
+  power_down_kw: number;
+  reservoir_up_kwh: number;
+  reservoir_down_kwh: number;
+  reserved_hours_per_year: number;
+  min_bid_mw: number;
+  aggregator_share: number;
+  fixed_fee_dkk_yr: number;
+  capacity_price_avg_dkk_mw_h: number;
+  year1_price_scale: number;
+  price_factor_by_year: number[];
+  revenue_gross_dkk_year1: number;
+  revenue_net_dkk_year1: number;
+  revenue_net_dkk_avg: number;
+  revenue_net_dkk_by_year: number[];
+  activation_kwh_up_per_year: number;
+  activation_kwh_down_per_year: number;
+  activation_cost_dkk_year1: number;
+  activation_cost_dkk_avg: number;
+  ancillary_net_dkk_year1: number;
+  ancillary_net_dkk_avg: number;
+  strategies: Record<string, AncillaryEffect>;
+}
+// --- end ancillary hook ---

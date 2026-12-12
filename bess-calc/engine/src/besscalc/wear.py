@@ -130,7 +130,9 @@ def capacity_values(
         delta, plan_id, prices, _, base_cost = life.year(k)
         _, ctx = life.plan_and_context(strategy, delta, plan_id)
         battery = life.battery(lo)
-        trace = dispatch_year(ctx, battery)
+        # ancillary hook: a reserved battery dispatches with the reservation
+        dispatch = dispatch_year if life.ancillary is None else life.ancillary.dispatch
+        trace = dispatch(ctx, battery)
         run = account_year(
             life.pv, life.load, prices, ctx, trace, battery, life.tolerance, base_cost
         )

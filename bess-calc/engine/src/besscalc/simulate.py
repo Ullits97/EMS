@@ -827,6 +827,11 @@ class LifetimeInputs:
         spec = request.battery
         self.calendar_rate = spec.calendar_degradation_pct_yr / 100.0
         self.cycle_life = spec.cycle_life  # advanced mode sets it on the effective battery
+        self.ancillary = None  # ancillary hook: reservation for systemydelser (ancillary_sim.py)
+        if request.ancillary is not None:
+            from .ancillary_sim import ReservationPlan
+
+            self.ancillary = ReservationPlan(self)
 
     def year(self, year_offset: int) -> tuple[object, int | None, PriceSet, float, float]:
         """(delta key, plan id, prices, no-PV cost, with-PV cost) of a lifetime
@@ -944,6 +949,8 @@ class LifetimeInputs:
 
     def cycles(self, discharge_kwh: float, battery: Battery) -> float:
         """Equivalent full cycles of a year's (bus-side) discharge."""
+        if self.ancillary is not None:  # ancillary hook: activated energy adds wear
+            discharge_kwh += self.ancillary.extra_discharge_kwh
         return equivalent_full_cycles(
             discharge_kwh / battery.efficiency, battery.soc_max - battery.soc_min
         )
@@ -999,7 +1006,8 @@ def simulate_lifetime(
                 if trace_key not in trace_by_key:
                     battery = life.battery(soh)
                     clipped = year_reuse.clipped(ctx, battery)  # faster-sizing hook
-                    trace_by_key[trace_key] = (dispatch_year(ctx, battery, clipped), battery)
+                    dispatch = dispatch_year if life.ancillary is None else life.ancillary.dispatch
+                    trace_by_key[trace_key] = (dispatch(ctx, battery, clipped), battery)
                 trace, battery = trace_by_key[trace_key]
                 run = year_reuse.account(  # faster-sizing hook: idle years share one result
                     trace, (strategy.name, delta, plan_id), lambda: account_year(

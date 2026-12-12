@@ -733,3 +733,56 @@
   border: 2px solid var(--bc-primary);
   padding: 11px;
 }
+/* --- ancillary hook: systemydelser via aggregator --- */
+.bc-anc {
+  border: 1px solid var(--bc-border);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 18px;
+}
+
+.bc-anc-lead,
+.bc-anc-total {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.bc-anc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.bc-anc-stat--good .bc-stat-value {
+  color: #1b7a4f;
+}
+
+.bc-anc-stat--bad .bc-stat-value {
+  color: #b3261e;
+}
+
+.bc-anc-facts {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--bc-text-2);
+}
+
+.bc-anc-wide {
+  grid-column: 1 / -1;
+}
+
+.bc-anc-unavailable {
+  margin: 0;
+  padding-left: 18px;
+}
+
+@media (max-width: 560px) {
+  .bc-anc-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* --- end ancillary hook --- */

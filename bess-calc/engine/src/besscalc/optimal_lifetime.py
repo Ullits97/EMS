@@ -122,6 +122,8 @@ class OptimalSolver:
         if eol is not None and soh < eol:  # advanced-mode hook: retired battery
             return retired_year(base_cost)
         battery = life.battery(soh)
+        # ancillary hook: reserved slots cap power and narrow the SoC window
+        limits = None if life.ancillary is None else life.ancillary.limits(battery)
         targets = rolling_targets(
             self.day_starts,
             self.decisions,
@@ -133,10 +135,12 @@ class OptimalSolver:
             self.cfg,
             extra_days=self.cfg.perfect_extra_days if perfect else 0,
             wear=self.wear,
+            limits=limits,
         )
         return settle_year(
             life.pv, life.load, prices, targets, battery, life.tolerance, base_cost,
             co2_g_per_kwh=life.co2,  # co2 hook
+            limits=limits,  # ancillary hook
         )
 
     def cycles(self, run: YearRun, soh: float) -> float:

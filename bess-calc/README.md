@@ -492,3 +492,40 @@ Details, sources and before/after numbers: `docs/slid.md`.
 - **Caches:** `scenario.discount_rate` now enters the lifetime cache key (it discounts the value of
   capacity). The standalone demo mirrors everything (`engine.js`, parity-tested).
 - **Runtime:** about +0.4–0.8 s per request in Python and +0.1 s in the browser engine.
+## Optional: Systemydelser via aggregator
+
+Off by default. A household cannot bid frequency reserves to Energinet itself: the minimum bid is
+0.1–1 MW and units must be prequalified and bid by an aggregator. So the calculator models only what a
+private battery owner can actually join through an aggregator (CheckWatt, 1KOMMA5°, nm1, …):
+**FCR in DK1** and **FCR-D op / FCR-D ned in DK2**. FCR-N, aFRR and mFRR are listed but disabled, each
+with a reason. Background, prices and sources (in Danish): [`docs/systemydelser.md`](docs/systemydelser.md).
+
+- **How to switch it on:**
+  - Overblik: tick "Systemydelser via aggregator" in the Batteri section. This uses the area's
+    default market (FCR in DK1, FCR-D op in DK2) and default terms.
+  - Avanceret: the "Systemydelser via aggregator" section picks the market, reserved kW, aggregator share and fixed fee,
+    hours (whole day, night 22–6, day 6–22) and days.
+  - API: add `"ancillary": {"market": "fcr_dk1"}` to `/simulate`. The optional fields are
+    `reserved_kw`, `aggregator_share` (0.25), `fixed_fee_dkk_yr` (0), `start_hour`, `end_hour` and
+    `days` (`all`, `weekdays` or `weekends`). Markets that households cannot use, or that do not
+    exist in the area, give a 422 error.
+- **Reserved capacity:** by default this is half the battery power, capped by Energinet's LER rules.
+  - FCR: 1.25 × C power and 30 min of energy each way.
+  - FCR-D: C plus 0.2 × C the other way and 20 min of energy.
+  - In the reserved quarter-hours, all three strategies (A, B′ and C) must keep that power and SoC
+    band free. This costs household savings ("tabt besparelse").
+- **Revenue:**
+  - The hourly capacity prices for 2025 are scaled to the 2026 level.
+  - From there they fall 20 %/yr towards 50 %. This is an assumption, not a forecast; the values
+    are in `config/ancillary.yaml`.
+  - The aggregator's share is taken off.
+  - Activated energy (Energinet's load factor) is valued at the household's own prices and counts as
+    extra cycles.
+- **Result:** the headline numbers stay the battery alone. The `ancillary` block, and the card
+  "Systemydelser via aggregator", show:
+  - revenue, lost savings, activation cost and the net gain;
+  - totals, payback, NPV and remaining capacity with the reservation, for each strategy.
+- **Data:** `data/reference/ancillary_prices.parquet` and `ancillary_meta.json` come from Energi
+  Data Service. Refresh them with `python ingestion/fetch_ancillary.py`. The
+  standalone demo carries the same prices and mirrors the calculation, and the parity tests cover it.
+- **Runtime:** a request with ancillary simulates twice, without and with the reservation.

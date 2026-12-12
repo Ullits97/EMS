@@ -7,6 +7,7 @@ import type { OverviewDraft } from "./advanced/prefill"; // advanced-prefill hoo
 import { contractSite } from "./contract"; // electricity-contract hook
 import { mapPostcode } from "./postcode";
 import { usePriceScenarios } from "./priceScenarios"; // price-scenarios hook
+import { overviewAncillary } from "./ancillary"; // ancillary hook
 import type {
   BatterySpec,
   PVProduct,
@@ -55,6 +56,8 @@ function buildRequest(
     scenario: sweep
       ? { tax_scenario: "low_2026_27", optimal_dispatch: false }
       : { tax_scenario: "low_2026_27" },
+    // ancillary hook: size sweeps rank the battery alone; the final request adds it
+    ...(values.ancillary && !sweep ? { ancillary: overviewAncillary(site.price_area) } : {}),
   };
 }
 

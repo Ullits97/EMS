@@ -61,6 +61,7 @@ NAME = "optimal"
 LABEL_DA = "Optimal styring (beta)"
 
 _EPS = 1e-9
+WINDOW_PENALTY = 100.0  # DKK per storage-side kWh outside a reserved SoC window (ancillary)
 
 
 @dataclass(frozen=True)
@@ -132,8 +133,13 @@ def solve_batched(
     bp: BatteryParams,
     levels: int,
     wear: float,
+    limits: tuple | None = None,
 ) -> tuple[Targets, np.ndarray]:
     """Backward DP for R independent problems of (padded) horizon H.
+
+    ``limits`` (ancillary hook, optional): (charge cap, discharge cap, SoC
+    floor, SoC ceiling) arrays (R, H) per step; the SoC bounds apply to the
+    state after the step as a linear penalty (ancillary_sim.WINDOW_PENALTY).
 
     All arrays are (R, H); padded steps (``valid`` False) must be at the start
     (problems right-aligned so they share the terminal step). ``terminal_value``
@@ -173,6 +179,13 @@ def solve_batched(
         b = buy[:, h]
         r_ = res[:, h]
         su = sur[:, h]
+        V_plain = V
+        if limits is not None:  # ancillary hook: per-step caps, penalised SoC window
+            P, Pd = limits[0][:, h], limits[1][:, h]
+            hi = (eta * P)[:, None]
+            pen = np.maximum(limits[2][:, h][:, None] - s, 0.0)
+            pen += np.maximum(s - limits[3][:, h][:, None], 0.0)
+            V = V + WINDOW_PENALTY * pen
         sl = np.minimum(sell[:, h], b)  # keep the charge side convex (sell <= buy)
         sig_g = b / eta
         sig_pv = sl / eta
@@ -196,7 +209,7 @@ def solve_batched(
         V_new = np.minimum(cost_d, cost_c)
         vh = valid[:, h]
         if not vh.all():
-            V_new = np.where(vh[:, None], V_new, V)
+            V_new = np.where(vh[:, None], V_new, V_plain)
         V = V_new
     return Targets(y_dis, y_pv, y_grid), V
 
@@ -258,6 +271,7 @@ def rolling_targets(
     cfg: OptimalConfig,
     extra_days: int = 0,
     wear: float | None = None,  # wear-cost hook: per-request value (wear.py)
+    limits=None,  # ancillary hook: ancillary_sim.SlotLimits of a reserved battery
 ) -> Targets:
     """Targets for the whole year from daily re-optimisation (MPC).
 
@@ -303,7 +317,15 @@ def rolling_targets(
             if ends[r] < n:
                 tv[r] = max(lower_quantile_price(buy[starts[r] : ends[r]], q) - wear, 0.0) * bp.eta
 
-    tg, _ = solve_batched(B, S, Rr, Su, valid, tv, bp, cfg.soc_levels, wear)
+    lim = None
+    if limits is not None:  # ancillary hook: gathered like the prices
+        lim = (
+            limits.charge_step[idx],
+            limits.discharge_step[idx],
+            limits.soc_lo[idx],
+            limits.soc_hi[idx],
+        )
+    tg, _ = solve_batched(B, S, Rr, Su, valid, tv, bp, cfg.soc_levels, wear, limits=lim)
     y_dis = np.empty(n)
     y_pv = np.empty(n)
     y_grid = np.empty(n)
@@ -374,6 +396,7 @@ def settle_year(
     tolerance_kwh: float,
     baseline_cost_dkk: float,
     co2_g_per_kwh=None,  # co2 hook
+    limits=None,  # ancillary hook
 ):
     """Execute the target policy against actual PV/load and book the year.
 
@@ -392,13 +415,20 @@ def settle_year(
     res = np.where(pos, 0.0, -diff)
     pvs_l, res_l = pvs.tolist(), res.tolist()
     buy_l = np.asarray(prices.buy, dtype=float).tolist()
-    yd_l, yp_l, yg_l = targets.y_dis.tolist(), targets.y_pv.tolist(), targets.y_grid.tolist()
-
     bat_charge, bat_discharge = battery.charge, battery.discharge
     P = battery.power_step_kwh
     Pd = battery.discharge_step_kwh
     eff = battery.efficiency
     hi = eff * P
+    if limits is None:
+        yd_l, yp_l, yg_l = targets.y_dis.tolist(), targets.y_pv.tolist(), targets.y_grid.tolist()
+        P_l = Pd_l = None
+    else:  # ancillary hook: targets kept inside the reserved window, per-step caps
+        yd_l = np.maximum(targets.y_dis, limits.soc_lo).tolist()
+        yp_l = np.minimum(targets.y_pv, limits.soc_hi).tolist()
+        yg_l = np.minimum(np.maximum(targets.y_grid, limits.soc_lo), limits.soc_hi).tolist()
+        P_l = limits.charge_step.tolist()
+        Pd_l = limits.discharge_step.tolist()
     soc_start = battery.soc
     act_t: list[int] = []
     act_cpv: list[float] = []
@@ -410,6 +440,9 @@ def settle_year(
     for t in range(n):
         pvs_t, res_t = pvs_l[t], res_l[t]
         s = battery.soc
+        if P_l is not None:  # ancillary hook
+            P, Pd = P_l[t], Pd_l[t]
+            hi = eff * P
         # Target-level policy (see module docstring).
         dd = yd_l[t] - s
         lo = -min(Pd, res_t) / eff
@@ -431,12 +464,12 @@ def settle_year(
             want = dc / eff
             want_pv = min(pvs_t, want)
             if want_pv > 0.0:
-                c_pv = bat_charge(want_pv, PV)
+                c_pv = bat_charge(want_pv, PV, P)
             want_g = want - want_pv
             if want_g > _EPS:
                 c_g = bat_charge(want_g, GRID, P - c_pv)
         elif dd < -_EPS and res_t > 0.0:
-            d, frac = bat_discharge(min(-dd * eff, res_t))
+            d, frac = bat_discharge(min(-dd * eff, res_t, Pd))
         if c_pv > 0.0 or c_g > 0.0 or d > 0.0:
             act_t.append(t)
             act_cpv.append(c_pv)

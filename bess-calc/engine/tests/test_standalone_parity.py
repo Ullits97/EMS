@@ -86,6 +86,10 @@ def _with_pv_price(request: SimulationRequest, price: float) -> SimulationReques
     return request.model_copy(update={"pv": request.pv.model_copy(update={"price_dkk_installed": price})})
 
 
+def _with_ancillary(request: SimulationRequest, **spec) -> SimulationRequest:
+    return SimulationRequest.model_validate({**request.model_dump(mode="json"), "ancillary": spec})
+
+
 def _parity_cases() -> dict[str, SimulationRequest]:
     cases = {f"golden_{name}": factory() for name, factory in GOLDEN_CASES.items()}
     golden_b = GOLDEN_CASES["b_pv_battery_dk1_n1"]()
@@ -235,6 +239,39 @@ def _parity_cases() -> dict[str, SimulationRequest]:
     cases["wear_high_discount_no_pv"] = golden_a.model_copy(
         update={"scenario": ScenarioConfig(discount_rate=0.15)}
     )
+    # Ancillary services via an aggregator (opt-in `ancillary` block): FCR in DK1
+    # with strategy C, FCR-D up at night on weekdays with explicit terms, and
+    # FCR-D down on weekends with C forced and all years solved exactly.
+    cases["ancillary_fcr_dk1_golden_b"] = _with_ancillary(golden_b, market="fcr_dk1")
+    cases["ancillary_fcr_d_up_night"] = _with_ancillary(
+        golden_a, market="fcr_d_up_dk2", reserved_kw=2.0, aggregator_share=0.2,
+        fixed_fee_dkk_yr=300.0, start_hour=22, end_hour=6, days="weekdays",
+    )
+    short_a = golden_a.model_copy(
+        update={
+            "battery": golden_a.battery.model_copy(update={"lifetime_years": 3}),
+            "scenario": ScenarioConfig(optimal_dispatch=True),
+        }
+    )
+    cases["ancillary_fcr_d_down_optimal"] = _with_ancillary(
+        short_a, market="fcr_d_down_dk2", start_hour=8, end_hour=20, days="weekends"
+    )
+    # integration: the reservation with the other opt-in inputs (fixed-price contract
+    # + price scenarios; metered series + old DSO rule + short horizon with C).
+    cases["ancillary_contract_fixed_price_scenarios"] = _with_ancillary(
+        _with_scenarios(_site(golden_b, contract="fixed", fixed_price_dkk_kwh=0.95)),
+        market="fcr_dk1",
+    )
+    cases["ancillary_custom_series_dso_flat"] = _with_ancillary(
+        golden_b.model_copy(
+            update={
+                "battery": golden_b.battery.model_copy(update={"lifetime_years": 4}),
+                "consumption": ConsumptionSpec(series_kwh=synthetic_series()),
+                "scenario": ScenarioConfig(dso_tariff_rule="first_year_flat"),
+            }
+        ),
+        market="fcr_dk1", start_hour=17, end_hour=21,
+    )
     for i in range(N_RANDOM):
         rng = random.Random(SEED + i)
         request = random_request(rng)
@@ -352,6 +389,15 @@ INVALID = {
     "tax_unknown": (["scenario", "tax_scenario"], "high"),
     "optimal_flag_not_bool": (["scenario", "optimal_dispatch"], "maybe"),
     "price_scenarios_not_bool": (["scenario", "price_scenarios"], "maybe"),
+    "ancillary_afrr": (["ancillary"], {"market": "afrr_dk1"}),
+    "ancillary_wrong_area": (["ancillary"], {"market": "fcr_d_up_dk2"}),
+    "ancillary_unknown_market": (["ancillary"], {"market": "ffr_dk2"}),
+    "ancillary_too_many_kw": (["ancillary"], {"market": "fcr_dk1", "reserved_kw": 4.5}),
+    "ancillary_empty_window": (["ancillary"], {"market": "fcr_dk1", "start_hour": 7, "end_hour": 7}),
+    "ancillary_share_one": (["ancillary"], {"market": "fcr_dk1", "aggregator_share": 1}),
+    "ancillary_extra_key": (["ancillary"], {"market": "fcr_dk1", "bid_mw": 1}),
+    "ancillary_bad_days": (["ancillary"], {"market": "fcr_dk1", "days": "holidays"}),
+    "ancillary_hour_fraction": (["ancillary"], {"market": "fcr_dk1", "start_hour": 1.5}),
     # eloverblik: custom load series
     "series_wrong_length": (["consumption", "series_kwh"], [0.5] * 8000),
     "series_too_long": (["consumption", "series_kwh"], [0.5] * 35137),
@@ -447,6 +493,7 @@ def test_js_validation_matches_pydantic(reference_dir, tmp_path):
             "consumption"
         ],
     }
+    payloads["defaults_omitted_ancillary"] = {**DEFAULTS_OMITTED, "ancillary": {"market": "fcr_dk1"}}
     inp, out = tmp_path / "in.json", tmp_path / "out.json"
     inp.write_text(json.dumps(list(payloads.values())), encoding="utf-8")
     subprocess.run(
@@ -457,6 +504,7 @@ def test_js_validation_matches_pydantic(reference_dir, tmp_path):
     valid = {
         "defaults_omitted", "contract_echo",  # electricity-contract hook
         "series_net_export", "series_leap_quarter", "series_echo_only",  # eloverblik hook
+        "defaults_omitted_ancillary",  # ancillary hook
     }
     for name, payload in payloads.items():
         if name not in valid:
@@ -480,6 +528,10 @@ def test_js_validation_matches_pydantic(reference_dir, tmp_path):
         assert js[name]["req"] == SimulationRequest.model_validate(payloads[name]).model_dump(
             mode="json"
         ), name
+    assert js["defaults_omitted_ancillary"]["errors"] == []
+    assert js["defaults_omitted_ancillary"]["req"] == SimulationRequest.model_validate(
+        payloads["defaults_omitted_ancillary"]
+    ).model_dump(mode="json")
 
 
 def test_py_fixed_matches_python_format():

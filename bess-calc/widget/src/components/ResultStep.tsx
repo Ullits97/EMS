@@ -34,6 +34,7 @@ import { ContractEcho, ContractNote } from "./ContractNote"; // electricity-cont
 import { Co2Card } from "./Co2Card"; // co2 hook
 import { PriceScenarioCards } from "./PriceScenarioCards"; // price-scenarios hook
 import { scenarioRangeText, type ScenarioState } from "../priceScenarios";
+import { AncillaryCard } from "./AncillaryCard"; // ancillary hook
 
 interface Alternative {
   product: BatterySpec;
@@ -374,6 +375,19 @@ export function ResultStep({
             state={priceScenarios}
             lifetimeYears={lifetime}
             avgLabel={period.avgLabel}
+            year1Label={period.year1Label}
+          />
+        </>
+      ) : null}
+      {result.ancillary ? ( // ancillary hook: systemydelser, separate from the savings above
+        <>
+          <h3 className="bc-section-title">Systemydelser via aggregator</h3>
+          <AncillaryCard
+            ancillary={result.ancillary}
+            strategyKey="price_optimized"
+            strategyLabel={strategyB.label_da}
+            lifetimeYears={lifetime}
+            avgRange={period.range}
             year1Label={period.year1Label}
           />
         </>

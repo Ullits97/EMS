@@ -9,6 +9,7 @@ import { contractErrors, type ContractDraft, EMPTY_CONTRACT } from "../contract"
 import { ContractFieldset } from "./ContractFieldset";
 import { EloverblikUpload } from "./EloverblikUpload"; // eloverblik hook
 import type { CustomLoadFields } from "../eloverblik/request";
+import { AncillaryToggle } from "./AncillaryToggle"; // ancillary hook
 
 export interface InputValues {
   postcode: number;
@@ -24,6 +25,7 @@ export interface InputValues {
   batteryPriceDkk?: number; // override; only meaningful when batteryName !== "auto"
   contract?: ContractDraft; // electricity-contract hook: "Din elaftale" (optional)
   customLoad?: CustomLoadFields; // eloverblik hook: own metered consumption
+  ancillary?: boolean; // ancillary hook: "Systemydelser via aggregator"
 }
 
 interface Props {
@@ -64,6 +66,7 @@ export function InputStep({ products, pvProducts, onSubmit, onDraft }: Props) {
   const onCustomLoad = useCallback((fields: CustomLoadFields | null, annual: number | null) => {
     setCustomLoad(fields && annual ? { fields, annualKwh: annual } : null);
   }, []);
+  const [ancillary, setAncillary] = useState(false); // ancillary hook
 
   const postcode = parseInt(postcodeText, 10);
   const site = Number.isFinite(postcode) ? mapPostcode(postcode) : null;
@@ -131,6 +134,7 @@ export function InputStep({ products, pvProducts, onSubmit, onDraft }: Props) {
       batteryPriceDkk: batteryPriceValue,
       contract, // electricity-contract hook
       customLoad: customLoad?.fields,
+      ...(ancillary ? { ancillary: true } : {}), // ancillary hook
     });
   }
 
@@ -385,6 +389,8 @@ export function InputStep({ products, pvProducts, onSubmit, onDraft }: Props) {
             />
           </div>
         ) : null}
+
+        <AncillaryToggle checked={ancillary} onChange={setAncillary} priceArea={site?.price_area ?? null} />
       </fieldset>
 
       <ContractFieldset value={contract} onChange={setContract} hasPv={hasPv} /* electricity-contract hook */ />
