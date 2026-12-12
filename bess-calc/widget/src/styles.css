@@ -729,11 +729,13 @@
 .bc-scenario-intro {
   margin: 0 0 8px;
 }
-.bc-scenario-factor {
+.bc-scenario-cards {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+.bc-scenario-spread {
+  margin: 0;
   font-size: 12px;
-  font-weight: 400;
   color: var(--bc-text-2);
-  margin-left: 6px;
 }
 .bc-scenario-card {
   display: flex;
@@ -749,7 +751,7 @@
   padding: 11px;
 }
 .bc-scenario-cards--outlier {
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 }
 .bc-scenario-card--outlier {
   border-style: dotted;

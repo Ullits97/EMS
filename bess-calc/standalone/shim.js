@@ -167,7 +167,16 @@
       const method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
       const headers = headersToObject((init && init.headers) || (input && input.headers));
       const bodyText = init && typeof init.body === "string" ? init.body : "";
-      await new Promise((r) => setTimeout(r, 0));
+      // Let the browser render and paint first (e.g. the result before the
+      // follow-up price-scenario request computes): two animation frames, at
+      // most 100 ms (tabs in the background get no frames).
+      await new Promise((r) => {
+        let done = false;
+        const go = () => { if (!done) { done = true; setTimeout(r, 0); } };
+        const raf = w.requestAnimationFrame;
+        if (typeof raf === "function") raf.call(w, () => raf.call(w, go));
+        setTimeout(go, 100);
+      });
       const { status, body } = await api.handle(method, url.slice(apiBase.length), headers, bodyText);
       return new Response(JSON.stringify(body), {
         status,

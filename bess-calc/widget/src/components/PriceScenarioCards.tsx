@@ -40,11 +40,9 @@ function ScenarioCard({
   const spread = spreadText(sc.daily_spread_dkk_kwh);
   return (
     <li className={classes.join(" ")} data-year={sc.year}>
-      <h4 className="bc-strategy-name">
-        {sc.label_da || String(sc.year)}
-        {spread ? <span className="bc-scenario-factor">{spread}</span> : null}
-      </h4>
+      <h4 className="bc-strategy-name">{sc.label_da || String(sc.year)}</h4>
       <p className="bc-strategy-text">{sc.description_da}</p>
+      {spread ? <p className="bc-scenario-spread">{spread}</p> : null}
       <dl className="bc-strategy-figures">
         {rows.map(([label, value]) => (
           <div key={label}>
@@ -95,8 +93,9 @@ export function PriceScenarioCards({ state, lifetimeYears, avgLabel, year1Label 
         </>
       ) : null}
       <p className="bc-note bc-scenario-method">
-        {state.data.method_da} Scenarierne er forudsætninger, ikke prognoser. Tallene er skaleret
-        med realismefaktoren ligesom overslaget øverst.
+        {state.data.method_da} Døgnudsving er forskellen mellem døgnets 4 dyreste og 4 billigste
+        timer i gennemsnit (spotpris uden moms og afgifter). Scenarierne er forudsætninger, ikke
+        prognoser. Tallene er skaleret med realismefaktoren ligesom overslaget øverst.
       </p>
     </>
   );
