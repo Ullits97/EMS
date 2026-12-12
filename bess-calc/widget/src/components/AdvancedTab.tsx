@@ -15,6 +15,7 @@ import {
   type SectionId,
 } from "../advanced/fields";
 import { InstallerError, simulateAdvanced } from "../advanced/installerApi";
+import { contractDisabledNote, contractFieldDisabled, isContractField } from "../advanced/contractFields"; // electricity-contract hook
 import {
   makeSeed,
   seedKey,
@@ -54,6 +55,7 @@ type Phase =
 const QUOTE_SECTION = "quote";
 
 function sectionDisabled(id: string, values: FormValues): boolean {
+  if (isContractField(id)) return contractFieldDisabled(id, values); // electricity-contract hook
   if (id.startsWith("pv.") && id !== "pv.enabled") return values["pv.enabled"] !== true;
   if (id.startsWith("ev.") && id !== "ev.has_ev") return values["ev.has_ev"] !== true;
   return false;
@@ -93,7 +95,7 @@ export function AdvancedTab({ catalog, installer, draft = null, active = true }:
     if (id === "household.profile" && composed) {
       return "Standardprofil — elbil/varmepumpe lægges til separat.";
     }
-    return undefined;
+    return contractDisabledNote(id, values); // electricity-contract hook
   }
   const isDisabled = (id: string): boolean => sectionDisabled(id, values) || lockNote(id) !== undefined;
 
@@ -434,7 +436,7 @@ export function AdvancedTab({ catalog, installer, draft = null, active = true }:
         const count = changedIn(section.id);
         const sectionErrors = FIELDS.filter((f) => f.section === section.id && errors[f.id]).length;
         return (
-          <details key={section.id} className="bc-adv-section" open={section.id === "battery" || section.id === "grid" || sectionErrors > 0}>
+          <details key={section.id} className="bc-adv-section" open={section.id === "battery" || section.id === "grid" || sectionErrors > 0 || (section.id === "contract" && count > 0) /* electricity-contract hook: stays open once edited */}>
             <summary>
               <span>{section.title}</span>
               {count ? <span className="bc-adv-badge">{count} ændret</span> : null}

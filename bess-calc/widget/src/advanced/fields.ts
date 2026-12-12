@@ -5,6 +5,13 @@
 import { mapPostcode } from "../postcode";
 import type { BatterySpec, PVSpec, SimulationRequest } from "../types";
 import type { AdvancedOverrides } from "./types";
+import { // electricity-contract hook
+  CONTRACT_DEFAULTS,
+  CONTRACT_FIELDS,
+  contractFormErrors,
+  contractSiteFromForm,
+  isContractField,
+} from "./contractFields";
 
 export type SectionId =
   | "battery"
@@ -13,6 +20,7 @@ export type SectionId =
   | "heat_pump"
   | "household"
   | "grid"
+  | "contract" // electricity-contract hook (contractFields.ts)
   | "economics";
 
 export const SECTIONS: { id: SectionId; title: string }[] = [
@@ -22,6 +30,7 @@ export const SECTIONS: { id: SectionId; title: string }[] = [
   { id: "heat_pump", title: "Varmepumpe" },
   { id: "household", title: "Husstand" },
   { id: "grid", title: "Net og afgifter" },
+  { id: "contract", title: "Elaftale" }, // electricity-contract hook
   { id: "economics", title: "Økonomi" },
 ];
 
@@ -121,7 +130,6 @@ export const FIELDS: FieldDef[] = [
   { id: "grid.price_area", section: "grid", kind: "select", label: "Elområde", options: [{ value: "DK1", label: "DK1 (Jylland/Fyn)" }, { value: "DK2", label: "DK2 (Sjælland/øerne)" }] },
   { id: "grid.dso", section: "grid", kind: "select", label: "Netselskab", options: [{ value: "n1", label: "N1" }, { value: "radius", label: "Radius" }, { value: "cerius", label: "Cerius" }] },
   { id: "grid.tax_scenario", section: "grid", kind: "select", label: "Afgiftsscenarie", options: [{ value: "low_2026_27", label: "Lav elafgift 2026-27, derefter normal" }, { value: "normalized_post_2027", label: "Normal elafgift alle år" }] },
-  { id: "grid.supplier_markup_dkk_kwh", section: "grid", kind: "number", label: "Leverandørtillæg", unit: "kr./kWh", min: 0, max: 2, step: 0.01 },
   { id: "grid.tariff.winter_low", section: "grid", kind: "number", label: "Nettarif vinter lav", unit: "kr./kWh", min: 0, max: 5, step: 0.01, optional: true },
   { id: "grid.tariff.winter_high", section: "grid", kind: "number", label: "Nettarif vinter høj", unit: "kr./kWh", min: 0, max: 5, step: 0.01, optional: true },
   { id: "grid.tariff.winter_peak", section: "grid", kind: "number", label: "Nettarif vinter spids", unit: "kr./kWh", min: 0, max: 5, step: 0.01, optional: true },
@@ -135,6 +143,7 @@ export const FIELDS: FieldDef[] = [
   { id: "economics.tariff_escalation_pct_yr", section: "economics", kind: "number", label: "Tarifudvikling", unit: "%/år", min: -10, max: 15, step: 0.1 },
   { id: "economics.realism_factor", section: "economics", kind: "number", label: "Realismefaktor", unit: "", min: 0.3, max: 1, step: 0.01, help: "Andel af den prisoptimerede gevinst, der regnes som realistisk." },
   { id: "economics.strategy", section: "economics", kind: "select", label: "Styring i overblikket", options: [{ value: "price_optimized", label: "Prisoptimeret styring" }, { value: "self_consumption", label: "Standardstyring (egetforbrug)" }, { value: "optimal", label: "Optimal styring (beta)" }], help: "Optimal styring (beta) beregnes altid, når den vælges her (ellers kun med solceller)." },
+  ...CONTRACT_FIELDS, // electricity-contract hook: Elaftale (sent in `site`, not as overrides)
 ];
 
 export const FIELD_BY_ID: Record<string, FieldDef> = Object.fromEntries(
@@ -182,7 +191,6 @@ export function defaultValues(product: BatterySpec): FormValues {
     "grid.price_area": "DK1",
     "grid.dso": "n1",
     "grid.tax_scenario": "low_2026_27",
-    "grid.supplier_markup_dkk_kwh": "0.04",
     "grid.tariff.winter_low": "",
     "grid.tariff.winter_high": "",
     "grid.tariff.winter_peak": "",
@@ -195,6 +203,7 @@ export function defaultValues(product: BatterySpec): FormValues {
     "economics.tariff_escalation_pct_yr": "0",
     "economics.realism_factor": "0.9",
     "economics.strategy": "price_optimized",
+    ...CONTRACT_DEFAULTS, // electricity-contract hook
   };
 }
 
@@ -262,7 +271,7 @@ export function validateAll(values: FormValues): Record<string, string> {
   if (values["ev.has_ev"] && values["ev.charge_start_hour"] === values["ev.charge_end_hour"]) {
     errors["ev.charge_end_hour"] = "Ladevinduet skal have forskellig start og slut.";
   }
-  return errors;
+  return { ...contractFormErrors(values), ...errors }; // electricity-contract hook
 }
 
 function sameValue(f: FieldDef, a: FieldValue, b: FieldValue): boolean {
@@ -310,6 +319,7 @@ export function buildOverrides(
   for (const f of FIELDS) {
     // Postcode and ownership travel in the base request (site / pv.ownership), not as overrides.
     if (f.id === POSTCODE_ID || f.id === PV_OWNERSHIP_ID) continue;
+    if (isContractField(f.id)) continue; // electricity-contract hook: sent in the base `site`
     if (f.id === "pv.price_dkk" && pvExisting) continue; // existing panels: sunk cost
     if (prices && (f.id === "battery.price_dkk" || f.id === "battery.installation_cost_dkk" || f.id === "pv.price_dkk")) {
       continue;
@@ -407,6 +417,7 @@ export function buildBaseRequest(
     site: {
       price_area: defaults["grid.price_area"] === "DK2" ? "DK2" : "DK1",
       dso: String(defaults["grid.dso"]),
+      ...contractSiteFromForm(cur), // electricity-contract hook
     },
     scenario: { tax_scenario: "low_2026_27" },
   };

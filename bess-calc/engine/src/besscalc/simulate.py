@@ -44,6 +44,8 @@ import pandas as pd
 from .components.battery import Battery
 from .components.consumption import consumption_series
 from .components.pv import pv_generation
+from .contract import price_key as contract_price_key  # electricity-contract hook
+from .contract import contract_strategies, site_from_key
 from .data import STEP_HOURS, data_dir, load_defaults, load_spot
 from .degradation import AgingPath, equivalent_full_cycles
 from .dispatch import DispatchStrategy, PriceOptimizedStrategy, SelfConsumptionStrategy
@@ -53,8 +55,8 @@ from .engine_options import (  # advanced-mode hook
     apply_pv_options,
     composed_load_series,
 )
-from .models import ConsumptionSpec, PVSpec, SimulationRequest, SiteSpec
 from .dso_years import sheet_year as dso_sheet_year  # dso-years hook
+from .models import ConsumptionSpec, PVSpec, SimulationRequest
 from .prices import PriceSet, build_prices, elafgift_for_year, energinet_flat, vat_factor
 from .reuse import YearReuse, clear_lifetime_cache  # faster-sizing hook
 
@@ -591,7 +593,8 @@ def request_strategies(
     window = (
         bat.depth_of_discharge if opts.soc_window is None else opts.soc_window[1] - opts.soc_window[0]
     )
-    return make_strategies(defaults, bat.roundtrip_efficiency, bat.power_kw, bat.capacity_kwh * window)
+    strategies = make_strategies(defaults, bat.roundtrip_efficiency, bat.power_kw, bat.capacity_kwh * window)
+    return contract_strategies(strategies, request.site)  # electricity-contract hook
 
 
 # --- cached per-call inputs ---------------------------------------------------
@@ -636,14 +639,14 @@ def _year1_prices(
     price_area: str,
     token: tuple,
     dso: str,
-    markup: float,
+    markup: float | tuple,
     tax_scenario: str,
     year: int,
     extra: tuple | None = None,  # advanced-mode hook: EngineOptions.price_extra
     dso_year: int | None = None,  # dso-years hook: DSO tariff sheet (None = year's own)
 ) -> PriceSet:
     spot, _, _ = _reference_inputs(price_area, token)
-    site = SiteSpec(price_area=price_area, dso=dso, supplier_markup_dkk_kwh=markup)
+    site = site_from_key(price_area, dso, markup)  # electricity-contract hook: markup or terms
     if extra is None:
         p = build_prices(spot, site, tax_scenario, year, dso_year=dso_year)
     else:
@@ -772,7 +775,7 @@ class LifetimeInputs:
         spot, self.day_starts, self.reference_year = _reference_inputs(area, token)
         self.index = spot.index
         self.tax_scenario = request.scenario.tax_scenario
-        self.site_key = (area, token, request.site.dso, float(request.site.supplier_markup_dkk_kwh))
+        self.site_key = (area, token, request.site.dso, contract_price_key(request.site))
         self.price_key = (*self.site_key, self.tax_scenario, self.start_year, *opts.price_extra(0))
         pv_key = None if request.pv is None else (float(request.pv.kwp), request.pv.orientation)
         if pv_key is not None:

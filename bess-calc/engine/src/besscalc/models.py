@@ -8,10 +8,11 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_serializer
+from pydantic import BaseModel, Field, model_serializer, model_validator
 
 from . import ENGINE_VERSION
 from .advanced import AdvancedOverrides, AdvancedParam, omit_none_keys  # advanced-mode hook
+from .contract import CONTRACT_FIELDS, ContractType, validate_contract  # electricity-contract hook
 
 # Hard requirement (SPEC §10): fixed disclaimer, returned in every result.
 DISCLAIMER = (
@@ -85,7 +86,27 @@ class SiteSpec(BaseModel):
     supplier_markup_dkk_kwh: float = Field(
         default=0.04, ge=0, description="Supplier spot add-on [DKK/kWh, ex VAT]"
     )
-    contract: Literal["spot"] = "spot"  # fixed-price contracts out of scope in MVP
+    # --- electricity-contract hook (see contract.py); None = not stated ---
+    contract: ContractType = "spot"  # "fixed" = fastpris (needs fixed_price_dkk_kwh)
+    fixed_price_dkk_kwh: float | None = Field(
+        default=None, ge=0, le=5, description="Fixed energy price [DKK/kWh, ex VAT]"
+    )
+    sell_fee_dkk_kwh: float | None = Field(
+        default=None, ge=0, le=1, description="Supplier fee deducted from spot on sold kWh [DKK/kWh]"
+    )
+    sell_price_fixed_dkk_kwh: float | None = Field(
+        default=None, ge=0, le=5, description="Fixed payment per sold kWh [DKK/kWh]"
+    )
+    subscription_dkk_month: float | None = Field(
+        default=None, ge=0, le=2000, description="Supplier subscription [DKK/month]; informational"
+    )
+    omit_contract_when_none = omit_none_keys(*CONTRACT_FIELDS)
+
+    @model_validator(mode="after")
+    def _contract_rules(self) -> SiteSpec:
+        validate_contract(self)
+        return self
+    # --- end electricity-contract hook ---
 
 
 class ScenarioConfig(BaseModel):

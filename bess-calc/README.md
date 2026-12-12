@@ -392,3 +392,23 @@ on purpose (old/new in the commit message and `docs/nettariffer.md`).
   them by the flat elafgift/Energinet change, so plans and caches are shared as before. The
   standalone demo mirrors this (`dso_years` in `reference.json`, `month` data column).
 - **Sources and open points:** `docs/nettariffer.md`.
+## Optional: Elaftale (customer electricity contract)
+
+The customer can state their electricity contract; nothing stated = the previous defaults (timepris,
+4 øre/kWh ex VAT markup, sale at spot minus grid feed-in fees), so outputs and goldens are unchanged.
+
+- **API** (`site`, all optional, omitted from the echo when unset; `contract.py`):
+  `supplier_markup_dkk_kwh` (existing), `contract: "spot" | "fixed"` with `fixed_price_dkk_kwh`
+  (required for `"fixed"`), `sell_fee_dkk_kwh` *or* `sell_price_fixed_dkk_kwh`, and
+  `subscription_dkk_month` (informational only: it cannot change savings). Buy-side prices are ex VAT
+  and get 25 % VAT like the rest of the buy price; sell-side figures carry no VAT. The verified grid
+  feed-in fees (`prices.feed_in_fees`) are always deducted on top of the supplier's terms.
+- **Fixed price:** the energy price is flat every hour, so arbitrage is worth nothing; B′ then only
+  blocks charging in the day's dearest band (otherwise its top-quartile rule would forbid storing PV
+  all day). Savings come from PV self-consumption and the DSO time-of-use tariff.
+- **Widget:** Overblik has a collapsed "Din elaftale (valgfrit)" section (øre/kWh incl. VAT as on the
+  bill), Avanceret an "Elaftale" section (prefilled from Overblik, sent in `site`, never as an
+  override; it replaces the old "Leverandørtillæg" kr./kWh field, old scenario files are mapped). The
+  result states a fixed price plainly and lists the contract under "Dine indtastninger".
+- **Standalone demo** and parity: `standalone/engine.js` mirrors it bit for bit.
+- Sources and why there are no supplier presets: `docs/elaftaler.md`.

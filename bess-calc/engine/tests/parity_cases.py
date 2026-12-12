@@ -91,6 +91,33 @@ def _extra_cases() -> dict[str, SimulationRequest]:
             site=SiteSpec(price_area="DK1", dso="n1"),
             scenario=ScenarioConfig(dso_tariff_rule="first_year_flat"),
         ),
+        # electricity contract (contract.py): fixed price, supplier sell fee / fixed sell price
+        "x_contract_fixed_price_pv": SimulationRequest(
+            battery=_battery(),
+            pv=PVSpec(kwp=6.0, orientation="S"),
+            consumption=ConsumptionSpec(annual_kwh=5500.0, profile="base_ev"),
+            site=SiteSpec(
+                price_area="DK1", dso="n1", contract="fixed", fixed_price_dkk_kwh=0.9,
+                subscription_dkk_month=29.0,
+            ),
+            scenario=ScenarioConfig(),
+        ),
+        "x_contract_sell_fee_dk2": SimulationRequest(
+            battery=_battery(lifetime_years=12),
+            pv=PVSpec(kwp=8.0, orientation="E_W"),
+            consumption=ConsumptionSpec(annual_kwh=7000.0, profile="base_hp"),
+            site=SiteSpec(
+                price_area="DK2", dso="cerius", supplier_markup_dkk_kwh=0.12, sell_fee_dkk_kwh=0.03
+            ),
+            scenario=ScenarioConfig(),
+        ),
+        "x_contract_sell_fixed_radius": SimulationRequest(
+            battery=_battery(),
+            pv=PVSpec(kwp=5.0, orientation="SE_SW"),
+            consumption=ConsumptionSpec(annual_kwh=4500.0, profile="base"),
+            site=SiteSpec(price_area="DK2", dso="radius", sell_price_fixed_dkk_kwh=0.35),
+            scenario=ScenarioConfig(tax_scenario="normalized_post_2027"),
+        ),
     }
 
 

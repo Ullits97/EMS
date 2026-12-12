@@ -2,6 +2,7 @@
 // Nothing is stored server-side: the installer keeps the file.
 
 import { FIELDS, FIELD_BY_ID, displayValue, isChanged, type FormValues } from "./fields";
+import { legacyScenarioValue } from "./contractFields"; // electricity-contract hook
 import { EMPTY_QUOTE, computeQuote, type QuoteInput } from "./quote";
 
 export const SCENARIO_KIND = "besscalc-scenario";
@@ -62,6 +63,8 @@ export function parseScenario(text: string): Scenario {
   }
   const values: FormValues = {};
   for (const [id, v] of Object.entries(d.values ?? {})) {
+    const legacy = legacyScenarioValue(id, v); // electricity-contract hook: old markup field
+    if (legacy) values[legacy[0]] = legacy[1];
     const f = FIELD_BY_ID[id];
     if (!f) continue;
     if (f.kind === "bool" && typeof v === "boolean") values[id] = v;

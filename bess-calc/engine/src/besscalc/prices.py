@@ -16,6 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from .contract import energy_price, sell_price  # electricity-contract hook
 from .data import DataError, load_defaults, load_taxes, load_tariffs
 from .dso_years import sheet as dso_sheet  # dso-years hook
 from .dso_years import sheet_year as dso_sheet_year
@@ -180,10 +181,10 @@ def build_prices(
         energinet = energinet * tariff_factor
     grid_flat = energinet + elafgift_for_year(tax_scenario, year)
 
-    spot_component = (spot_arr + site.supplier_markup_dkk_kwh) * vat
+    spot_component = energy_price(spot_arr, site) * vat  # electricity-contract hook
     tariff_tax_component = (dso + grid_flat) * vat
     buy = spot_component + tariff_tax_component
-    sell = spot_arr - feed_in_fees(site.dso, dso_year)
+    sell = sell_price(spot_arr, site, feed_in_fees(site.dso, dso_year))  # electricity-contract hook
     if not export_allowed:  # advanced-mode hook: surplus is not paid for
         sell = np.zeros_like(spot_arr)
     return PriceSet(
