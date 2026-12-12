@@ -83,6 +83,11 @@ test("strategy cards: Selvforbrug, Prisoptimeret and Optimal (beta) with PV; sta
     await expect(card).toContainText(/kr\./);
     await expect(card).not.toContainText("NaN");
   }
+  // The computed wear cost steers Prisoptimeret and Optimal, not Selvforbrug.
+  await expect(cards.nth(0)).not.toContainText("Slidomkostning i styringen");
+  for (const i of [1, 2]) {
+    await expect(cards.nth(i)).toContainText(/Slidomkostning i styringen\s*0,\d{1,2} kr\. pr\. afladet kWh/);
+  }
   // The chart has one bar per strategy.
   await expect(page.locator(".bc-chart-values > li")).toHaveCount(3);
   const boxes = await cards.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));

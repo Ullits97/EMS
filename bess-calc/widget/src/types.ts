@@ -114,6 +114,27 @@ export interface SimulationResult {
   elafgift_dkk_kwh_by_year?: number[];
   // Present only when strategy C was computed (strategies.optimal is then set).
   optimal_dispatch?: OptimalDispatchInfo;
+  // wear-cost hook: the wear cost steering B′/C (absent from older engines).
+  wear_cost?: WearCostInfo | null;
+}
+
+export interface WearOutcome {
+  annual_savings_dkk: number;
+  npv_dkk: number;
+  equivalent_full_cycles_avg: number;
+  soh_end_of_life_pct: number;
+}
+
+export interface WearCostInfo {
+  wear_cost_dkk_kwh: number;
+  source: "computed" | "override";
+  passes: number;
+  history_dkk_kwh: number[];
+  wear_cost_by_year_dkk_kwh: number[] | null;
+  capacity_value_dkk_kwh_yr: number | null;
+  capacity_loss_kwh_per_kwh: number | null;
+  with_wear: WearOutcome | null;
+  without_wear: WearOutcome | null;
 }
 
 export interface Branding {

@@ -349,6 +349,7 @@ export function ResultStep({
         avgLabel={period.avgLabel}
         year1Label={period.year1Label}
         hasPv={echo.pv != null}
+        wearCost={result.wear_cost?.wear_cost_dkk_kwh}
       />
 
       <details className="bc-details">
