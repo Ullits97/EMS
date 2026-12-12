@@ -295,3 +295,58 @@ def test_economic_only_fields_exist_on_the_models():
         for name in names:
             assert name in fields[section], (section, name)
     assert dataclasses.is_dataclass(sim.LifetimeRaw)
+
+
+def _variant(base: SimulationRequest, section: str | None, patch: dict) -> SimulationRequest:
+    data = base.model_dump(mode="json")
+    if section is None:
+        data.update(patch)
+    else:
+        data[section] = {**(data.get(section) or {}), **patch}
+    return SimulationRequest.model_validate(data)
+
+
+@pytest.mark.parametrize(
+    ("section", "patch"),
+    [
+        ("scenario", {"dso_tariff_rule": "first_year_flat"}),  # DSO years
+        ("site", {"contract": "fixed", "fixed_price_dkk_kwh": 0.9}),  # contract
+        ("site", {"sell_fee_dkk_kwh": 0.02}),
+        ("site", {"sell_price_fixed_dkk_kwh": 0.3}),
+        ("consumption", {"series_kwh": [0.1] * 35040, "annual_kwh": None}),  # Eloverblik
+        (None, {"ancillary": {"market": "fcr_dk1"}}),  # ancillary reservation
+        ("scenario", {"discount_rate": 0.02}),  # values capacity in the wear cost
+    ],
+)
+def test_cross_feature_inputs_change_every_cache_key(section, patch):
+    """Lifetime/reuse cache, timeseries store and API result cache all key on
+    each new input (only economic-only fields may share a lifetime run)."""
+    from besscalc import timeseries_store
+
+    base = CASES["widget_b_Standard 10 kWh_4.0"]
+    other = _variant(base, section, patch)
+    token = sim._reference_token("DK1")
+    assert reuse.lifetime_key(base, token) != reuse.lifetime_key(other, token)
+    life_a, life_b = sim.LifetimeInputs(base), sim.LifetimeInputs(other)
+    assert timeseries_store.store_key(life_a) != timeseries_store.store_key(life_b)
+    try:
+        from api.simcache import cache_key
+    except ImportError:  # engine-only checkout
+        return
+    assert cache_key("demo", base, "f") != cache_key("demo", other, "f")
+
+
+def test_series_values_enter_the_keys_via_their_digest():
+    base = CASES["widget_b_Standard 10 kWh_4.0"]
+    one = _variant(base, "consumption", {"series_kwh": [0.1] * 35040, "annual_kwh": None})
+    two = _variant(base, "consumption", {"series_kwh": [0.1] * 35039 + [0.2], "annual_kwh": None})
+    token = sim._reference_token("DK1")
+    assert reuse.lifetime_key(one, token) != reuse.lifetime_key(two, token)
+    assert len(reuse.lifetime_key(one, token)) < 5000  # digest, not the values
+
+
+def test_price_scenarios_flag_shares_the_lifetime_run():
+    base = CASES["widget_b_Standard 10 kWh_4.0"]
+    other = _variant(base, "scenario", {"price_scenarios": True})
+    token = sim._reference_token("DK1")
+    assert reuse.lifetime_key(base, token) == reuse.lifetime_key(other, token)
