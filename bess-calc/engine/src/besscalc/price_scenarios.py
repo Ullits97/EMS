@@ -160,7 +160,7 @@ class _ScenarioYears:
 
     def year(self, k: int) -> tuple[object, PriceSet, float]:
         # Flat elafgift/Energinet shift vs year 1, the same expression as
-        # LifetimeInputs.year (without computing the middle run's baselines).
+        # LifetimeInputs.year (without computing the main run's baselines).
         life = self.life
         regime = _regime_key(life, k)
         if isinstance(regime, tuple):

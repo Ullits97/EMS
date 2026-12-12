@@ -354,7 +354,7 @@ class SimulationResult(BaseModel):
     dso_tariff_years: list[DsoTariffYear] | None = None
     # co2 hook (co2.py): year-1 CO2 effect; omitted when no intensity data is bundled
     co2: Co2Summary | None = None
-    # price-scenarios hook: set when the low/middle/high scenarios were computed
+    # price-scenarios hook: set when the price-year scenarios were computed
     price_scenarios: PriceScenarios | None = None
     wear_cost: WearCostInfo | None = None  # wear-cost hook
     ancillary: AncillaryResult | None = None  # ancillary hook: set only with request.ancillary

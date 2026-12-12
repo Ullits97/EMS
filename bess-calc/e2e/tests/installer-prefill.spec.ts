@@ -15,7 +15,7 @@ import {
   submitButton,
   test,
 } from "./fixtures";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 const PANEL = "#bc-panel-advanced";
 
@@ -25,6 +25,15 @@ async function fillOverview(page: Page, postcode: string): Promise<void> {
   await page.getByRole("radio", { name: T.pvExisting }).check();
   await page.locator("#bc-kwp").fill("6");
   await page.locator("#bc-battery").selectOption({ value: "Standard 10 kWh" });
+}
+
+async function headlineText(loc: Locator): Promise<string> {
+  const norm = (t: string) => t.replace(/\s+/g, " ").trim();
+  let text = norm(await loc.innerText());
+  for (const range of await loc.locator(".bc-stat-range").allInnerTexts()) {
+    text = text.replace(norm(range), "");
+  }
+  return norm(text);
 }
 
 async function unlock(page: Page): Promise<void> {
@@ -39,7 +48,9 @@ test("Avanceret is prefilled from Overblik and gives the same headline", async (
   await fillOverview(page, "2100");
   await submitButton(page).click();
   await expectResult(page);
-  const overview = (await headline(page).innerText()).replace(/\s+/g, " ");
+  // The price-scenario range ("lav–høj", overview only; filled in by a follow-up
+  // request that may or may not have answered yet) is not part of the comparison.
+  const overview = await headlineText(headline(page));
 
   await unlock(page);
   const panel = page.locator(PANEL);
@@ -67,7 +78,7 @@ test("Avanceret is prefilled from Overblik and gives the same headline", async (
   expect(body.advanced_used).toEqual([]); // no overrides: same as the normal calculation
 
   await expect(panel.getByRole("heading", { name: T.advParamsTitle })).toBeVisible({ timeout: 60_000 });
-  const advanced = (await panel.locator(".bc-result > .bc-headline").first().innerText()).replace(/\s+/g, " ");
+  const advanced = await headlineText(panel.locator(".bc-result > .bc-headline").first());
   expect(advanced).toBe(overview);
   await expectNoA11yViolations(page, "advanced result after prefill");
 });

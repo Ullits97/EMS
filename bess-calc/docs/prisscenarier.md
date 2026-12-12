@@ -201,7 +201,21 @@ lidt større udsving end 2025 (4. kvartal 2025: top 16 − bund 16 kvarterer ca.
 
 ## Køretid
 
-KØRETID
+Målt 2026-12-12 på en delt maskine med 4 kerner (belastning ca. 1,5–2 fra andre jobs),
+én kerne pr. kald:
+
+| | Første kald (A, B′, C) | Opfølgende kald med prisscenarier |
+|-|-----------------------:|----------------------------------:|
+| Server, `/api/v1/simulate` (golden b-lignende, 3 batterier) | 3,0–3,5 s | 1,9–2,4 s |
+| Motor direkte, golden a / golden b | 2,1–2,4 s / 2,6–3,4 s | 2,3–2,6 s / 2,3–2,5 s |
+| Til sammenligning: de syntetiske lav/høj (2 scenarier) | | 1,0–1,3 s |
+| Browser-demoen (Chromium, `standalone/`) | resultat vist efter 1,5–1,9 s | kortene 0,6–0,8 s senere |
+
+Fire prisår i stedet for to scenarier fordobler omtrent arbejdet; det er B′'s planlægning
+(3 prisniveauer pr. år) og styringen (5 præcise år pr. år), som allerede er
+vektoriseret. Kalender- og niveaujusteringen koster ca. 0,3 s første gang pr. prisområde
+og huskes derefter. Det opfølgende kald sendes først, når resultatet er vist; browser-
+demoen venter nu to skærmbilleder, før den regner, så resultatet tegnes før scenarierne.
 
 ## Kendte begrænsninger
 
