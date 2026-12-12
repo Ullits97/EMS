@@ -17,6 +17,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from besscalc.custom_load import echo_request
 from besscalc.models import SimulationRequest, SimulationResult
 from pydantic import BaseModel
 
@@ -101,12 +102,19 @@ def _summarize(
     )
 
 
+def compact_lead(payload: LeadCreate) -> LeadCreate:
+    """eloverblik hook: drop custom load series values (series_info keeps the digest)."""
+    result = payload.result.model_copy(update={"input_echo": echo_request(payload.result.input_echo)})
+    return payload.model_copy(update={"request": echo_request(payload.request), "result": result})
+
+
 def create_lead(tenant_id: str, payload: LeadCreate) -> tuple[int, LeadSummary]:
     """Insert a lead row. Raises ValueError if no contact info was provided."""
     if not payload.contact.has_any():
         raise ValueError("At least one of name/phone/email is required")
 
     created_at = datetime.now(timezone.utc).isoformat()
+    payload = compact_lead(payload)  # eloverblik hook: never store metered series values
     conn = _connect()
     try:
         cur = conn.execute(

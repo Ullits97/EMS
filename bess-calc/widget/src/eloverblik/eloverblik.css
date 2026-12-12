@@ -1,0 +1,148 @@
+/* "Brug dit eget forbrug fra Eloverblik" upload (components/EloverblikUpload.tsx). */
+
+.bc-elo {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--bc-border);
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.bc-elo-head,
+.bc-elo-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.bc-elo-file {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.bc-elo-steps {
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.bc-elo-steps summary {
+  cursor: pointer;
+  color: var(--bc-primary);
+}
+
+.bc-elo-steps ol {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  line-height: 1.5;
+}
+
+.bc-elo-drop {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 14px 12px;
+  border: 2px dashed var(--bc-border);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--bc-text-2);
+}
+
+.bc-elo-drop.is-drag {
+  border-color: var(--bc-primary);
+  background: color-mix(in srgb, var(--bc-primary) 6%, transparent);
+}
+
+.bc-elo-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+
+.bc-elo-pick {
+  display: inline-block;
+  padding: 7px 14px;
+  border: 1px solid var(--bc-primary);
+  border-radius: 6px;
+  color: var(--bc-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bc-elo-input:focus-visible + .bc-elo-pick {
+  outline: 2px solid var(--bc-primary);
+  outline-offset: 2px;
+}
+
+.bc-elo-result {
+  margin-top: 10px;
+}
+
+.bc-elo-point {
+  margin-top: 8px;
+}
+
+.bc-elo-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+
+.bc-elo-facts dt {
+  color: var(--bc-text-2);
+}
+
+.bc-elo-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.bc-elo-chart {
+  margin: 8px 0 0;
+  max-width: 420px;
+}
+
+.bc-elo-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.bc-elo-bar {
+  fill: var(--bc-primary);
+  opacity: 0.85;
+}
+
+.bc-elo-bar.is-active {
+  opacity: 1;
+}
+
+.bc-elo-axis {
+  stroke: var(--bc-border);
+  stroke-width: 1;
+}
+
+.bc-elo-tick {
+  font-size: 9px;
+  fill: var(--bc-text-2);
+}
+
+.bc-elo-warning {
+  margin: 8px 0;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  border-left: 3px solid var(--bc-warning);
+  color: var(--bc-text);
+}
+
+.bc-elo-warning p {
+  margin: 0 0 6px;
+}

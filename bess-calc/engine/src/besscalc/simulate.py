@@ -46,6 +46,9 @@ from .components.consumption import consumption_series
 from .components.pv import pv_generation
 from .contract import price_key as contract_price_key  # electricity-contract hook
 from .contract import contract_strategies, site_from_key
+from .custom_load import cons_key as custom_cons_key  # eloverblik hook
+from .custom_load import is_custom_key
+from .custom_load import pv_load as custom_pv_load
 from .data import STEP_HOURS, data_dir, load_defaults, load_spot
 from .degradation import AgingPath, equivalent_full_cycles
 from .dispatch import DispatchStrategy, PriceOptimizedStrategy, SelfConsumptionStrategy
@@ -682,7 +685,9 @@ def _pv_load(token: tuple, n: int, pv_key: tuple | None, cons_key: tuple):
     pv = pv_generation(pv_spec, n)
     if pv_key is not None and len(pv_key) > 2:  # advanced-mode hook: yield / clipping
         pv = apply_pv_options(pv, *pv_key[2:])
-    if len(cons_key) > 2:  # advanced-mode hook: composed household + EV + heat pump
+    if is_custom_key(cons_key):  # eloverblik hook: metered series (custom_load.py)
+        pv, load = custom_pv_load(pv, cons_key[2], n)
+    elif len(cons_key) > 2:  # advanced-mode hook: composed household + EV + heat pump
         load = composed_load_series(cons_key[2], n)
     else:
         load = consumption_series(ConsumptionSpec(annual_kwh=cons_key[0], profile=cons_key[1]), n)
@@ -794,6 +799,7 @@ class LifetimeInputs:
         cons_key = (float(request.consumption.annual_kwh), request.consumption.profile)
         if opts.composed_load is not None:  # advanced-mode hook
             cons_key = (*cons_key, opts.composed_load)
+        cons_key = custom_cons_key(request, cons_key)  # eloverblik hook
         self.cons_key = cons_key
 
         self.year1_prices = _year1_prices(*self.price_key)

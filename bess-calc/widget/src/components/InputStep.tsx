@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { num } from "../format";
 import type { OverviewDraft } from "../advanced/prefill";
 import { mapPostcode } from "../postcode";
@@ -7,6 +7,8 @@ import { InfoTooltip } from "./InfoTooltip";
 import { type PvChoice, PvOwnershipRadios } from "./PvOwnershipRadios";
 import { contractErrors, type ContractDraft, EMPTY_CONTRACT } from "../contract"; // electricity-contract hook
 import { ContractFieldset } from "./ContractFieldset";
+import { EloverblikUpload } from "./EloverblikUpload"; // eloverblik hook
+import type { CustomLoadFields } from "../eloverblik/request";
 
 export interface InputValues {
   postcode: number;
@@ -21,6 +23,7 @@ export interface InputValues {
   batteryName: string; // product name or "auto"
   batteryPriceDkk?: number; // override; only meaningful when batteryName !== "auto"
   contract?: ContractDraft; // electricity-contract hook: "Din elaftale" (optional)
+  customLoad?: CustomLoadFields; // eloverblik hook: own metered consumption
 }
 
 interface Props {
@@ -56,6 +59,11 @@ export function InputStep({ products, pvProducts, onSubmit, onDraft }: Props) {
   const [batteryName, setBatteryName] = useState("auto");
   const [batteryPrice, setBatteryPrice] = useState("");
   const [contract, setContract] = useState<ContractDraft>(EMPTY_CONTRACT); // electricity-contract hook
+  // eloverblik hook: uploaded consumption replaces the household preset
+  const [customLoad, setCustomLoad] = useState<{ fields: CustomLoadFields; annualKwh: number } | null>(null);
+  const onCustomLoad = useCallback((fields: CustomLoadFields | null, annual: number | null) => {
+    setCustomLoad(fields && annual ? { fields, annualKwh: annual } : null);
+  }, []);
 
   const postcode = parseInt(postcodeText, 10);
   const site = Number.isFinite(postcode) ? mapPostcode(postcode) : null;
@@ -111,7 +119,7 @@ export function InputStep({ products, pvProducts, onSubmit, onDraft }: Props) {
       batteryName !== "auto" && batteryPrice ? parseFloat(batteryPrice) : undefined;
     onSubmit({
       postcode,
-      annualKwh,
+      annualKwh: customLoad ? Math.round(customLoad.annualKwh) : annualKwh,
       profile: preset.profile,
       hasPv,
       pvKwp: kwp,
@@ -122,6 +130,7 @@ export function InputStep({ products, pvProducts, onSubmit, onDraft }: Props) {
       batteryName,
       batteryPriceDkk: batteryPriceValue,
       contract, // electricity-contract hook
+      customLoad: customLoad?.fields,
     });
   }
 
@@ -196,7 +205,11 @@ export function InputStep({ products, pvProducts, onSubmit, onDraft }: Props) {
               Kender du dit præcise årsforbrug? Angiv det her →
             </button>
           )}
+          {customLoad ? (
+            <p className="bc-hint">Husstandstype og årsforbrug erstattes af dit eget forbrug fra filen.</p>
+          ) : null}
         </div>
+        <EloverblikUpload pvChoice={pvChoice} onChange={onCustomLoad} /* eloverblik hook */ />
       </fieldset>
 
       <fieldset className="bc-fieldset">

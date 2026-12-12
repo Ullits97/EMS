@@ -27,6 +27,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from besscalc import ENGINE_VERSION
+from besscalc.custom_load import key_dump  # eloverblik hook
 from besscalc.data import CONFIG_DIR, data_dir
 from besscalc.models import SimulationRequest, SimulationResult
 
@@ -54,7 +55,9 @@ def data_fingerprint() -> str:
 
 def cache_key(tenant_id: str, request: SimulationRequest, fingerprint: str) -> str:
     """Key from the *normalized* request (defaults filled, keys sorted)."""
-    canonical = json.dumps(request.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+    # eloverblik hook: a custom load series enters via consumption.series_info.sha256
+    data = key_dump(request)
+    canonical = json.dumps(data, sort_keys=True, separators=(",", ":"))
     payload = json.dumps([ENGINE_VERSION, fingerprint, tenant_id, canonical])
     return hashlib.sha256(payload.encode()).hexdigest()
 
